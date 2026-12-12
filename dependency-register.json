@@ -31,7 +31,7 @@
         },
         "footprint": {
           "holds": false,
-          "why": "No install script in its tree, but 120 transitive packages, 58 of them only through it, which is a lot for a CSS linter; one of them, svg-tags 1.0.0, has no licence recorded (#499). The 18.x line drops about 16 direct dependencies."
+          "why": "No install script in its tree, but 120 transitive packages, 58 of them only through it, which is a lot for a CSS linter; one of them, svg-tags 1.0.0, has no licence in the registry: its package.json uses the deprecated \"licenses\" field. The tarball ships LICENSE, and the repository, element-io/svg-tags, is MIT and not archived (checked 12 December 2026, #499). Dev-only: stylelint uses it at lint time. The 18.x line drops about 16 direct dependencies."
         },
         "needed": {
           "holds": true,
