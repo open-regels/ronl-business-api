@@ -1,7 +1,7 @@
 // packages/public-site/src/pages/Herkomst.test.tsx
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import Herkomst from './Herkomst';
 import { translations } from '../i18n';
 

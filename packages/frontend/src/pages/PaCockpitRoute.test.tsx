@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { expectMockNamesRealExports } from '@ronl/pa-cockpit/test-utils';
 
 // vi.hoisted: vi.mock factories are hoisted above these consts, so the
@@ -9,15 +9,15 @@ import { expectMockNamesRealExports } from '@ronl/pa-cockpit/test-utils';
 // InfraBoardDashboard.test.tsx / PASectionRouter.test.tsx) or the read
 // happens before initialization.
 //
-// react-router-dom is not run through expectMockNamesRealExports below: the
+// react-router is not run through expectMockNamesRealExports below: the
 // hazard the helper guards against — a hand-written mock naming an export the
 // real module doesn't have — is about first-party surfaces this repo renames
 // or restructures (an npm package's own module, or a sibling service file).
 // `useNavigate` is a long-stable public export of a third-party router; the
 // package boundaries worth pinning here are the ones this repo owns.
 const navigate = vi.hoisted(() => vi.fn());
-vi.mock('react-router-dom', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router-dom')>()),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useNavigate: () => navigate,
 }));
 

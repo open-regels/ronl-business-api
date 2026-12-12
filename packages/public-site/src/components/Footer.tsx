@@ -1,5 +1,5 @@
 // packages/public-site/src/components/Footer.tsx
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type { Translations, Lang } from '../i18n';
 import { PUB_SECTIONS, WOORDENBOEK_PATH, sectionLabel } from '../lib/sections';
 import { getBuildInfo } from '../lib/buildInfo';

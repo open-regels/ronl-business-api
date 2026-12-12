@@ -26,7 +26,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import keycloak, { getUser } from '../services/keycloak';
 import { landingUrl } from '../services/landing';
 import {

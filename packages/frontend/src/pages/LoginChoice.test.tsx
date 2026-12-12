@@ -13,7 +13,7 @@ vi.mock('../services/tenant', async (importOriginal) => {
 });
 
 const mockNavigate = vi.hoisted(() => vi.fn());
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router', () => ({
   useNavigate: () => mockNavigate,
   useLocation: () => ({
     pathname: window.location.pathname,

@@ -1,5 +1,5 @@
 // packages/public-site/src/pages/NotFound.tsx
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type { Lang } from '../i18n';
 
 export default function NotFound({ lang }: { lang: Lang }) {

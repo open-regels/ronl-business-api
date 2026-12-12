@@ -1,7 +1,7 @@
 // packages/public-site/src/pages/Regelcatalogus.tsx
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { CatalogOrganization } from '../lib/api';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type { Translations, Lang } from '../i18n';
 import { sectionForType, sectionLabel, sectionSub } from '../lib/sections';
 import { getRegelcatalogus, type RegelcatalogusData, type CatalogService } from '../lib/api';

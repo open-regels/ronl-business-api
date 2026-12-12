@@ -6,7 +6,7 @@ import InfraBoardDashboard from './InfraBoardDashboard';
 import { getMockPortfolio } from './infra-board/infra-board.data';
 
 const mockNavigate = vi.hoisted(() => vi.fn());
-vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('react-router', () => ({ useNavigate: () => mockNavigate }));
 
 const mockKeycloak = vi.hoisted(() => ({
   authenticated: false,

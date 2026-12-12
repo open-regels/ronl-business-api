@@ -9,7 +9,7 @@ import { configurePaCockpit, __resetPaCockpitHostForTests } from '../host';
 import { PA_MODES } from './public-affairs-v2/modes.config';
 
 const mockNavigate = vi.hoisted(() => vi.fn());
-vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('react-router', () => ({ useNavigate: () => mockNavigate }));
 
 /**
  * Host registration is a plain top-level import plus a beforeEach here, unlike

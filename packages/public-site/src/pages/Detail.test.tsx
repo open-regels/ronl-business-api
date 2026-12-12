@@ -1,7 +1,7 @@
 // packages/public-site/src/pages/Detail.test.tsx
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import Detail from './Detail';
 import { translations } from '../i18n';
 import * as api from '../lib/api';

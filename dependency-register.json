@@ -5,8 +5,14 @@
       "name": "stylelint",
       "manifest": "(root)",
       "field": "devDependencies",
-      "added": { "date": "2026-10-12", "pr": 376 },
-      "assessed": { "date": "2026-11-28", "version": "17.16.0" },
+      "added": {
+        "date": "2026-10-12",
+        "pr": 376
+      },
+      "assessed": {
+        "date": "2026-11-28",
+        "version": "17.16.0"
+      },
       "criteria": {
         "maintained": {
           "holds": true,
@@ -16,7 +22,9 @@
           "holds": true,
           "why": "Four npm maintainers, and the repository belongs to the stylelint organisation, with about 488 contributors."
         },
-        "licence": { "holds": true },
+        "licence": {
+          "holds": true
+        },
         "releasePolicy": {
           "holds": true,
           "why": "Semver with a migration guide per major, and 17.16.0 and 18.1.0 carry npm provenance from a trusted publisher; the gap is that neither the repository nor stylelint/.github has a SECURITY.md (one advisory published)."
@@ -38,17 +46,32 @@
       "name": "@axe-core/playwright",
       "manifest": "packages/public-site",
       "field": "devDependencies",
-      "added": { "date": "2026-08-06", "pr": null, "commit": "47fbd47" },
-      "assessed": { "date": "2026-11-28", "version": "4.14.0" },
+      "added": {
+        "date": "2026-08-06",
+        "pr": null,
+        "commit": "47fbd47"
+      },
+      "assessed": {
+        "date": "2026-11-28",
+        "version": "4.14.0"
+      },
       "criteria": {
-        "maintained": { "holds": true },
-        "maintainers": { "holds": true },
+        "maintained": {
+          "holds": true
+        },
+        "maintainers": {
+          "holds": true
+        },
         "licence": {
           "holds": false,
           "why": "MPL-2.0, as is axe-core 4.14.0 that it brings, and not on the allow-list. Kept, as the quarterly review #362 decided on 10 October 2026: used unmodified in the public-site Playwright tests only, never bundled or distributed, so MPL's file-level copyleft is not triggered."
         },
-        "releasePolicy": { "holds": true },
-        "footprint": { "holds": true },
+        "releasePolicy": {
+          "holds": true
+        },
+        "footprint": {
+          "holds": true
+        },
         "needed": {
           "holds": true,
           "why": "packages/public-site/e2e/publiek.spec.ts runs AxeBuilder with the wcag2a and wcag2aa tags on the public pages; it is Deque's own Playwright integration, and injecting axe-core by hand would bring in the same MPL-2.0 code."
@@ -61,20 +84,194 @@
       "name": "@axe-core/playwright",
       "manifest": "packages/frontend",
       "field": "devDependencies",
-      "added": { "date": "2026-11-03", "pr": 413 },
-      "assessed": { "date": "2026-11-28", "version": "4.14.0" },
+      "added": {
+        "date": "2026-11-03",
+        "pr": 413
+      },
+      "assessed": {
+        "date": "2026-11-28",
+        "version": "4.14.0"
+      },
       "criteria": {
-        "maintained": { "holds": true },
-        "maintainers": { "holds": true },
+        "maintained": {
+          "holds": true
+        },
+        "maintainers": {
+          "holds": true
+        },
         "licence": {
           "holds": false,
           "why": "MPL-2.0, as is axe-core 4.14.0 that it brings, and not on the allow-list. #362 kept it for public-site on 10 October 2026; re-checked for the frontend: only e2e/helpers/a11y.ts imports it, outside the Vite build, so no MPL-2.0 code is shipped or distributed."
         },
-        "releasePolicy": { "holds": true },
-        "footprint": { "holds": true },
+        "releasePolicy": {
+          "holds": true
+        },
+        "footprint": {
+          "holds": true
+        },
         "needed": {
           "holds": true,
           "why": "packages/frontend/e2e/helpers/a11y.ts wraps AxeBuilder for the accessibility checks in the frontend E2E suite (#409), the same integration public-site already uses; axe-core by hand would bring the same MPL-2.0 code."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "react-router",
+      "manifest": "packages/frontend",
+      "field": "dependencies",
+      "added": {
+        "date": "2026-12-12",
+        "pr": 542
+      },
+      "assessed": {
+        "date": "2026-12-12",
+        "version": "7.18.7"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true,
+          "why": "36 releases in the twelve months to 12 December 2026; the locked 7.18.7 is of 24 November 2026, and the last release of 9 December."
+        },
+        "maintainers": {
+          "holds": true,
+          "why": "Two npm maintainers, and the repository belongs to the remix-run organisation (Shopify), with a large contributor base."
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with a documented upgrade path per major; 7.18.7 carries npm provenance (SLSA v1), and the repository has a SECURITY.md and publishes its advisories (29 so far), which is how the 6.x findings reached us."
+        },
+        "footprint": {
+          "holds": true,
+          "why": "No install script in it or in what it pulls in; it brings two small packages, cookie and set-cookie-parser, and replaces react-router-dom and @remix-run/router."
+        },
+        "needed": {
+          "holds": true,
+          "why": "The router of the caseworker app: BrowserRouter and the routes in App.tsx, and useNavigate in nine source files. It replaces react-router-dom 6, whose advisories were fixed only in 7.18 (#395)."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "react-router",
+      "manifest": "packages/public-site",
+      "field": "dependencies",
+      "added": {
+        "date": "2026-12-12",
+        "pr": 542
+      },
+      "assessed": {
+        "date": "2026-12-12",
+        "version": "7.18.7"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true,
+          "why": "36 releases in the twelve months to 12 December 2026; the locked 7.18.7 is of 24 November 2026, and the last release of 9 December."
+        },
+        "maintainers": {
+          "holds": true,
+          "why": "Two npm maintainers, and the repository belongs to the remix-run organisation (Shopify), with a large contributor base."
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with a documented upgrade path per major; 7.18.7 carries npm provenance (SLSA v1), and the repository has a SECURITY.md and publishes its advisories (29 so far), which is how the 6.x findings reached us."
+        },
+        "footprint": {
+          "holds": true,
+          "why": "No install script in it or in what it pulls in; it brings two small packages, cookie and set-cookie-parser, and replaces react-router-dom and @remix-run/router."
+        },
+        "needed": {
+          "holds": true,
+          "why": "The router of the public site: its routes, Link and NavLink in the chrome, and useSearchParams for the search state, in twelve source files. It replaces react-router-dom 6, whose advisories were fixed only in 7.18 (#395)."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "react-router",
+      "manifest": "packages/pa-demo",
+      "field": "dependencies",
+      "added": {
+        "date": "2026-12-12",
+        "pr": 542
+      },
+      "assessed": {
+        "date": "2026-12-12",
+        "version": "7.18.7"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true,
+          "why": "36 releases in the twelve months to 12 December 2026; the locked 7.18.7 is of 24 November 2026, and the last release of 9 December."
+        },
+        "maintainers": {
+          "holds": true,
+          "why": "Two npm maintainers, and the repository belongs to the remix-run organisation (Shopify), with a large contributor base."
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with a documented upgrade path per major; 7.18.7 carries npm provenance (SLSA v1), and the repository has a SECURITY.md and publishes its advisories (29 so far), which is how the 6.x findings reached us."
+        },
+        "footprint": {
+          "holds": true,
+          "why": "No install script in it or in what it pulls in; it brings two small packages, cookie and set-cookie-parser, and replaces react-router-dom and @remix-run/router."
+        },
+        "needed": {
+          "holds": true,
+          "why": "BrowserRouter around the pa-cockpit dashboard in main.tsx. It replaces react-router-dom 6, whose advisories were fixed only in 7.18 (#395)."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "react-router",
+      "manifest": "packages/pa-cockpit",
+      "field": "peerDependencies",
+      "added": {
+        "date": "2026-12-12",
+        "pr": 542
+      },
+      "assessed": {
+        "date": "2026-12-12",
+        "version": "7.18.7"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true,
+          "why": "36 releases in the twelve months to 12 December 2026; the locked 7.18.7 is of 24 November 2026, and the last release of 9 December."
+        },
+        "maintainers": {
+          "holds": true,
+          "why": "Two npm maintainers, and the repository belongs to the remix-run organisation (Shopify), with a large contributor base."
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with a documented upgrade path per major; 7.18.7 carries npm provenance (SLSA v1), and the repository has a SECURITY.md and publishes its advisories (29 so far), which is how the 6.x findings reached us."
+        },
+        "footprint": {
+          "holds": true,
+          "why": "No install script in it or in what it pulls in; it brings two small packages, cookie and set-cookie-parser, and replaces react-router-dom and @remix-run/router."
+        },
+        "needed": {
+          "holds": true,
+          "why": "A peer, not a dependency: PADashboardV2 calls useNavigate and expects the host app (frontend or pa-demo) to provide the router, so the two share one router instance. It replaces the react-router-dom 6 peer (#395)."
         }
       },
       "outcome": "keep",
