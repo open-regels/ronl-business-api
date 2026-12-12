@@ -171,10 +171,12 @@ describe('parseSwimlane — defensive parsing', () => {
         <bpmn:flowNodeRef foo="bar">StartEvent_1</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_WithY" name="With Y Lane">
+        <bpmn:flowNodeRef>Task_WithY</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="StartEvent_1" name="Start" />
     <bpmn:userTask id="Task_1" name="Task" />
+    <bpmn:userTask id="Task_WithY" name="Task with y" />
     <bpmn:endEvent id="EndEvent_Orphan" name="Orphan" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_Edge">
@@ -221,6 +223,50 @@ describe('parseSwimlane — defensive parsing', () => {
     const model = parseSwimlane(EDGE_CASE_BPMN, 'X.1');
     const orphan = model.nodes.find((n) => n.bpmnId === 'EndEvent_Orphan');
     expect(orphan?.row).toBe(0);
+  });
+});
+
+describe('parseSwimlane — lanes without a node (#540)', () => {
+  // A lane that holds no flow node has nothing to draw. R2.1's Deelnemers PSU
+  // lane emptied when Uitvoeren PSU moved to the Projectleider lane
+  // (linked-data-explorer#372); the model keeps the lane, the swimlane does not.
+  const EMPTY_LANE_BPMN = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" id="Definitions_Empty">
+  <bpmn:process id="EmptyLaneProcess">
+    <bpmn:laneSet id="LaneSet_Empty">
+      <bpmn:lane id="Lane_Top" name="Top">
+        <bpmn:flowNodeRef>Task_Top</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Empty" name="Empty" />
+      <bpmn:lane id="Lane_Bottom" name="Bottom">
+        <bpmn:flowNodeRef>Task_Bottom</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:userTask id="Task_Top" name="Top task" />
+    <bpmn:userTask id="Task_Bottom" name="Bottom task" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Empty">
+    <bpmndi:BPMNPlane id="BPMNPlane_Empty" bpmnElement="EmptyLaneProcess">
+      <bpmndi:BPMNShape id="Lane_Top_di" bpmnElement="Lane_Top" isHorizontal="true"><dc:Bounds x="0" y="0" width="10" height="10" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Empty_di" bpmnElement="Lane_Empty" isHorizontal="true"><dc:Bounds x="0" y="100" width="10" height="10" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Bottom_di" bpmnElement="Lane_Bottom" isHorizontal="true"><dc:Bounds x="0" y="200" width="10" height="10" /></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+
+  it('leaves out a lane without flowNodeRef and numbers the rows without it', () => {
+    const model = parseSwimlane(EMPTY_LANE_BPMN, 'X.1');
+    expect(model.lanes.map((l) => l.key)).toEqual(['Lane_Top', 'Lane_Bottom']);
+    const rows = Object.fromEntries(model.nodes.map((n) => [n.bpmnId, n.row]));
+    expect(rows).toEqual({ Task_Top: 0, Task_Bottom: 1 });
+  });
+
+  it('R2.1 draws no Deelnemers PSU row, and Uitvoeren PSU in the Projectleider row', () => {
+    const model = parseSwimlane(xml('RipR21Process'), 'R2.1');
+    expect(model.lanes.map((l) => l.key)).not.toContain('Lane_DeelnemersPSU');
+    const psu = model.nodes.find((n) => n.bpmnId === 'Task_UitvoerenPSU');
+    expect(model.lanes[psu?.row ?? -1]?.key).toBe('Lane_Projectleider');
+    expect(model.lanes[psu?.row ?? -1]?.candidateGroups).toContain('rip-projectleider');
   });
 });
 

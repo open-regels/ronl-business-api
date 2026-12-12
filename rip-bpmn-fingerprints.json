@@ -1,7 +1,7 @@
 {
   "RipR21Process.bpmn": {
     "source": "examples/organizations/flevoland/rip-phase-21/RipR21Process.bpmn",
-    "sha256": "7c07c13199611c338a36f252a7c57d09e68d68410792eb172b5f307e4c432f6a"
+    "sha256": "b3c1027a2645fc2dbe52d6aad5c90e64dc4425eb5ccb4864a0d52bc99d3d25ee"
   },
   "RipR22Process.bpmn": {
     "source": "examples/organizations/flevoland/rip-phase-22/RipR22Process.bpmn",

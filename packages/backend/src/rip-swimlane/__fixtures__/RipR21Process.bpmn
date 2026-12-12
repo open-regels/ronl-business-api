@@ -19,7 +19,6 @@
         <bpmn:flowNodeRef>Task_VerberenKwaliteit</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_DeelnemersPSU" name="Deelnemers PSU">
-        <bpmn:flowNodeRef>Task_UitvoerenPSU</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_Aandrager_PL" name="Aandrager, Projectleider">
         <bpmn:flowNodeRef>Task_AccorderenProjectplan2</bpmn:flowNodeRef>
@@ -36,6 +35,7 @@
       <bpmn:lane id="Lane_Projectleider" name="Projectleider">
         <bpmn:flowNodeRef>Task_AanvullenProjectplan2</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Task_InitierenPSU</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_UitvoerenPSU</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Task_AanvullenProjectplan4</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_ManagerPB" name="Manager Projectbeheersing">
@@ -263,7 +263,7 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_UitvoerenPSU_di" bpmnElement="Task_UitvoerenPSU">
-        <dc:Bounds x="2535" y="920" width="160" height="80" />
+        <dc:Bounds x="2535" y="280" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_HoudenOverlegVO_di" bpmnElement="Task_HoudenOverlegVO">
         <dc:Bounds x="3135" y="1240" width="160" height="80" />
@@ -329,12 +329,12 @@
       <bpmndi:BPMNEdge id="Flow_Risicodossier_UitvoerenPSU_di" bpmnElement="Flow_Risicodossier_UitvoerenPSU">
         <di:waypoint x="2495" y="160" />
         <di:waypoint x="2515" y="160" />
-        <di:waypoint x="2515" y="960" />
-        <di:waypoint x="2535" y="960" />
+        <di:waypoint x="2515" y="320" />
+        <di:waypoint x="2535" y="320" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_UitvoerenPSU_Planning_di" bpmnElement="Flow_UitvoerenPSU_Planning">
-        <di:waypoint x="2695" y="960" />
-        <di:waypoint x="2715" y="960" />
+        <di:waypoint x="2695" y="320" />
+        <di:waypoint x="2715" y="320" />
         <di:waypoint x="2715" y="160" />
         <di:waypoint x="2735" y="160" />
       </bpmndi:BPMNEdge>

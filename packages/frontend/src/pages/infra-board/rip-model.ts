@@ -162,7 +162,7 @@ export const FASE1_NODE_ROLE: Record<string, string> = {
   Task_InitierenPSU: 'projectleider',
   Task_AanmakenWorkspaceRelatics: 'projectondersteuner',
   Task_OpstellenRisicodossier: 'manager-pb',
-  Task_UitvoerenPSU: 'deelnemers-psu',
+  Task_UitvoerenPSU: 'projectleider',
   Task_OpstellenPlanning: 'manager-pb',
   Task_AanvullenProjectplan4: 'projectleider',
   Task_HoudenOverlegVO: 'rip-team',
