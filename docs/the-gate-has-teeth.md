@@ -140,12 +140,13 @@ here.
 Three zizmor inputs are deliberate:
 
 - **`version: '1.29.0'`** — the action's `version` input defaults to `latest`. A
-  supply-chain gate pulling an unpinned tool would defeat itself. The action
-  resolves this through an internal digest table and runs a
-  `ghcr.io/zizmorcore/zizmor@sha256:…` image, so it is a real container pin.
-  Renovate maintains it, as that image, in the `github actions` group; the
-  action has to be at a release whose table includes the new version.
-  `SECURITY-PIPELINE.md` has the merge order.
+  supply-chain gate pulling an unpinned tool would defeat itself. Since
+  v0.8.0 the action installs zizmor from the pip lock file it ships for that
+  version (`support/locks/zizmor-1.29.0.txt`), every wheel pinned by
+  `sha256`, so it is still an exact pin, by hashes instead of a container
+  digest. Renovate maintains it, as the image `ghcr.io/zizmorcore/zizmor`, in
+  the `github actions` group; the action has to be at a release that ships a
+  lock file for the new version. `SECURITY-PIPELINE.md` has the merge order.
 - **`advanced-security: false`** — the default uploads SARIF and needs
   `security-events: write`. This job is `contents: read` only, which also means
   **fork PRs work**, having no upload step to fail.
