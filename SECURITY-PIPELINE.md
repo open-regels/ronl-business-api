@@ -39,16 +39,16 @@ carries commits that already passed every check on `acc`.
 
 ## Pinned
 
-**45 `uses:` references across 15 workflows, all 45 digest-pinned.** Verified on
-13 November 2026, when `upstream-certs.yml` added one `checkout` and one
-`setup-node` (#446) — by `npm run check-supply-chain`, which
+**47 `uses:` references across 16 workflows, all 47 digest-pinned.** Verified on
+8 December 2026, when `security-txt.yml` added one `checkout` and one
+`setup-node` (#512) — by `npm run check-supply-chain`, which
 blocks the `audit` job, so this headline cannot drift from the workflows without
 failing a merge.
 
 | Dependency                          | Pin                                                 | Version           | Maintained by                                                                                 |
 | ----------------------------------- | --------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `actions/checkout` (×16)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
-| `actions/setup-node` (×14)          | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                                                      |
+| `actions/checkout` (×17)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
+| `actions/setup-node` (×15)          | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                                                      |
 | `Azure/static-web-apps-deploy` (×9) | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | **manual** — Renovate updates are disabled for it, see below                                  |
 | `actions/upload-artifact` (×3)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
 | `azure/login` (×2)                  | `a641126d1b8aa4d1fa005f4f92df94a3a4c4c906`          | v3.1.0            | Renovate                                                                                      |
@@ -138,6 +138,19 @@ daily audit exists to avoid.
 fails to run must not report a clean tree — the same rule `--no-suppress-errors`
 enforces for Semgrep.
 
+**An accepted advisory is reported but does not fail it, until a date.** A
+production high or critical advisory with no fix the cooldown allows, whose
+exposure has been assessed, goes in `audit-accepted.json`: its GHSA id, the
+package, a reason, the issue that tracks the fix and an `until` date. The run
+lists it under its own heading with that reason, and fails on it again the day
+after `until`. Each entry repeats a row of [the accepted-risk
+register](#semgrep-findings-we-accept-and-why), which stays the record. The file
+is read from the branch being audited, so an acceptance counts on `main` only
+once it has been promoted. A malformed file is "could not run" (exit 2), and an
+entry whose advisory is no longer reported is named so it can be removed.
+`scripts/audit-tree.test.mjs` runs before the audit. First used for the
+`react-router` ReDoS on 8 December 2026 (#516).
+
 **What it will report here on its first runs:** one production high,
 `adm-zip` 0.6.0, reached only through the unused `keycloak-connect` (#204).
 `adm-zip` 0.6.1 clears the 14-day cooldown on 25 September, so the next
@@ -212,6 +225,15 @@ the rulesets require no approvals, so a pull request can weaken the gate by
 editing it; and a lockfile entry hand-marked `"inBundle": true` skips the
 origin, integrity and cooldown checks. Both show in the diff.
 
+The evidence check runs only when `package-lock.json` changes. A pull request
+that edits `dependency-register.json` alone gets the structural check
+(`--check-register`: every entry is well-formed), not the comparison with the
+npm registry, the GitHub API and the lockfile. This is intended: the gate
+judges an entry when its dependency is new to a manifest, and that pull request
+always moves the lockfile. An entry rewritten later, for a dependency already
+there, rests on the reviewer reading the diff, and the quarterly review measures
+every direct dependency against the criteria again.
+
 ## Upstream certificates, daily
 
 An upstream this API depends on but does not host can break without a commit
@@ -230,6 +252,27 @@ the citizen timeline went blank on ACC and PROD, and nothing reported it (#446).
 | Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes      |
 | Hosts               | `brp-api-mock.open-regels.nl`; add any other upstream served from outside Azure  |
 | Node                | an exact literal, like the daily audit                                           |
+
+## security.txt, daily
+
+The platform VM's `security.txt` files (RFC 9116) are in
+`deployment/vm/caddy/static/`, one per site the VM serves. All seven of them
+expired on 21 March 2026, and nothing noticed until 29 November (#512): by RFC
+9116 an expired file is not valid, so for eight months the sites published no
+usable security contact. Since #512 they name the role address
+`info@open-regels.nl` and are not signed.
+
+`.github/workflows/security-txt.yml` runs at 05:53 UTC daily, and on demand.
+`scripts/check-security-txt.mjs` reads every copy in the repository and fetches
+the one at its `Canonical` URL.
+
+|                     |                                                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Job / check context | `security-txt` — not `audit`, for the same reason as the daily audit                                                   |
+| Fails on            | a missing Contact, Expires or Canonical; Expires within 45 days or over a year ahead; a live copy that differs or 404s |
+| Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes                                            |
+| Sites               | every `<dir>/.well-known/security.txt` under `deployment/vm/caddy/static/`                                             |
+| Node                | an exact literal, like the daily audit                                                                                 |
 
 ## Semgrep findings we accept, and why
 
@@ -250,14 +293,16 @@ three rows dated 30 September were accepted in the UI then; their comments
 cannot be read back, so the reasons below were re-derived from the code on 17
 November and checked against it, and the UI comments now repeat them.
 
-| Package (version)                | Advisory                                                                          | Semgrep finding IDs                             | Decision                            | Reason                                                                                                                                                                                                                                                     | Revisit when                                                                           |
-| -------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `react-router` 6.x               | unsafe reflection in SSR `deserializeErrors`                                      | acc 964887364, main 965053595                   | accepted, 30 Sep 2026               | All four apps are client-rendered: no server rendering or hydration data anywhere, so the vulnerable path is never reached. The fix is in 7.18, a major upgrade (#395). Also Dependabot #126.                                                              | React Router 7 lands (#395, Phase 3)                                                   |
-| `react-router` 6.x               | open redirect via backslash in `<Link>`                                           | acc 964887362, main 965053593                   | accepted, 30 Sep 2026               | Every `<Link>` and `navigate()` target is a route constant, a board from our own list (the stored post-login redirect), or `/<tenant>` for a tenant id found in our registry; none passes user input through. Fix is in 7.18 (#395). Also Dependabot #128. | React Router 7 lands (#395, Phase 3)                                                   |
-| `postcss-selector-parser` 6.0.10 | quadratic flat-selector parsing                                                   | acc 1006253194, main 1010302896                 | accepted, 30 Sep 2026               | Build time only, parsing our own CSS. `@tailwindcss/typography` 0.5.20, the latest, pins exactly 6.0.10, so no update can move it. Dependabot #251 dismissed with the same reason on 17 Nov 2026.                                                          | `@tailwindcss/typography` drops the exact pin                                          |
-| `minimatch` 10.2.6               | globparts amplification (DoS)                                                     | acc 1055948512                                  | accepted, 17 Nov 2026               | Development only: `typescript-eslint` 8 requires `^10.2.2`, and the fix is only in 11.0.1. It matches our own lint configuration's globs. Dependabot #262 dismissed with the same reason.                                                                  | `typescript-eslint` allows minimatch 11                                                |
-| `minimatch` 9.0.3                | globparts amplification (DoS); ReDoS ×2 and globstar backtracking (High)          | acc 1055948513, 964887742, 964887743, 964887744 | accepted until Phase 3, 17 Nov 2026 | Development only, through `@typescript-eslint` 6 in the frontend workspaces; matches our own lint globs. Dependabot #5 (ReDoS, same package) stays open as the reminder.                                                                                   | The typescript-eslint 8 / ESLint 10 move (#363, Phase 3)                               |
-| `playwright-core` 1.64.1         | Brotli decoder out-of-bounds write (CVE-2026-111497; Semgrep GHSA-cust-0000-0034) | acc 1063438103                                  | false positive, 17 Nov 2026         | The npm package carries no Brotli C code: it runs on the host's Node, pinned in `.nvmrc` to 24.22.2, on the 24.22 line whose 24.22.1 release (October 2026) fixes this CVE. Used only by the e2e suite, whose browsers load our own local and ACC sites.   | `.nvmrc` moves to a Node line without the fix, or Playwright starts bundling a runtime |
+| Package (version)                | Advisory                                                                                 | Semgrep finding IDs                             | Decision                              | Reason                                                                                                                                                                                                                                                                                                                        | Revisit when                                                                           |
+| -------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `react-router` 6.x               | unsafe reflection in SSR `deserializeErrors`                                             | acc 964887364, main 965053595                   | accepted, 30 Sep 2026                 | All four apps are client-rendered: no server rendering or hydration data anywhere, so the vulnerable path is never reached. The fix is in 7.18, a major upgrade (#395). Also Dependabot #126.                                                                                                                                 | React Router 7 lands (#395, Phase 3)                                                   |
+| `react-router` 6.x               | open redirect via backslash in `<Link>`                                                  | acc 964887362, main 965053593                   | accepted, 30 Sep 2026                 | Every `<Link>` and `navigate()` target is a route constant, a board from our own list (the stored post-login redirect), or `/<tenant>` for a tenant id found in our registry; none passes user input through. Fix is in 7.18 (#395). Also Dependabot #128.                                                                    | React Router 7 lands (#395, Phase 3)                                                   |
+| `react-router` 6.30.6            | ReDoS in `matchPath` / `matchRoutes` trailing-slash handling (High, GHSA-x8j4-g9rr-8j87) | not yet in a Semgrep export                     | accepted until 8 Mar 2027, 8 Dec 2026 | All four apps are client-rendered, so route matching runs only in the visitor's own browser, on the URL that visitor opened: a crafted link can freeze that one tab, and no server matches routes. No 6.x fix; it needs 7.18.3 (#395). Listed in `audit-accepted.json`, so the daily audit reports it without failing (#516). | React Router 7 lands (#395), or 8 March 2027, when the audit fails on it again         |
+| `react-router` 6.30.6            | open redirect via a tab character in `redirect()` paths (GHSA-7m2v-44vx-v55w)            | not yet in a Semgrep export                     | accepted, 8 Dec 2026                  | No app calls `redirect()`: none uses a data router (`createBrowserRouter`) or loaders and actions, where it is used. Navigation targets are as in the row two above. Moderate, so the daily audit reports it without failing. Fix is in 7.18.3 (#395).                                                                        | React Router 7 lands (#395)                                                            |
+| `postcss-selector-parser` 6.0.10 | quadratic flat-selector parsing                                                          | acc 1006253194, main 1010302896                 | accepted, 30 Sep 2026                 | Build time only, parsing our own CSS. `@tailwindcss/typography` 0.5.20, the latest, pins exactly 6.0.10, so no update can move it. Dependabot #251 dismissed with the same reason on 17 Nov 2026.                                                                                                                             | `@tailwindcss/typography` drops the exact pin                                          |
+| `minimatch` 10.2.6               | globparts amplification (DoS)                                                            | acc 1055948512                                  | accepted, 17 Nov 2026                 | Development only: `typescript-eslint` 8 requires `^10.2.2`, and the fix is only in 11.0.1. It matches our own lint configuration's globs. Dependabot #262 dismissed with the same reason.                                                                                                                                     | `typescript-eslint` allows minimatch 11                                                |
+| `minimatch` 9.0.3                | globparts amplification (DoS); ReDoS ×2 and globstar backtracking (High)                 | acc 1055948513, 964887742, 964887743, 964887744 | accepted until Phase 3, 17 Nov 2026   | Development only, through `@typescript-eslint` 6 in the frontend workspaces; matches our own lint globs. Dependabot #5 (ReDoS, same package) stays open as the reminder.                                                                                                                                                      | The typescript-eslint 8 / ESLint 10 move (#363, Phase 3)                               |
+| `playwright-core` 1.65.1         | Brotli decoder out-of-bounds write (CVE-2026-111497; Semgrep GHSA-cust-0000-0034)        | acc 1063438103                                  | false positive, 17 Nov 2026           | The npm package carries no Brotli C code: it runs on the host's Node, pinned in `.nvmrc` to 24.22.3, on the 24.22 line whose 24.22.1 release (October 2026) fixes this CVE. Used only by the e2e suite, whose browsers load our own local and ACC sites.                                                                      | `.nvmrc` moves to a Node line without the fix, or Playwright starts bundling a runtime |
 
 Not in the table, because they are fixed rather than accepted: the seven `hono`
 and `@hono/node-server` findings and the `fast-xml-parser` one, cleared by #469
@@ -372,7 +417,7 @@ returns, for Node, exactly
 NODE|22-lts   NODE|24-lts   NODE|26
 ```
 
-Major-level only. There is no `NODE|24.22.2`, no digest, and no setting that
+Major-level only. There is no `NODE|24.22.3`, no digest, and no setting that
 takes one. **So the answer to "pin exactly" is that it cannot be done, and this
 paragraph is the record of why** — the resolution linked-data-explorer#119 asks
 for when the platform will not cooperate.
@@ -385,22 +430,22 @@ workflows and this document's `node-version` section describes. It was live in
 the other repository too: linked-data-explorer#80 bumped `.nvmrc` from 22 to 24
 and was held open because merging it alone would have built on 24 and run on 22.
 
-**Where things stand, 27 November 2026.** `.nvmrc` names 24.22.2, so that npm
-enforces the `.npmrc` cooldown (see "The package-manager cooldown" below).
+**Where things stand, 8 December 2026.** Both tiers build on Node 24 and run on
+`NODE|24-lts` (read with `az webapp config show --query linuxFxVersion` on
+8 December 2026). `.nvmrc` names Node 24 so that npm enforces the `.npmrc`
+cooldown (see "The package-manager cooldown" below); Renovate keeps its patch
+level current.
 
-- **ACC** is switched to `NODE|24-lts` right before the pull request that bumps
-  `.nvmrc` merges into `acc`. From that merge on, ACC builds on 24 and runs on 24.
-- **PROD** stays on `NODE|22-lts` and keeps running the Node-22-built code from
-  `main`, which is consistent. It is switched to `NODE|24-lts` right before the
-  ACC→PROD promotion pull request is opened.
-
-That leaves a short window on each tier, between its switch and the merge (ACC)
-or the promotion (PROD), in which a deploy can put code built on 22 on a host
-running 24. **Accepted:** the production backend tree has no native addon, so
+The move took the order below. ACC was switched to `NODE|24-lts` before
+#501 bumped `.nvmrc` from 22 to 24 in `acc` (28 November 2026); PROD kept
+running the Node-22-built code from `main` on `NODE|22-lts` until it was
+switched ahead of the promotion #510 (28 November 2026), which brought the
+Node 24 build to `main`. Each tier had a short window between its switch and
+that merge in which a deploy could put code built on 22 on a host running 24.
+That was **accepted**: the production backend tree has no native addon, so
 nothing is compiled against Node 22's ABI, and linked-data-explorer moved in the
 same order. The dangerous direction — built on 24, running on 22 — cannot happen
-in this order. The window is kept short by switching each tier immediately
-before its merge.
+in this order.
 
 **The ordering is therefore part of the pin.** A Node major bump changes two
 things in two places, and on each tier the App Service must move first:
@@ -465,7 +510,7 @@ npm enforces the key from 11.10.0 (npm/cli changelog, 11.10.0, 11 February
 2026). Older npm reads it and ignores it without a warning. Until the move to
 Node 24 this repository ran Node 22.23.4, which bundles npm 10.9.9, so on a
 workstation the setting did nothing. The repository moved to Node 24 then:
-`.nvmrc` names 24.22.2 (npm 11.19.1), and `engines` requires
+`.nvmrc` names 24.22.3 (npm 11.19.1), and `engines` requires
 `"node": ">=24.22.1"` and `"npm": ">=11.10.0"`.
 
 Where it applies now:
@@ -481,7 +526,11 @@ Where it applies now:
   stricter-cutoff branch applies only to a `before=` key, and the retry needs
   the `--before` flag Renovate does not pass (`npm.ts` L333). Security updates
   pass no minimum release age to npm, by design (Renovate docs,
-  `minimumReleaseAgePackageManager`).
+  `minimumReleaseAgePackageManager`). npm still applies `.npmrc` to them, so a
+  fix younger than 14 days fails with `ETARGET` and Renovate does not retry;
+  update that lockfile by hand with
+  `npm install <package>@<version> --min-release-age=0` and say why in the pull
+  request (checked 8 December 2026, sgort/linked-data-explorer#373).
 - **Which npm Renovate runs.** The hosted app installs npm per job. It takes
   the constraint from `constraints.npm`, then `packageManager`, then the
   lockfile version, then `engines.npm` (`npm.ts` L122-131 with
@@ -664,7 +713,7 @@ limits are as #325 describes them.
 The Pinned table is the only part of this document a machine reads.
 `scripts/check-supply-chain.mjs` runs in the `audit` job and compares it with
 the workflows — digests, versions, the `(×N)` multiplicities, and the
-`45 uses: references across 15 workflows` headline — then resolves every digest
+`47 uses: references across 16 workflows` headline — then resolves every digest
 against the GitHub API to confirm it is the version its comment claims. Run it
 by hand with `npm run check-supply-chain`; `--offline` skips the API and checks
 format and register agreement only.

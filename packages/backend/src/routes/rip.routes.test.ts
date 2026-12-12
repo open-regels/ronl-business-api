@@ -34,6 +34,7 @@ jest.mock('@services/operaton.service', () => ({
   operatonService: {
     getRipPhaseActiveList: jest.fn(),
     getRipPhaseCompletedList: jest.fn(),
+    getRipPhaseLists: jest.fn(),
     getRipInstanceDocuments: jest.fn(),
     getDeployedProcessKeys: jest.fn(),
     getPhaseInstanceCounts: jest.fn(),
@@ -42,8 +43,31 @@ jest.mock('@services/operaton.service', () => ({
   },
 }));
 jest.mock('./edocs.access', () => ({
+  // The RIP document routes use ripEdocsAccess (#498); edocsAccess is for
+  // /v1/edocs and refuses here, so a route that still uses it fails.
+  edocsAccess: (req: Request, res: Response) => {
+    res.status(403).type('application/problem+json').json({
+      type: 'about:blank',
+      status: 403,
+      title: 'Forbidden',
+      detail: 'edocsAccess is not for RIP routes',
+      instance: req.originalUrl,
+      code: 'FORBIDDEN',
+    });
+  },
   // A person with an eDOCS identity, unless the test says otherwise.
-  edocsAccess: (req: Request, _res: Response, next: NextFunction) => {
+  ripEdocsAccess: (req: Request, res: Response, next: NextFunction) => {
+    if (req.headers['x-test-edocs-forbidden']) {
+      res.status(403).type('application/problem+json').json({
+        type: 'about:blank',
+        status: 403,
+        title: 'Forbidden',
+        detail: 'no caseworker, admin or Infra-board role',
+        instance: req.originalUrl,
+        code: 'FORBIDDEN',
+      });
+      return;
+    }
     if (!req.headers['x-test-no-edocs']) {
       (req as unknown as { edocs?: unknown }).edocs = { person: true };
     }
@@ -106,6 +130,7 @@ import { operatonService } from '@services/operaton.service';
 import * as ripDocuments from '@services/rip-documents/rip-documents.service';
 import { auditLog } from '@middleware/audit.middleware';
 import { RIP_PHASE_KEYS } from '@ronl/shared';
+import { config } from '@utils/config';
 import { parseSwimlane } from '../rip-swimlane/bpmn-swimlane';
 
 /** Every phase modelled as BPMN — the exact list both phase endpoints query. */
@@ -114,6 +139,7 @@ const MODELLED_KEYS = RIP_PHASE_KEYS.map((p) => p.processDefinitionKey);
 const svc = operatonService as unknown as {
   getRipPhaseActiveList: jest.Mock;
   getRipPhaseCompletedList: jest.Mock;
+  getRipPhaseLists: jest.Mock;
   getRipInstanceDocuments: jest.Mock;
   getDeployedProcessKeys: jest.Mock;
   getPhaseInstanceCounts: jest.Mock;
@@ -222,7 +248,7 @@ describe('lists', () => {
     // load-bearing enough to pin.
     svc.getDeployedProcessKeys.mockResolvedValue([]);
     svc.getPhaseInstanceCounts.mockResolvedValue({});
-    svc.getRipPhaseActiveList.mockResolvedValue([]);
+    svc.getRipPhaseLists.mockResolvedValue([]);
     expect((await auth(request(app).get('/v1/rip/phases/deployment-status'))).status).toBe(200);
     expect((await auth(request(app).get('/v1/rip/phases/counts'))).status).toBe(200);
     const activeRes = await auth(request(app).get('/v1/rip/phases/active'));
@@ -250,37 +276,44 @@ describe('GET /phases/active', () => {
     expectToMatchOperation(res, 'get', '/rip/phases/active');
   });
 
-  it('aggregates active instances across every modelled phase, tagging each row with its phaseCode', async () => {
-    svc.getRipPhaseActiveList.mockImplementation((key: string) =>
-      Promise.resolve(key === 'RipR21Process' ? [ripInstance()] : [])
-    );
+  it('asks once for every modelled phase and tags each row with its phaseCode', async () => {
+    svc.getRipPhaseLists.mockResolvedValue([
+      ripInstance({ processDefinitionKey: 'RipR21Process' }),
+    ]);
     const res = await auth(request(app).get('/v1/rip/phases/active'));
     expect(res.status).toBe(200);
     expectToMatchOperation(res, 'get', '/rip/phases/active');
     expect(res.body.success).toBe(true);
     expect(res.body.data).toEqual([ripInstance({ phaseCode: 'R2.1' })]);
-    expect(svc.getRipPhaseActiveList).toHaveBeenCalledTimes(MODELLED_KEYS.length);
-    expect(svc.getRipPhaseActiveList).toHaveBeenCalledWith('RipR21Process', 'flevoland');
-    expect(svc.getRipPhaseActiveList).toHaveBeenCalledWith('RipR22Process', 'flevoland');
+    expect(svc.getRipPhaseLists).toHaveBeenCalledTimes(1);
+    expect(svc.getRipPhaseLists).toHaveBeenCalledWith(MODELLED_KEYS, 'flevoland', 'active');
+    expect(svc.getRipPhaseActiveList).not.toHaveBeenCalled();
   });
 
-  it('omits a failing phase rather than blanking the rest of the aggregate', async () => {
-    svc.getRipPhaseActiveList.mockImplementation((key: string) => {
-      if (key === 'RipR22Process') return Promise.reject('socket hang up'); // non-Error rejection
-      return Promise.resolve(key === 'RipR21Process' ? [ripInstance()] : []);
-    });
+  it('orders the rows by phase, keeping the engine order within a phase', async () => {
+    svc.getRipPhaseLists.mockResolvedValue([
+      ripInstance({ id: 'a', processDefinitionKey: 'RipR22Process' }),
+      ripInstance({ id: 'b', processDefinitionKey: 'RipR21Process' }),
+      ripInstance({ id: 'c', processDefinitionKey: 'RipR22Process' }),
+      ripInstance({ id: 'd', processDefinitionKey: 'RipR21Process' }),
+    ]);
     const res = await auth(request(app).get('/v1/rip/phases/active'));
-    expect(res.status).toBe(200);
-    expectToMatchOperation(res, 'get', '/rip/phases/active');
-    expect(res.body.success).toBe(true);
-    expect(res.body.data).toEqual([ripInstance({ phaseCode: 'R2.1' })]);
     expect(
-      (res.body.data as Array<{ phaseCode: string }>).some((r) => r.phaseCode === 'R2.2')
-    ).toBe(false);
+      (res.body.data as Array<{ id: string; phaseCode: string }>).map((r) => r.id + r.phaseCode)
+    ).toEqual(['bR2.1', 'dR2.1', 'aR2.2', 'cR2.2']);
   });
 
-  it('500s with RIP_ACTIVE_AGGREGATE_FAILED when every modelled phase fails', async () => {
-    svc.getRipPhaseActiveList.mockRejectedValue(new Error('boom'));
+  it('leaves out a row of a key the catalogue does not model', async () => {
+    svc.getRipPhaseLists.mockResolvedValue([
+      ripInstance({ processDefinitionKey: 'NotARipProcess' }),
+    ]);
+    const res = await auth(request(app).get('/v1/rip/phases/active'));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([]);
+  });
+
+  it('500s with RIP_ACTIVE_AGGREGATE_FAILED when Operaton fails', async () => {
+    svc.getRipPhaseLists.mockRejectedValue(new Error('boom'));
     const res = await auth(request(app).get('/v1/rip/phases/active'));
     expect(res.status).toBe(500);
     expectToMatchOperation(res, 'get', '/rip/phases/active');
@@ -298,39 +331,26 @@ describe('GET /phases/completed', () => {
     expectToMatchOperation(res, 'get', '/rip/phases/completed');
   });
 
-  it('aggregates completed instances across every modelled phase, tagging each row with its phaseCode', async () => {
-    svc.getRipPhaseCompletedList.mockImplementation((key: string) =>
-      Promise.resolve(key === 'RipR21Process' ? [completed()] : [])
-    );
+  it('asks once for every modelled phase and tags each row with its phaseCode', async () => {
+    svc.getRipPhaseLists.mockResolvedValue([completed({ processDefinitionKey: 'RipR21Process' })]);
     const res = await auth(request(app).get('/v1/rip/phases/completed'));
     expect(res.status).toBe(200);
     expectToMatchOperation(res, 'get', '/rip/phases/completed');
     expect(res.body.data).toEqual([completed({ phaseCode: 'R2.1' })]);
-    expect(svc.getRipPhaseCompletedList).toHaveBeenCalledTimes(MODELLED_KEYS.length);
-    expect(svc.getRipPhaseCompletedList).toHaveBeenCalledWith('RipR22Process', 'flevoland');
-    expect(svc.getRipPhaseActiveList).not.toHaveBeenCalled();
+    expect(svc.getRipPhaseLists).toHaveBeenCalledWith(MODELLED_KEYS, 'flevoland', 'completed');
+    expect(svc.getRipPhaseCompletedList).not.toHaveBeenCalled();
   });
 
   it('is not swallowed by /phases/:code/completed', async () => {
-    svc.getRipPhaseCompletedList.mockResolvedValue([]);
+    svc.getRipPhaseLists.mockResolvedValue([]);
     const res = await auth(request(app).get('/v1/rip/phases/completed'));
     expect(res.status).toBe(200);
     expect(res.body.code).toBeUndefined();
     expect(res.body.data).toEqual([]);
   });
 
-  it('omits a failing phase rather than blanking the rest of the aggregate', async () => {
-    svc.getRipPhaseCompletedList.mockImplementation((key: string) => {
-      if (key === 'RipR22Process') return Promise.reject('socket hang up');
-      return Promise.resolve(key === 'RipR21Process' ? [completed()] : []);
-    });
-    const res = await auth(request(app).get('/v1/rip/phases/completed'));
-    expect(res.status).toBe(200);
-    expect(res.body.data).toEqual([completed({ phaseCode: 'R2.1' })]);
-  });
-
-  it('500s with RIP_COMPLETED_AGGREGATE_FAILED when every modelled phase fails', async () => {
-    svc.getRipPhaseCompletedList.mockRejectedValue(new Error('boom'));
+  it('500s with RIP_COMPLETED_AGGREGATE_FAILED when Operaton fails, whatever it throws', async () => {
+    svc.getRipPhaseLists.mockRejectedValue('socket hang up');
     const res = await auth(request(app).get('/v1/rip/phases/completed'));
     expect(res.status).toBe(500);
     expectToMatchOperation(res, 'get', '/rip/phases/completed');
@@ -598,6 +618,17 @@ describe('linked documents (Infra-board, werkwijze B / B+)', () => {
   };
 
   describe('GET /instances/:instanceId/documents', () => {
+    // #498 item 6: the panel refuses a file over the limit before sending it,
+    // so it must use the server's EDOCS_LINKED_UPLOAD_MAX_MB, not its own 20.
+    it('tells the panel the upload limit the server applies', async () => {
+      svc.getRipInstanceDocuments.mockResolvedValue(r21Docs());
+      docs.listInstanceDocuments.mockResolvedValue(EMPTY_DOCUMENTS);
+      const res = await auth(request(app).get('/v1/rip/instances/pi-1/documents?edocs=false'));
+      expect(res.status).toBe(200);
+      expectToMatchOperation(res, 'get', '/rip/instances/{instanceId}/documents');
+      expect(res.body.data.uploadMaxBytes).toBe(config.edocs.linkedUploadMaxBytes);
+    });
+
     it('adds every declared document and the kredietchecks', async () => {
       svc.getRipInstanceDocuments.mockResolvedValue(r21Docs());
       docs.listInstanceDocuments.mockResolvedValue({
@@ -645,6 +676,25 @@ describe('linked documents (Infra-board, werkwijze B / B+)', () => {
       expect(res.status).toBe(200);
       expectToMatchOperation(res, 'get', '/rip/instances/{instanceId}/documents');
       expect(docs.listInstanceDocuments).toHaveBeenCalledWith('pi-1', null);
+    });
+
+    it('with ?edocs=false needs no eDOCS access at all (#498)', async () => {
+      svc.getRipInstanceDocuments.mockResolvedValue(r21Docs());
+      const res = await auth(
+        request(app)
+          .get('/v1/rip/instances/pi-1/documents?edocs=false')
+          .set('x-test-edocs-forbidden', '1')
+      );
+      expect(res.status).toBe(200);
+      expect(docs.listInstanceDocuments).toHaveBeenCalledWith('pi-1', null);
+    });
+
+    it('without ?edocs=false a refused eDOCS access is a 403', async () => {
+      const res = await auth(
+        request(app).get('/v1/rip/instances/pi-1/documents').set('x-test-edocs-forbidden', '1')
+      );
+      expect(res.status).toBe(403);
+      expectToMatchOperation(res, 'get', '/rip/instances/{instanceId}/documents');
     });
 
     it('reads nothing from eDOCS for an instance of another tenant', async () => {

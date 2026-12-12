@@ -1,5 +1,5 @@
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { jwtMiddleware } from '@auth/jwt.middleware';
 import { tenantMiddleware } from '@middleware/tenant.middleware';
 import { denyTenant, tenantAllows } from '@auth/tenant-access';
@@ -18,7 +18,7 @@ import { sendProblem } from '@utils/problem';
 import { RIP_PHASE_KEYS } from '@ronl/shared';
 import {
   applyServiceFallback,
-  edocsAccess,
+  ripEdocsAccess,
   edocsOf,
   requireEdocsPrincipal,
   sendEdocsError,
@@ -80,20 +80,15 @@ function resolvePhaseKey(code: string, req: Request, res: Response): string | nu
  * three, so Express's own routing already keeps them apart (see the "not
  * swallowed" test in rip.routes.test.ts, which pins this for all four).
  *
- * One phase failing must not blank the rest: each modelled phase is fetched
- * independently via Promise.allSettled, a rejection is logged and that
- * phase's rows are simply omitted, and the response still succeeds as long
- * as at least one phase came back. Only a total failure (every modelled
- * phase rejected) answers 500 -- mirroring the frontend's own
- * fetchActiveAcrossPhases, which today does the fan-out and per-request
- * catch itself (infra.api.ts) and reports success iff at least one phase
- * succeeded.
+ * One engine query covers every phase (operatonService.getRipPhaseLists),
+ * not one per phase: twelve per-phase queries per list, two lists per board
+ * load, queued for seconds in the engine's database (10 Dec 2026, #423). So
+ * the list now succeeds or fails as a whole -- a failure answers 500 -- where
+ * it used to leave out a failing phase. Rows come grouped in catalogue order,
+ * in the engine's order within a phase, as the per-phase fan-out returned
+ * them.
  */
 function phaseAggregate(state: 'active' | 'completed') {
-  const list =
-    state === 'active'
-      ? (key: string, tenantId: string) => operatonService.getRipPhaseActiveList(key, tenantId)
-      : (key: string, tenantId: string) => operatonService.getRipPhaseCompletedList(key, tenantId);
   const failCode =
     state === 'active' ? 'RIP_ACTIVE_AGGREGATE_FAILED' : 'RIP_COMPLETED_AGGREGATE_FAILED';
   return async (req: Request, res: Response) => {
@@ -105,38 +100,29 @@ function phaseAggregate(state: 'active' | 'completed') {
       });
     }
     const tenantId = req.user.tenantId;
-    // No filter since #85 — every phase carries a process-definition key, so the
-    // type predicate that used to narrow this list has nothing left to narrow.
-    const settled = await Promise.allSettled(
-      RIP_PHASE_KEYS.map((p) => list(p.processDefinitionKey, tenantId))
-    );
-    const rows: Array<Record<string, unknown> & { phaseCode: string }> = [];
-    let anySucceeded = false;
-    settled.forEach((result, i) => {
-      if (result.status === 'fulfilled') {
-        anySucceeded = true;
-        for (const instance of result.value) {
-          rows.push({ ...instance, phaseCode: RIP_PHASE_KEYS[i].code });
+    try {
+      const found = await operatonService.getRipPhaseLists(modelledKeys(), tenantId, state);
+      const rows: Array<Record<string, unknown> & { phaseCode: string }> = [];
+      // No filter since #85: every phase carries a process-definition key.
+      for (const phase of RIP_PHASE_KEYS) {
+        for (const { processDefinitionKey, ...instance } of found) {
+          if (processDefinitionKey === phase.processDefinitionKey) {
+            rows.push({ ...instance, phaseCode: phase.code });
+          }
         }
-      } else {
-        logger.error(`Failed to list ${state} RIP phase instances for the aggregate`, {
-          phaseCode: RIP_PHASE_KEYS[i].code,
-          tenantId,
-          error:
-            result.reason instanceof Error
-              ? result.reason.message
-              : String(result.reason ?? 'Unknown error'),
-        });
       }
-    });
-    if (!anySucceeded) {
-      return sendProblem(res, req, {
+      res.json({ success: true, data: rows });
+    } catch (error) {
+      logger.error(`Failed to list ${state} RIP phase instances for the aggregate`, {
+        tenantId,
+        error: error instanceof Error ? error.message : String(error ?? 'Unknown error'),
+      });
+      sendProblem(res, req, {
         status: 500,
         code: failCode,
-        detail: `Failed to retrieve ${state} RIP phase instances for any modelled phase`,
+        detail: `Failed to retrieve ${state} RIP phase instances`,
       });
     }
-    res.json({ success: true, data: rows });
   };
 }
 
@@ -314,6 +300,13 @@ router.get('/phases/counts', async (req, res) => {
 });
 
 /**
+ * The documents list's eDOCS access: none at all with `?edocs=false`,
+ * otherwise ripEdocsAccess.
+ */
+const documentsListAccess = (req: Request, res: Response, next: NextFunction) =>
+  req.query.edocs === 'false' ? next() : ripEdocsAccess(req, res, next);
+
+/**
  * GET /v1/rip/instances/:instanceId/documents
  * Fetch an instance's document templates + current process variables, and
  * every document its model declares -- generated (A) and linked (B / B+) --
@@ -326,9 +319,11 @@ router.get('/phases/counts', async (req, res) => {
  * version of each linked document. Without one the list still answers, with
  * the versions left empty: the panel matters more than the version number.
  * `?edocs=false` skips eDOCS altogether -- for a list of many instances (the
- * Beheer WIP table), which needs statuses, not versions.
+ * Beheer WIP table), which needs statuses, not versions. It skips the eDOCS
+ * access check with it: no role is asked for and no Entra token is looked up,
+ * one lookup per instance being the cost the WIP table cannot afford (#498).
  */
-router.get('/instances/:instanceId/documents', edocsAccess, async (req, res) => {
+router.get('/instances/:instanceId/documents', documentsListAccess, async (req, res) => {
   if (!req.user) {
     return sendProblem(res, req, {
       status: 401,
@@ -363,6 +358,8 @@ router.get('/instances/:instanceId/documents', edocsAccess, async (req, res) => 
         kredietChecks: docs.kredietChecks,
         edocsWorkspaceId: docs.edocsWorkspaceId,
         uploadTarget: docs.uploadTarget,
+        // The panel refuses a larger file before sending it (#498).
+        uploadMaxBytes: config.edocs.linkedUploadMaxBytes,
       },
     });
   } catch (error) {
@@ -419,7 +416,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]*$/;
  */
 router.get(
   '/instances/:instanceId/workspace',
-  edocsAccess,
+  ripEdocsAccess,
   requireEdocsPrincipal,
   async (req: Request, res: Response) => {
     const folderId = typeof req.query.folderId === 'string' ? req.query.folderId : undefined;
@@ -445,7 +442,7 @@ router.get(
  */
 router.post(
   '/instances/:instanceId/documents/:slug/link',
-  edocsAccess,
+  ripEdocsAccess,
   requireEdocsPrincipal,
   async (req: Request, res: Response) => {
     const { instanceId, slug } = req.params;
@@ -493,7 +490,7 @@ router.post(
 router.post(
   '/instances/:instanceId/documents/:slug/upload',
   express.json({ limit: Math.ceil((config.edocs.linkedUploadMaxBytes * 4) / 3) + 64 * 1024 }),
-  edocsAccess,
+  ripEdocsAccess,
   requireEdocsPrincipal,
   async (req: Request, res: Response) => {
     const { instanceId, slug } = req.params;

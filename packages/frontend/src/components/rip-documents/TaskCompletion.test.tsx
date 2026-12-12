@@ -252,6 +252,28 @@ describe('TaskCompletion — a B document', () => {
     expect(api.rip.uploadDocument).not.toHaveBeenCalled();
   });
 
+  // #498 item 6: the limit is the server's (EDOCS_LINKED_UPLOAD_MAX_MB).
+  it('uses the upload limit the server reports, above 20 MB too', async () => {
+    serve([doc()], { uploadMaxBytes: 50 * 1024 * 1024 });
+    const user = userEvent.setup();
+    renderTask();
+    const big = new File(['x'], 'big.xlsx');
+    Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
+    await user.upload(screen.getByLabelText('Bestand uploaden naar eDOCS…'), big);
+    expect(api.rip.uploadDocument).toHaveBeenCalled();
+  });
+
+  it('refuses a file over a lower server limit, naming that limit', async () => {
+    serve([doc()], { uploadMaxBytes: 5 * 1024 * 1024 });
+    const user = userEvent.setup();
+    renderTask();
+    const big = new File(['x'], 'big.xlsx');
+    Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 });
+    await user.upload(screen.getByLabelText('Bestand uploaden naar eDOCS…'), big);
+    expect(await screen.findByText('Het bestand is groter dan 5 MB.')).toBeInTheDocument();
+    expect(api.rip.uploadDocument).not.toHaveBeenCalled();
+  });
+
   it('shows the problem detail when linking is refused', async () => {
     serve([doc()]);
     api.rip.linkDocument.mockRejectedValue({
@@ -327,6 +349,41 @@ describe('TaskCompletion — a B document', () => {
         new File(['pptx'], 'PSU.pptx')
       );
       await waitFor(() => expect(api.rip.uploadDocument).toHaveBeenCalled());
+    });
+
+    // An upload here used to change nothing on screen, so it was repeated and
+    // left a second, unlinked copy in eDOCS.
+    it('shows the document an upload linked, by its eDOCS name and number', async () => {
+      serve([
+        doc({
+          status: 'linked',
+          edocs: {
+            documentId: '3350405',
+            documentNumber: '3350405',
+            name: 'P-1 — PSU-presentatie — Testproject',
+            version: '1',
+            modified: '2026-12-10 08:31:46 UTC',
+            uploadedVia: 'ronl',
+            inWorkspace: false,
+          },
+        }),
+      ]);
+      noWorkspace();
+      renderTask();
+      await screen.findByText('Dit project heeft nog geen eDOCS-projectmap.');
+      expect(screen.getByText('P-1 — PSU-presentatie — Testproject')).toBeInTheDocument();
+      expect(screen.getByText('3350405')).toBeInTheDocument();
+      expect(screen.getByText('Geüpload naar eDOCS, niet in de projectmap')).toBeInTheDocument();
+    });
+
+    it('shows no linked document before anything is linked', async () => {
+      serve([doc()]);
+      noWorkspace();
+      renderTask();
+      await screen.findByText('Dit project heeft nog geen eDOCS-projectmap.');
+      expect(
+        screen.queryByText(/Gekoppeld document|niet in de projectmap$/)
+      ).not.toBeInTheDocument();
     });
 
     it('offers no upload when uploads go straight into the projectmap', async () => {
