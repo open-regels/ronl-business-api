@@ -26,7 +26,7 @@
 # ── Usage ─────────────────────────────────────────────────────────────────────
 #
 #   az staticwebapp secrets list … -o tsv | bash scripts/set-secret.sh MY_SECRET
-#   bash scripts/set-secret.sh MY_SECRET --repo sgort/other-repo < key.txt
+#   bash scripts/set-secret.sh MY_SECRET --repo open-regels/other-repo < key.txt
 #   bash scripts/set-secret.sh MY_SECRET --dry-run          # reports, sets nothing
 #
 # The value is read from stdin and never echoed, never passed as an argument,
