@@ -29,6 +29,11 @@ on:
     paths:
       - 'packages/backend/**'
       - 'packages/shared/**'
+      # The shared stylesheets are loaded by the frontend and pa-demo only, so a
+      # change to them alone must not redeploy the backend (#474). A negation
+      # applies only after the pattern it narrows. The changes job below and
+      # scripts/promotion-targets.sh leave out the same directory.
+      - '!packages/shared/styles/**'
       - '.github/workflows/azure-backend-acc.yml'
       - 'package-lock.json'
       - 'package.json'
@@ -100,6 +105,8 @@ jobs:
           fi
           # Renames count under both names, as GitHub's own path filter does.
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          # packages/shared/styles/ is left out, as in the push filter (#474).
+          files=$(printf '%s\n' "$files" | grep -v '^packages/shared/styles/' || true)
           if printf '%s\n' "$files" | grep -qE "$PATTERN"; then relevant=true; else relevant=false; fi
           echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
           echo "Changed files relevant to this workflow: $relevant"

@@ -52,6 +52,23 @@ expectDeploys(
   ['packages/shared/src/x.ts'],
   ['backend', 'frontend', 'pa_demo']
 );
+// packages/shared/styles/ is loaded by the frontend and pa-demo only; the
+// backend depends on @ronl/shared's src/ (#474).
+expectDeploys(
+  'a shared stylesheet change deploys frontend and pa-demo, not the backend',
+  ['packages/shared/styles/tokens.css'],
+  ['frontend', 'pa_demo']
+);
+expectDeploys(
+  'a shared stylesheet change next to a shared source change still deploys the backend',
+  ['packages/shared/styles/tokens.css', 'packages/shared/src/x.ts'],
+  ['backend', 'frontend', 'pa_demo']
+);
+expectDeploys(
+  'any other shared file still deploys the backend',
+  ['packages/shared/tsconfig.json'],
+  ['backend', 'frontend', 'pa_demo']
+);
 expectDeploys(
   'a pa-cockpit change deploys frontend and pa-demo',
   ['packages/pa-cockpit/src/x.ts'],
