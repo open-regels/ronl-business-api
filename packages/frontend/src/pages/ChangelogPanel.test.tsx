@@ -57,11 +57,19 @@ describe('ChangelogPanel', () => {
     });
     expect(latestToggle).toHaveAttribute('aria-expanded', 'true');
 
-    // Every version gets its own toggle button.
-    const versionButtons = changelog.versions.map((v) =>
-      screen.getByRole('button', { name: versionButtonName(v.version) })
-    );
-    expect(versionButtons).toHaveLength(changelog.versions.length);
+    // Every version gets its own toggle button. The buttons are read once and
+    // matched by the version heading inside each: a getByRole query per version
+    // walked the whole accessibility tree again for each of the 130+ releases,
+    // and that, not the rendering, took this test past 60 s in the parallel run
+    // (#504). The heading, not the button's textContent, because textContent
+    // runs the version into the date that follows it ("v2026.11.728 nov").
+    const headings = screen
+      .getAllByRole('button')
+      .map((b) => b.querySelector('h3')?.textContent ?? '');
+    const missing = changelog.versions
+      .map((v) => v.version)
+      .filter((version) => headings.filter((h) => h === `v${version}`).length !== 1);
+    expect(missing).toEqual([]);
   });
 
   it('clicking a collapsed version expands it, clicking again collapses it', async () => {
