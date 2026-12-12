@@ -1,6 +1,6 @@
 // packages/public-site/src/App.tsx
 import { useEffect, useState } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route } from 'react-router';
 import { translations, type Lang } from './i18n';
 import SkipLink from './components/SkipLink';
 import TopBar from './components/TopBar';

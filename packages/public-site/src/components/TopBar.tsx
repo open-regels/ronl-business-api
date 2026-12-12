@@ -1,5 +1,5 @@
 // packages/public-site/src/components/TopBar.tsx
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type { Translations, Lang } from '../i18n';
 
 interface Props {

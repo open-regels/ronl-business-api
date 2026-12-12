@@ -6,7 +6,7 @@ import WooDashboard from './WooDashboard';
 import { getTenantConfig, initializeTenantTheme } from '../services/tenant';
 
 const mockNavigate = vi.hoisted(() => vi.fn());
-vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('react-router', () => ({ useNavigate: () => mockNavigate }));
 
 const mockKeycloak = vi.hoisted(() => ({
   authenticated: false,

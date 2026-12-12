@@ -1,6 +1,6 @@
 // packages/public-site/src/pages/Detail.tsx
 import { Fragment, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import type { Translations, Lang } from '../i18n';
 import { sectionForType, sectionLabel, type PubType } from '../lib/sections';
 import {

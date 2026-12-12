@@ -1,6 +1,6 @@
 // packages/public-site/src/pages/Home.tsx
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import type { Translations, Lang } from '../i18n';
 import { PUB_SECTIONS, sectionLabel, sectionSub, type PubType } from '../lib/sections';
 import { getBerichten, getNieuws, getProducten, getRegelcatalogus, getProcessen } from '../lib/api';

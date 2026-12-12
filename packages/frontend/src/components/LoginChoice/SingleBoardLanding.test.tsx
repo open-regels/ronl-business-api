@@ -9,7 +9,7 @@ import type { OrganisationType, TenantConfig } from '../../services/tenant';
 import tenantsJson from '../../../public/tenants.json';
 
 const mockNavigate = vi.hoisted(() => vi.fn());
-vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('react-router', () => ({ useNavigate: () => mockNavigate }));
 
 vi.mock('../../pages/ChangelogPanel', () => ({
   default: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div>changelog-open</div> : null),

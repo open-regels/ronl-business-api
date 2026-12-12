@@ -1,5 +1,5 @@
 // packages/public-site/src/components/MainNav.tsx
-import { NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router';
 import type { Lang } from '../i18n';
 import { PUB_SECTIONS, WOORDENBOEK_PATH, HERKOMST_PATH, sectionLabel } from '../lib/sections';
 

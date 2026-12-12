@@ -1,7 +1,7 @@
 // packages/public-site/src/pages/SectionIndex.test.tsx
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import SectionIndex from './SectionIndex';
 import { translations } from '../i18n';
 import * as api from '../lib/api';
