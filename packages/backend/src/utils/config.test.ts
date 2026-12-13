@@ -74,6 +74,7 @@ const ALL_OVERRIDES: Record<string, string> = {
   LOG_FILE_PATH: '/var/log/ronl',
   LOG_FILE_MAX_SIZE: '50m',
   LOG_FILE_MAX_FILES: '14',
+  SLOW_LOG_MS: '1500',
   AUDIT_LOG_ENABLED: 'false',
   AUDIT_LOG_INCLUDE_IP: 'false',
   AUDIT_LOG_RETENTION_DAYS: '30',
@@ -206,6 +207,7 @@ describe('config defaults (empty environment)', () => {
       filePath: './logs',
       fileMaxSize: '10m',
       fileMaxFiles: 7,
+      slowMs: 500,
     });
     expect(config.audit).toEqual({ enabled: true, includeIp: true, retentionDays: 2555 });
     expect(config.security).toEqual({
@@ -250,10 +252,21 @@ describe('config defaults (empty environment)', () => {
     });
   });
 
+  // #489: since CPRMV 0.4.3 the MCP server answers on /mcp/ only. A bare /mcp
+  // redirects to plain http, which the MCP client refuses to follow.
+  it('ends the CPRMV MCP URL in a slash, and leaves one that has it alone', () => {
+    expect(loadConfig({ CPRMV_URL: 'https://cprmv.open-regels.nl/mcp' }).cprmv.url).toBe(
+      'https://cprmv.open-regels.nl/mcp/'
+    );
+    expect(loadConfig({ CPRMV_URL: 'https://cprmv.open-regels.nl/mcp/' }).cprmv.url).toBe(
+      'https://cprmv.open-regels.nl/mcp/'
+    );
+  });
+
   it('defaults every MCP provider to disabled', () => {
     expect(config.mcp).toEqual({ enabled: false, skipHealthCheck: false });
     expect(config.triplydb).toEqual({ enabled: false, endpoint: '', token: '' });
-    expect(config.cprmv).toEqual({ enabled: false, url: 'https://acc.cprmv.open-regels.nl/mcp' });
+    expect(config.cprmv).toEqual({ enabled: false, url: 'https://acc.cprmv.open-regels.nl/mcp/' });
     expect(config.lde).toEqual({
       enabled: false,
       databaseUrl: '',
@@ -339,6 +352,7 @@ describe('config overrides (every variable set)', () => {
       filePath: '/var/log/ronl',
       fileMaxSize: '50m',
       fileMaxFiles: 14,
+      slowMs: 1500,
     });
     expect(config.audit).toEqual({ enabled: false, includeIp: false, retentionDays: 30 });
     expect(config.security).toEqual({
@@ -388,7 +402,7 @@ describe('config overrides (every variable set)', () => {
       endpoint: 'https://triply.test/sparql',
       token: 'triply-token',
     });
-    expect(config.cprmv).toEqual({ enabled: true, url: 'https://cprmv.test/mcp' });
+    expect(config.cprmv).toEqual({ enabled: true, url: 'https://cprmv.test/mcp/' });
     expect(config.lde).toEqual({
       enabled: true,
       databaseUrl: 'postgresql://u:p@lde.test:5432/lde',

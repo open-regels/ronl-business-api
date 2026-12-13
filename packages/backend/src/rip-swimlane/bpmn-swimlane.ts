@@ -407,8 +407,11 @@ export function parseSwimlane(xml: string, phaseCode: string): PhaseSwimlaneMode
   const shapes = readShapes(definitions);
 
   // ── lanes, ordered by their drawn y ──────────────────────────────────────
+  // A lane that holds no flow node has nothing to draw, so it gets no row:
+  // R2.1's Deelnemers PSU lane emptied when Uitvoeren PSU moved to the
+  // Projectleider lane, and the model keeps the lane (#540).
   const laneSet = childNodes(process, 'laneSet')[0] ?? {};
-  const rawLanes = childNodes(laneSet, 'lane');
+  const rawLanes = childNodes(laneSet, 'lane').filter((l) => toArray(l.flowNodeRef).length > 0);
   const lanes: SwimLane[] = rawLanes
     .map((l) => ({
       key: String(l['@_id']),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 
 import ChangelogPanel from './ChangelogPanel';
 import { BOARDS } from './login-choice/boards.config';

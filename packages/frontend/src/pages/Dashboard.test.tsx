@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import Dashboard from './Dashboard';
 
 const mockNavigate = vi.hoisted(() => vi.fn());
-vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('react-router', () => ({ useNavigate: () => mockNavigate }));
 
 const mockKeycloak = vi.hoisted(() => ({
   authenticated: true,

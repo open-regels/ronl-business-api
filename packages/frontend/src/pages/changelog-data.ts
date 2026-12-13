@@ -112,6 +112,311 @@ export const changelog: Changelog = {
   versions: [
     {
       format: 'commits',
+      version: '2026.12.1',
+      status: 'Released',
+      date: '13 dec 2026',
+      scope: ['frontend', 'backend', 'public-site', 'pa-demo', 'ci'],
+      commits: [
+        {
+          sha: 'a241e04',
+          author: 'Steven Gort',
+          type: 'chore',
+          subject: 'Repository links point at open-regels',
+          details: [
+            "The repository moved from sgort/ronl-business-api to open-regels/ronl-business-api on 12 December 2026. check-previews.sh finds the Static Web Apps whose repositoryUrl names this repository, and now looks for the new name. Azure updates that field when an app next deploys: the ACC frontend already carries open-regels, and the production frontend follows with this release's promotion. The criteria link the lockfile review posts on dependency pull requests now names linked-data-explorer's new home, as linked-data-explorer's own copy does, and two usage examples follow. Links in history are left as they were; GitHub redirects them.",
+          ],
+        },
+        {
+          sha: '414d9a7',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'cross-spawn 7.1.1 clears the critical and high advisories in production (#543)',
+          details: [
+            'The daily dependency audit failed on three cross-spawn 7.0.6 advisories, one critical and two high (#516): command injection when spawning batch files, argument injection through backslashes before a double quote, and command injection when the command is not a plain program name. All three need Windows; the backend runs on a Linux App Service. cross-spawn reaches production through @modelcontextprotocol/sdk (^7.0.5), and 7.1.1 fixes all three within that range. It passed the 14-day cooldown on 12 December, so no cooldown exception was needed. The audit now reports no production advisory.',
+          ],
+        },
+        {
+          sha: '7b0aac8',
+          author: 'Steven Gort',
+          type: 'chore',
+          subject: 'Install-script decisions recorded ahead of npm 12 (#500)',
+          details: [
+            "npm 12 runs a dependency's install script only when the root package.json's allowScripts approves it; npm 11 warns and runs it. Recorded with npm install-scripts: esbuild 0.28.2 and 0.25.12 approved (install.js validates and links the platform binary); msw denied (its postinstall only copies the service worker when msw.workerDirectory is set, and it is not); @carbon/grid, @carbon/layout and @scarf/scarf denied, as telemetry. The esbuild approvals name exact versions, so an esbuild update needs approving again before npm 12 runs its script.",
+          ],
+        },
+        {
+          sha: 'f7fa93e',
+          author: 'Steven Gort',
+          type: 'docs',
+          subject: 'The static-site workflows name Node 24 (#505)',
+          details: [
+            'The six static-site deploy workflows explain why .nvmrc pins an exact Node rather than a bare major, which would resolve to whatever version the runner has. They still argued it with "a bare 22" and "22.x"; #501 moved the repository to Node 24, and the backend workflows already said 24. The #36 history is kept. Both App Services run NODE|24-lts.',
+          ],
+        },
+        {
+          sha: 'bc56674',
+          author: 'Steven Gort',
+          type: 'test',
+          subject: 'ChangelogPanel reads every version toggle in one pass (#504)',
+          details: [
+            'The test that checks a card for every release made one getByRole query per release, and each walks the whole accessibility tree again: 4.7 s alone, and past its 60 s timeout in the parallel run on Node 24. The toggles are now read once and matched by the version heading inside each: 1.0 s. It still fails if a release has no toggle, or more than one.',
+          ],
+        },
+        {
+          sha: '2d4c08b',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: 'A shared stylesheet change no longer redeploys the backend (#474)',
+          details: [
+            "packages/shared/ holds both @ronl/shared, which the backend depends on, and styles/, which only the frontend and pa-demo load. A stylesheet change alone ran the backend build and restarted its ACC App Service. The ACC push filter now leaves out packages/shared/styles/**, the changes job filters it out of a pull request's files, and promotion-targets.sh gives each target an optional exclusion, so a promotion leaves the backend out too. Three new tests cover styles only, styles with a source change, and any other shared file.",
+          ],
+        },
+        {
+          sha: '7ec5e9c',
+          author: 'Steven Gort',
+          type: 'docs',
+          subject: "The gate document describes zizmor's lock files (#483)",
+          details: [
+            'docs/the-gate-has-teeth.md still said zizmor-action runs a digest-pinned container from an internal digest table. Since v0.8.0 it installs zizmor from the pip lock file it ships for that version, every wheel pinned by sha256. SECURITY-PIPELINE.md and the zizmor.yml comment were already corrected in fe3b601.',
+          ],
+        },
+        {
+          sha: 'e9a3fed',
+          author: 'Steven Gort',
+          type: 'docs',
+          subject: 'svg-tags 1.0.0 recorded as MIT (#499)',
+          details: [
+            'The lockfile review on #376 flagged svg-tags, through stylelint, as having no licence. It declares MIT in the deprecated "licenses" field, so the registry shows none; the tarball ships LICENSE, and the repository is MIT and not archived. The stylelint register entry now says so. Dev-only.',
+          ],
+        },
+        {
+          sha: '985a0ec',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'The strict SBOM check compares content, not the npm that made it (#481, #539)',
+          details: [
+            "write-sbom.mjs --check compared metadata.tools, the npm that generated the document, so a release SBOM written with another npm than CI's failed release-sbom with identical components (#369, #384). It now drops metadata.tools along with serialNumber and metadata.timestamp before comparing; the file keeps all three, and a different component list or dependency graph still fails. write-sbom.mjs and its test are linked-data-explorer's again, byte for byte, with five new checks.",
+            "/bump-release no longer generates with CI's exact npm: the SBOM step is npm run sbom and npm run sbom:check.",
+          ],
+        },
+        {
+          sha: '7a840da',
+          author: 'Steven Gort',
+          type: 'docs',
+          subject: 'The React Router 6 findings leave the register (#542)',
+          details: [
+            "The four react-router 6 rows leave SECURITY-PIPELINE.md's accepted-risk table, and the paragraph on findings fixed rather than accepted names them. The ReDoS entry leaves audit-accepted.json, which the audit reported as no longer needed.",
+          ],
+        },
+        {
+          sha: '4d176ed',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'React Router 7 in all four apps (#542)',
+          details: [
+            'react-router-dom 6 carried advisories that only React Router 7.18 fixes: open redirects through a backslash in <Link> and through a tab character in redirect() paths, unsafe reflection in deserializeErrors, and a ReDoS in matchPath on trailing slashes, which was accepted until March 2027 (#395).',
+            "react-router 7.18.7 replaces react-router-dom in the frontend, the public site and pa-demo, and as pa-cockpit's peer. The apps use only the declarative router, which react-router itself exports in 7; no app uses a data router, and the two * routes are catch-alls with absolute links, so the 7.x behaviour changes do not reach them. Imports and vi.mock calls in 46 source files name react-router; the lockfile drops @remix-run/router and adds cookie and set-cookie-parser. The dependency register records react-router for all four manifests.",
+            'The rest of #395 is development only: minimatch 9.0.3 goes with the ESLint 9 move of four workspaces (#363); postcss-selector-parser 6.0.10 is pinned exactly by the latest @tailwindcss/typography; glob 7.2.3 has no 7.x fix.',
+          ],
+        },
+        {
+          sha: '159de92',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'R2.1 draws Uitvoeren PSU in the Projectleider row (#541)',
+          details: [
+            'linked-data-explorer moved Task_UitvoerenPSU from the Deelnemers PSU lane to the Projectleider lane, where its candidate group rip-projectleider already pointed (its #372). The fixture and fingerprints are synced, and FASE1_NODE_ROLE maps the task to projectleider (#540).',
+            'That left the Deelnemers PSU lane without a node. The swimlane parser now leaves out a lane without flowNodeRef and numbers the rows without it, so R2.1 draws no empty row; the model keeps the lane, and every other phase draws as before.',
+          ],
+        },
+        {
+          sha: '7e046dc',
+          author: 'Steven Gort',
+          type: 'docs',
+          subject: 'The pin register records zizmor-action v0.9.2 (#524)',
+          details: [
+            'SECURITY-PIPELINE.md lists zizmor-action at 1b4550e9 (v0.9.2), the digest the workflow pins, so the register check in audit passes. v0.9.2 still ships the lock file for zizmor 1.29.0, the version zizmor.yml pins.',
+          ],
+        },
+        {
+          sha: 'd2440e3',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: 'lint-staged ^17.6.3 (#538)',
+          details: ['Root dev tooling, for the commit hook only.'],
+        },
+        {
+          sha: 'c50e047',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'The Infra-board lists every phase with one engine query (#536)',
+          details: [
+            "A board load asked Operaton for the active and the completed list of each of the twelve RIP phases separately: 24 history queries, plus a variable fetch per phase. On ACC's engine, on file-based H2 (#423), that queued for seconds: 5-8 s through the backend, while each query alone takes 26-51 ms.",
+            'getRipPhaseLists now asks once for every phase and once for the four variables the rows show, so each list costs two queries whatever the number of phases; a board load drops from about 63 engine queries to about 28. The response keeps its fields and order. It now succeeds or fails as a whole, where it used to leave out a phase whose query failed; the OpenAPI description says so.',
+          ],
+        },
+        {
+          sha: '54bceba',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Slow requests are logged with the time they spent in Operaton (#535)',
+          details: [
+            'A request that takes at least SLOW_LOG_MS (default 500) logs "Slow request" with its method, path, status and duration, how many Operaton calls it made, their summed and longest duration, and how long it ran before the first one. A single Operaton call that slow logs "Slow Operaton call". Both log at info, so they show on ACC without a change of log level; faster requests log nothing. The Operaton client times every call and AsyncLocalStorage adds them up per request, so no route passes anything along.',
+          ],
+        },
+        {
+          sha: 'e45a68c',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'The R2.1 projectmap step says why it found none (#534)',
+          details: [
+            'edocsWorkspaceError recorded "Request failed with status code 500" for both ways the step can end without a projectmap. It now says which: the search found nothing and eDOCS refused to create a workspace (the DM server refuses every create, so this is the usual case), or the search itself failed. An expired session is still renewed and retried as before.',
+          ],
+        },
+        {
+          sha: '2445cf0',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: "An upload's document shows when the project has no projectmap (#534)",
+          details: [
+            'Without a projectmap the task block showed a notice where the projectmap list goes, and the linked document\'s row lived in that list. An upload there was stored and linked, but nothing on screen changed, so it was repeated, leaving a second, unlinked copy in eDOCS. The linked document now shows under the notice: its eDOCS name, number, version and date, and "Geüpload naar eDOCS, niet in de projectmap".',
+          ],
+        },
+        {
+          sha: '4dd8949',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: '@types/react ^18.3.32 in pa-cockpit (#530)',
+          details: ['Types only; pa-cockpit is compiled into the frontend and the PA demo.'],
+        },
+        {
+          sha: '0ab8160',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'The assistant reaches CPRMV 0.4.3 on /mcp/ (#533)',
+          details: [
+            "Since CPRMV 0.4.3, /mcp redirects to plain http, which the MCP client refuses to follow; CPRMV_URL now gets the trailing slash, which the default and production's setting both lacked. The allow-list drops celex_cellar_by_celex, which 0.4.3 removed; the new rules_raw stays out, as it passes a whole publication through. The system prompt names only the tools that exist, and falls back from ref_ref_get to rules_rules on a redirect (open-regels/cprmv#79). Closes #489.",
+          ],
+        },
+        {
+          sha: 'bd1cac7',
+          author: 'Steven Gort',
+          type: 'docs',
+          subject: 'The 422 list, the R2.1 projectmap step, and role test accounts (#532)',
+          details: [
+            'The OpenAPI description no longer calls the signing route "the only 422 in this API": the document gate and the link route return 422 too. The changelog says the R2.1 projectmap step also tries to create the workspace. In the realm seed the four RIP role accounts lose caseworker, so they behave as a RIP-only user does, and test-infra-ontwerper-flevoland covers the R2.2-R2.4 document tasks of the design and cost roles. RIP-ROLE-VOCABULARIES.md says which account works which document task. Closes #498.',
+          ],
+        },
+        {
+          sha: '0d1bcef',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject:
+            "RIP documents only for RIP tasks, the server's upload limit, linked documents on the swimlane (#531)",
+          details: [
+            'The caseworker inbox reads Infra-board documents only for a task of a RIP phase; any other task shows its form at once. GET /v1/rip/instances/{id}/documents returns uploadMaxBytes (EDOCS_LINKED_UPLOAD_MAX_MB), and the panel refuses a larger file by that limit instead of a fixed 20 MB. Swimlane nodes draw their linked (B/B+) documents, marked apart from the generated ones (#498 items 5-7).',
+          ],
+        },
+        {
+          sha: '01d9a9f',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject:
+            'The document gate on M2M completion, and Infra-board roles on document routes (#529)',
+          details: [
+            "POST /v1/m2m/task/{id}/complete drops linkedDoc_* variables and runs the document check, refusing with 422 LINKED_DOCUMENT_MISSING as /v1/task/{id}/complete does. The RIP document routes admit a caseworker, an admin or an Infra-board role; /v1/edocs stays caseworker or admin. Linking follows mayWorkTask: the task's candidate groups or its assignee. Completion keeps reading a map's checklist as the service account, and the fail-closed path is tested (#498 items 1-4).",
+          ],
+        },
+        {
+          sha: 'cbc4ec1',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: "The platform VM's security.txt is renewed, and checked daily (#527)",
+          details: [
+            'The files had expired on 21 March 2026. They now name info@open-regels.nl, are unsigned, and expire on 1 December 2027; only the sites the VM still serves keep one. security-txt.yml checks every copy and the live file daily, and opens an issue 45 days before Expires or when the VM serves an older copy. Closes #512.',
+          ],
+        },
+        {
+          sha: 'b73df66',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'dompurify 3.5.0, and the daily audit honours accepted advisories (#528)',
+          details: [
+            'dompurify 3.4.17 -> 3.5.0 in the lockfile (one high, one moderate advisory), past the 14-day cooldown. audit-tree.mjs reads audit-accepted.json: a production high or critical advisory listed there, with a reason, an issue and an until date, is reported but does not fail the audit until that date. Its first entry, the react-router 6 ReDoS, left again with React Router 7 (#542).',
+          ],
+        },
+        {
+          sha: 'd52989e',
+          author: 'Steven Gort',
+          type: 'docs',
+          subject: 'Stale Node 24 notes and gate references refreshed (#526)',
+          details: [
+            "SECURITY-PIPELINE.md says both App Services run NODE|24-lts and tells the move as done; the renovate.json engines rule argues from the >=24.22.1 floor; the gate's design is cited where it lives, in linked-data-explorer; zizmor.yml states the version rule instead of naming a version. A pull request that edits only dependency-register.json gets the structural check, not the evidence check, now recorded as intended (#511).",
+          ],
+        },
+        {
+          sha: '0b01511',
+          author: 'Steven Gort',
+          type: 'docs',
+          subject: 'The security-fix gap of min-release-age, documented (#525)',
+          details: [
+            "npm applies .npmrc's min-release-age to Renovate's security updates as well, refuses a fix younger than 14 days with ETARGET, and Renovate does not retry. .npmrc and SECURITY-PIPELINE.md now give the manual override, npm install <package>@<version> --min-release-age=0. Stale notes about required checks, the Node version in check-deps.sh (now read from .nvmrc) and a playwright-core version are corrected (#511).",
+          ],
+        },
+        {
+          sha: '05a3718',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: 'zizmor-action v0.9.2 (#524)',
+          details: [
+            'The workflow pin; the register row followed on the same pull request (7e046dc).',
+          ],
+        },
+        {
+          sha: '931de68',
+          author: 'Steven Gort',
+          type: 'docs',
+          subject: 'The pin register records zizmor-action v0.9.1 (#523)',
+          details: [
+            "Renovate moved zizmor-action from v0.8.1 to v0.9.1 but left SECURITY-PIPELINE.md behind, so the audit failed with a register finding. The row is updated on the bump's own branch; zizmor stays at 1.29.0.",
+          ],
+        },
+        {
+          sha: 'f149b4a',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: 'zizmor-action v0.9.1 (#523)',
+          details: [
+            'The workflow pin; the register row followed on the same pull request (931de68).',
+          ],
+        },
+        {
+          sha: '839c3a2',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: 'lint-staged ^17.6.2 (#513)',
+          details: ['Root dev tooling, for the commit hook only.'],
+        },
+        {
+          sha: 'e0e56dd',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'A script for the DSO map batch client (#521)',
+          details: [
+            "Adds or updates the realm role lde-batch and the confidential client lde-batch, whose service account holds that role; linked-data-explorer's nightly DSO map workflow signs in with it. The client has its own realm roles mapper, because the ronl realm import does not contain the built-in roles client scope. The script ends by signing in as the client and checking the token for what the backend requires.",
+          ],
+        },
+        {
+          sha: '669f2be',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: '@testing-library/user-event ^14.6.13 (#515)',
+          details: ['A test dependency.'],
+        },
+      ],
+    },
+    {
+      format: 'commits',
       version: '2026.12.0',
       status: 'Released',
       date: '2 dec 2026',
@@ -297,7 +602,7 @@ export const changelog: Changelog = {
             'Documents in the Infra-board tasks: projectmap lookup, upload into the projectmap and prefill (#488)',
           details: [
             'Each RIP task that produces a B or B+ document gets a "Documenten bij deze taak" block: pick the document (or, for a map, a folder) from the eDOCS projectmap or upload one, enter the B+ key figures, see the map checklist, and answer the kredietcheck with its suggestion and a reason when the answer deviates. "Taak voltooien" stays disabled until nothing is missing, and the server\'s 422 LINKED_DOCUMENT_MISSING is shown the same way. Each phase gets a Documenten panel (A / B / B+, task and role, eDOCS number, version, date, figures, kredietcheck), and the phase overview an eDOCS column and blockade. R2.4\'s Projectraming DO starts from the R2.3 VO figures and projectkrediet, to confirm or change.',
-            "A new R2.1 step (worker topic rip-edocs-projectmap) finds the project's eDOCS workspace and records it; it never fails the process. The documents and upload routes find the projectmap through the instance, an earlier phase of the same businessKey, or a name search on the project number; the DM server ignores filter on GET /workspaces, so the search pages and matches client-side (cost tracked in #487). Uploads are filed into the projectmap with POST /documents/{id}/references, because uploading straight into a workspace is refused, and the link records the eDOCS name.",
+            "A new R2.1 step (worker topic rip-edocs-projectmap) finds the project's eDOCS workspace, or tries to create it when there is none, and records it as edocsWorkspaceId. It never fails the process: when there is no project number, eDOCS returns no workspace or creating one fails, it records why in edocsWorkspaceError and the phase goes on without a projectmap. The documents and upload routes find the projectmap through the instance, an earlier phase of the same businessKey, or a name search on the project number; the DM server ignores filter on GET /workspaces, so the search pages and matches client-side (cost tracked in #487). Uploads are filed into the projectmap with POST /documents/{id}/references, because uploading straight into a workspace is refused, and the link records the eDOCS name.",
             'Also: eDOCS refusals in Dutch, workspace contents deduplicated by id, the service-account fallback shared by the documents list so versions show, an empty projectmap that says what to do and offers "Opnieuw laden", and starting a next phase keyed by instance so projects with the same number no longer select together.',
           ],
         },

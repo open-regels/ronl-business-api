@@ -14,7 +14,7 @@
  * IdP vocabulary.
  */
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { PADashboardV2, type PaCockpitHost } from '@ronl/pa-cockpit';
 import keycloak from '../services/keycloak';
 import { paCockpitHost } from './pa-cockpit-host';

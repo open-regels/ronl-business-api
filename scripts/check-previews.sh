@@ -53,7 +53,7 @@
 #   bash scripts/check-previews.sh
 #   npm run check-previews
 #
-#   REPO_URL=https://github.com/sgort/other bash scripts/check-previews.sh
+#   REPO_URL=https://github.com/open-regels/other bash scripts/check-previews.sh
 #       Check another repository's apps. Only for exercising this script.
 #
 #   OPEN_PRS="148 149" bash scripts/check-previews.sh
@@ -65,7 +65,7 @@ set -euo pipefail
 # Overridable so the orphan path can be exercised against another repository's
 # apps: this repository has no previews left to make orphans of, and creating one
 # to test with would be worse than borrowing a real one.
-REPO_URL="${REPO_URL:-https://github.com/sgort/ronl-business-api}"
+REPO_URL="${REPO_URL:-https://github.com/open-regels/ronl-business-api}"
 
 for tool in az gh; do
   if ! command -v "$tool" >/dev/null 2>&1; then

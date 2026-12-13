@@ -52,6 +52,16 @@ TARGETS=(
   'public_site:^(packages/public-site/|\.github/workflows/azure-publicsite-prod\.yml$|package-lock\.json$|package\.json$|\.nvmrc$)'
 )
 
+# Files a target ignores although its pattern matches them. packages/shared/
+# holds both @ronl/shared, which the backend depends on (src/, built to dist/),
+# and styles/, which only the frontend and pa-demo load. A stylesheet change
+# alone redeployed the backend and restarted its App Service (#474). The ACC
+# workflow's paths filter (its '!packages/shared/styles/**') and its changes job
+# leave out the same directory.
+declare -A EXCLUDE=(
+  [backend]='^packages/shared/styles/'
+)
+
 # promote-to-production.yml is deliberately absent from every pattern above.
 # Each deploy workflow lists ITSELF in its paths filter so that a change to it
 # gets exercised by running it. The promotion workflow needs no such entry: it
@@ -83,7 +93,9 @@ files=$(cat)
 for entry in "${TARGETS[@]}"; do
   name="${entry%%:*}"
   pattern="${entry#*:}"
-  if printf '%s\n' "$files" | grep -qE "$pattern"; then
+  exclude="${EXCLUDE[$name]:-^$}"
+  considered=$(printf '%s\n' "$files" | grep -vE "$exclude" || true)
+  if printf '%s\n' "$considered" | grep -qE "$pattern"; then
     emit "$name" true
   else
     emit "$name" false

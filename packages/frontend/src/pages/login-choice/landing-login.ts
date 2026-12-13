@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 
 import { forgetBoardRequest, rememberBoardRequest } from '../../services/board-request';
 import { FLEVOLAND_IDP } from '../../services/identity-providers';

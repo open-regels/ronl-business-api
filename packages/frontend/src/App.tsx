@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
 // The shared v2 chrome first (#374 item 4): the page modules below bring
 // dashboard-v2.css and the Infra-board and Woo layers when they run, and those

@@ -114,6 +114,8 @@ interface Config {
     filePath: string;
     fileMaxSize: string;
     fileMaxFiles: number;
+    /** A request or Operaton call that takes at least this long is logged (SLOW_LOG_MS). */
+    slowMs: number;
   };
   audit: {
     enabled: boolean;
@@ -241,6 +243,8 @@ interface Config {
   };
 }
 
+const withTrailingSlash = (url: string): string => (url.endsWith('/') ? url : `${url}/`);
+
 export const config: Config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   deploymentEnv: resolveDeploymentEnv(),
@@ -328,6 +332,7 @@ export const config: Config = {
     filePath: process.env.LOG_FILE_PATH || './logs',
     fileMaxSize: process.env.LOG_FILE_MAX_SIZE || '10m',
     fileMaxFiles: parseEnvInt(process.env.LOG_FILE_MAX_FILES, 7),
+    slowMs: parseEnvInt(process.env.SLOW_LOG_MS, 500),
   },
 
   audit: {
@@ -422,7 +427,10 @@ export const config: Config = {
 
   cprmv: {
     enabled: parseEnvBool(process.env.CPRMV_MCP_ENABLED, false),
-    url: process.env.CPRMV_URL ?? 'https://acc.cprmv.open-regels.nl/mcp',
+    // Since CPRMV 0.4.3 the MCP server answers on /mcp/ only: /mcp redirects to
+    // plain http, which the MCP client refuses to follow (#489). A setting
+    // without the slash, as PROD's CPRMV_URL is, gets it here.
+    url: withTrailingSlash(process.env.CPRMV_URL ?? 'https://acc.cprmv.open-regels.nl/mcp/'),
   },
 
   lde: {
