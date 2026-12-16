@@ -394,6 +394,8 @@ jobs:
         run: |
           node scripts/dependency-gate.test.mjs
           node scripts/dependency-gate.mjs --check-register
+      - name: Test the lockfile completeness check
+        run: node scripts/check-lockfile-complete.test.mjs
       - name: Compare package-lock.json with the base
         id: diff
         env:
@@ -465,6 +467,16 @@ jobs:
           { echo "report<<$delim"; cat "$RUNNER_TEMP/comment.md"; echo; echo "$delim"; } >> "$GITHUB_OUTPUT"
           if [ "$gate_status" -gt "$status" ]; then status=$gate_status; fi
           exit "$status"
+      - name: Lockfile is complete
+        # After the comparison, so a lockfile that lost an entry still gets its
+        # diff and gate report and the comment; !cancelled() so it runs when
+        # the comparison failed, and the job fails if either step does.
+        # `npm install --package-lock-only` (what Renovate runs) can drop a
+        # nested entry and report "up to date"; neither `npm ls` nor `npm ci`
+        # notices (open-regels/linked-data-explorer#427 lost node_modules/tar this way).
+        # open-regels/linked-data-explorer#436.
+        if: ${{ !cancelled() }}
+        run: node scripts/check-lockfile-complete.mjs package-lock.json
 
   lockfile-review-comment:
     name: lockfile-review-comment
