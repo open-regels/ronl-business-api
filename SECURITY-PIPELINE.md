@@ -58,7 +58,7 @@ failing a merge.
 | `docker/build-push-action` (×4)     | `c3c9e263c25d99ce0380d002d59b67737d91b0dc`          | v7.4.0            | Renovate                                                                                      |
 | `docker/login-action`               | `8aa5831fb8d48d8f76594c7ddde61ae58019f550`          | v4.8.0            | Renovate                                                                                      |
 | `actions/attest-build-provenance`   | `4d101475d8b20a2381f78447822ac1eab6504dd8`          | v4.2.2            | Renovate                                                                                      |
-| `open-regels/linked-data-explorer`  | `a5fc89fe263a952fc2e00ffdfef824f6145c688b`          | acc               | **manual** — Renovate disabled for it, see "The E2E gate's stack" below                       |
+| `open-regels/linked-data-explorer`  | `02353e00dd44cba05e3ff30ca61511c696966e84`          | acc               | **manual** — Renovate disabled for it, see "The E2E gate's stack" below                       |
 | `zizmorcore/zizmor-action`          | `1b4550e929643b8b26a62303c6bd64814271a4f1`          | v0.9.2            | Renovate                                                                                      |
 | zizmor itself                       | `version: '1.29.0'` input, not `latest`             | 1.29.0            | Renovate — as the image `ghcr.io/zizmorcore/zizmor`, in the `github actions` group; see below |
 | `renovate-config-validator`         | `npx --package renovate@44.50.3`                    | 44.50.3           | **manual** — an inline npx argument, not a manifest entry                                     |

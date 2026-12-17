@@ -15,7 +15,7 @@ interface ProcessSpec {
 }
 
 /**
- * The nine process definitions ronl-business-api's E2E suite requires. Kept
+ * The eleven process definitions ronl-business-api's E2E suite requires. Kept
  * in sync with linked-data-explorer's own e2e-fixtures/manifest.json by hand —
  * see docs/superpowers/specs/2026-08-14-tenant-mandatory-adoption-design.md
  * Section C for why this is two small manifests rather than one shared file.
@@ -54,6 +54,18 @@ const PROCESS_SPECS: ProcessSpec[] = [
   {
     fixtureKey: 'RipR21Process',
     deployedKey: 'RipR21Process',
+    tenantId: 'flevoland',
+  },
+  // process-view.spec.ts starts its own R2.2 project (the infra board's
+  // Mijn dag) and its own R2.4 (a parallel split, for the marks and bars): #560.
+  {
+    fixtureKey: 'RipR22Process',
+    deployedKey: 'RipR22Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR24Process',
+    deployedKey: 'RipR24Process',
     tenantId: 'flevoland',
   },
   {
