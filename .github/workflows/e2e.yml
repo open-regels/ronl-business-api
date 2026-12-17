@@ -10,8 +10,8 @@
 # the lockfile or the gate itself changes (scripts/e2e-plan.mjs). A pull
 # request that changes neither passes at once, starting nothing.
 #
-# The stack: linked-data-explorer's action (Keycloak with RBA's realm and LDE's
-# CI parts added, Operaton, the LDE backend), then RBA's Postgres, Redis,
+# The stack: linked-data-explorer's action (Keycloak with RBA's realm, its login
+# theme and LDE's CI parts added, Operaton, the LDE backend), then RBA's Postgres, Redis,
 # backend and frontend on the host network (scripts/e2e-stack.sh), at the
 # addresses the suite uses locally. Every external integration is stubbed or
 # off; the engine and data go with the runner, so every spec runs, the
@@ -155,7 +155,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: open-regels/linked-data-explorer
-          ref: 261d9731ef0f12105ad85380c79e17a099893446
+          ref: a5fc89fe263a952fc2e00ffdfef824f6145c688b
           path: lde
           persist-credentials: false
 
@@ -171,9 +171,11 @@ jobs:
       - name: Start the LDE stack
         id: lde
         if: steps.plan.outputs.run == 'true'
-        uses: open-regels/linked-data-explorer/.github/actions/lde-stack@261d9731ef0f12105ad85380c79e17a099893446 # acc
+        uses: open-regels/linked-data-explorer/.github/actions/lde-stack@a5fc89fe263a952fc2e00ffdfef824f6145c688b # acc
         with:
           realm: config/keycloak/ronl-realm.json
+          # The realm's login theme (loginTheme: ronl), for the accessibility specs.
+          themes: keycloak-themes
           origins: http://localhost:5173
           postgres: 'true'
           backend: 'true'

@@ -1,5 +1,6 @@
 {
   "realm": "ronl",
+  "loginTheme": "ronl",
   "enabled": true,
   "displayName": "RONL - Regels Overheid Nederland",
   "displayNameHtml": "<div class=\"kc-logo-text\"><span>RONL</span></div>",

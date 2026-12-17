@@ -3,6 +3,7 @@
 // Docker. Run: node --test scripts/e2e-stack.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -157,4 +158,14 @@ test('the GitLab stand-in runs on the backend image, before the backend', () => 
   const lines = printed();
   const at = (name) => lines.findIndex((l) => l.includes(`--name ${name} `));
   assert.ok(at('rba-e2e-gitlab') < at('rba-e2e-backend'));
+});
+
+// The accessibility specs scan RBA's own login pages: the realm the gate
+// imports must select them, and the themes folder the gate mounts must hold them.
+test('the realm selects the ronl login theme, which keycloak-themes holds', () => {
+  const realm = JSON.parse(
+    readFileSync(new URL('../config/keycloak/ronl-realm.json', import.meta.url), 'utf8')
+  );
+  assert.equal(realm.loginTheme, 'ronl');
+  assert.ok(existsSync(new URL('../keycloak-themes/ronl/login/login.ftl', import.meta.url)));
 });
