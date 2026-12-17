@@ -87,6 +87,7 @@ export default defineConfig({
       'e2e/**',
       'src/**/*.perf.test.ts',
       'scripts/runtime-config.app.test.mjs',
+      'scripts/serve.test.mjs',
     ],
     coverage: {
       provider: 'v8',
