@@ -39,7 +39,7 @@ test('the backend runs on the host network with every integration stubbed', () =
 
 // The backend falls back to public sources when these are unset: curation at
 // start-up (Tweede Kamer, European Parliament, Officiële Bekendmakingen),
-// ValidSign, GitLab. Each is
+// ValidSign. GitLab is the stand-in on the runner (below). Each is
 // named here so the check below covers it. MCP is on for the assistant spec;
 // its only source then is Operaton on the runner (every other provider is off
 // by default).
@@ -51,7 +51,6 @@ test('the backend overrides every public default with the runner or .invalid', (
     '-e EU_API_BASE=https://eu.e2e.invalid/api/v2',
     '-e OB_SRU_BASE=https://ob.e2e.invalid/sru',
     '-e VALIDSIGN_BASE_URL=https://validsign.e2e.invalid/api',
-    '-e GITLAB_BASE_URL=https://gitlab.e2e.invalid',
   ]) {
     assert.ok(backend.includes(part), part);
   }
@@ -134,4 +133,28 @@ test('missing arguments are refused', () => {
     assert.equal(result.status, 2, args.join(' '));
     assert.match(result.stderr, /usage/i);
   }
+});
+
+// The infra board's "Actieve zaken" lists GitLab issues: a stand-in on the
+// runner answers for git.open-regels.nl, so the route's own request runs.
+test('the backend asks the GitLab stand-in on the runner', () => {
+  const backend = line('rba-e2e-backend');
+  for (const part of [
+    '-e GITLAB_BASE_URL=http://127.0.0.1:3999',
+    '-e GITLAB_TOKEN=e2e-not-a-token',
+    '-e GITLAB_PROJECT_PATH=showcases%2Fiou-architectuur',
+  ]) {
+    assert.ok(backend.includes(part), part);
+  }
+});
+
+test('the GitLab stand-in runs on the backend image, before the backend', () => {
+  const stub = line('rba-e2e-gitlab');
+  assert.ok(stub.includes('--network host'));
+  assert.match(stub, /-v \S+\/scripts\/e2e-gitlab-stub\.mjs:\/stub\.mjs:ro/);
+  assert.ok(stub.includes('--entrypoint node'));
+  assert.ok(stub.trimEnd().endsWith(' be:img /stub.mjs'));
+  const lines = printed();
+  const at = (name) => lines.findIndex((l) => l.includes(`--name ${name} `));
+  assert.ok(at('rba-e2e-gitlab') < at('rba-e2e-backend'));
 });

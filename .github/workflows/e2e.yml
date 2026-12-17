@@ -61,7 +61,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          node --test scripts/e2e-plan.test.mjs scripts/e2e-stack.test.mjs
+          node --test scripts/e2e-plan.test.mjs scripts/e2e-stack.test.mjs scripts/e2e-gitlab-stub.test.mjs
           # --no-renames: a move counts its old and its new path.
           git diff --no-renames --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
           node scripts/e2e-plan.mjs < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"

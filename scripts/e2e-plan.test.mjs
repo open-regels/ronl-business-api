@@ -46,6 +46,8 @@ test('shared and stack files build both', () => {
     'package-lock.json',
     '.dockerignore',
     'config/keycloak/ronl-realm.json',
+    'keycloak-themes/ronl/login/login.ftl',
+    'config/postgres/init-databases.sql',
     '.github/workflows/e2e.yml',
     'scripts/e2e-stack.sh',
     'scripts/e2e-plan.mjs',

@@ -16,7 +16,7 @@ set -eu
 
 POSTGRES_IMAGE=ghcr.io/open-regels/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
 REDIS_IMAGE=mirror.gcr.io/library/redis:7.2-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335
-CONTAINERS="rba-e2e-postgres rba-e2e-redis rba-e2e-backend rba-e2e-frontend"
+CONTAINERS="rba-e2e-postgres rba-e2e-redis rba-e2e-gitlab rba-e2e-backend rba-e2e-frontend"
 TIMEOUT=${E2E_STACK_TIMEOUT:-120}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -58,7 +58,7 @@ redis() {
 # its one source is Operaton on the runner. Every public address the backend
 # falls back to is overridden: curation's Tweede Kamer, European Parliament and
 # Officiële Bekendmakingen sources (the PA specs assert no curated signals),
-# ValidSign, GitLab.
+# ValidSign; GitLab is the stand-in below.
 backend() {
   run_container rba-e2e-backend --network host \
     -e DEPLOYMENT_ENV=test \
@@ -87,8 +87,19 @@ backend() {
     -e EU_API_BASE=https://eu.e2e.invalid/api/v2 \
     -e OB_SRU_BASE=https://ob.e2e.invalid/sru \
     -e VALIDSIGN_BASE_URL=https://validsign.e2e.invalid/api \
-    -e GITLAB_BASE_URL=https://gitlab.e2e.invalid \
+    -e GITLAB_BASE_URL=http://127.0.0.1:3999 \
+    -e GITLAB_TOKEN=e2e-not-a-token \
+    -e GITLAB_PROJECT_PATH=showcases%2Fiou-architectuur \
     "$BACKEND_IMAGE"
+}
+
+# The infra board lists GitLab issues: a stand-in for GitLab's issues endpoint
+# (scripts/e2e-gitlab-stub.mjs), run with the backend image's Node.
+gitlab() {
+  run_container rba-e2e-gitlab --network host \
+    -v "$ROOT/scripts/e2e-gitlab-stub.mjs:/stub.mjs:ro" \
+    --entrypoint node \
+    "$BACKEND_IMAGE" /stub.mjs
 }
 
 frontend() {
@@ -147,6 +158,10 @@ redis
 if [ "$MODE" = start ]; then
   wait_for Postgres rba-e2e-postgres docker exec rba-e2e-postgres pg_isready -h 127.0.0.1 -U audit_user -d audit_logs
   wait_for Redis rba-e2e-redis docker exec rba-e2e-redis redis-cli ping
+fi
+gitlab
+if [ "$MODE" = start ]; then
+  wait_for "The GitLab stand-in" rba-e2e-gitlab curl -fsS --max-time 2 http://127.0.0.1:3999/health
 fi
 backend
 frontend

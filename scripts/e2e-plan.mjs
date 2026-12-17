@@ -15,13 +15,15 @@ import { pathToFileURL } from 'node:url';
 const FRONTEND = ['packages/frontend/', 'packages/pa-cockpit/'];
 /** Built into the backend image. */
 const BACKEND = ['packages/backend/'];
-/** In both images, or the gate itself: both sides are built. */
+/** In both images, in the stack the gate starts, or the gate itself: both sides are built. */
 const BOTH = [
   'packages/shared/',
   'package.json',
   'package-lock.json',
   '.dockerignore',
   'config/keycloak/',
+  'keycloak-themes/',
+  'config/postgres/init-databases.sql',
   '.github/workflows/e2e.yml',
   'scripts/e2e-',
 ];
