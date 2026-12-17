@@ -6,5 +6,10 @@
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true
   },
-  "include": ["vite.config.ts", "vite-plugin-tenant-pages.ts", "vite-plugin-tenant-pages.test.ts"]
+  "include": [
+    "vite.config.ts",
+    "scripts/runtime-config.d.mts",
+    "vite-plugin-tenant-pages.ts",
+    "vite-plugin-tenant-pages.test.ts"
+  ]
 }

@@ -10736,7 +10736,7 @@ export const changelog: Changelog = {
           iconColor: 'purple',
           items: [
             'Keycloak client copilot-studio-edocs registered in ronl-realm: confidential, service accounts enabled, client_credentials grant only, audience mapper targeting ronl-business-api',
-            'OAuth 2.0 connection verified end-to-end on ACC: token obtained from acc.keycloak.open-regels.nl, Bearer token accepted by acc.api.open-regels.nl/v1/edocs endpoints',
+            'OAuth 2.0 connection verified end-to-end on ACC: token obtained from the ACC Keycloak, Bearer token accepted by the /v1/edocs endpoints of the ACC API',
           ],
         },
       ],

@@ -8,7 +8,7 @@
  */
 
 import axios from 'axios';
-import { getPaCockpitAuth } from '../host';
+import { getPaCockpitApiUrl, getPaCockpitAuth } from '../host';
 import type { Dossier, FeedItem, PlenaryItem, Signal } from '@ronl/shared';
 import { MOCK_DOSSIERS } from '../pages/public-affairs-v2/pa.data';
 import {
@@ -20,8 +20,6 @@ import {
   saveSeenNotificationIds,
 } from './mock-demo.store';
 
-const API_BASE = import.meta.env.VITE_API_URL as string;
-
 async function paGet<T>(path: string): Promise<T> {
   const auth = getPaCockpitAuth();
   if (auth.authenticated) {
@@ -31,7 +29,7 @@ async function paGet<T>(path: string): Promise<T> {
       /* expired — proceed anyway */
     }
   }
-  const res = await axios.get<{ success: boolean; data: T }>(`${API_BASE}${path}`, {
+  const res = await axios.get<{ success: boolean; data: T }>(`${getPaCockpitApiUrl()}${path}`, {
     headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
   });
   return res.data.data;
@@ -46,7 +44,7 @@ async function paGetRaw<T>(path: string): Promise<T> {
       /* expired — proceed anyway */
     }
   }
-  const res = await axios.get<T>(`${API_BASE}${path}`, {
+  const res = await axios.get<T>(`${getPaCockpitApiUrl()}${path}`, {
     headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
   });
   return res.data;
@@ -61,9 +59,13 @@ async function paPost<T>(path: string, body: unknown): Promise<T> {
       /* expired */
     }
   }
-  const res = await axios.post<{ success: boolean; data: T }>(`${API_BASE}${path}`, body, {
-    headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
-  });
+  const res = await axios.post<{ success: boolean; data: T }>(
+    `${getPaCockpitApiUrl()}${path}`,
+    body,
+    {
+      headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
+    }
+  );
   return res.data.data;
 }
 
@@ -76,9 +78,13 @@ async function paPatch<T>(path: string, body: unknown): Promise<T> {
       /* expired */
     }
   }
-  const res = await axios.patch<{ success: boolean; data: T }>(`${API_BASE}${path}`, body, {
-    headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
-  });
+  const res = await axios.patch<{ success: boolean; data: T }>(
+    `${getPaCockpitApiUrl()}${path}`,
+    body,
+    {
+      headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
+    }
+  );
   return res.data.data;
 }
 
@@ -91,7 +97,7 @@ async function paDelete(path: string): Promise<void> {
       /* expired */
     }
   }
-  await axios.delete(`${API_BASE}${path}`, {
+  await axios.delete(`${getPaCockpitApiUrl()}${path}`, {
     headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
   });
 }

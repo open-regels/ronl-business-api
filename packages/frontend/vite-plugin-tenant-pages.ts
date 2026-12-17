@@ -34,8 +34,11 @@ export interface TenantPageEntry {
 export type TenantPage = TenantPageEntry & { share: NonNullable<TenantPageEntry['share']> };
 
 export interface PageEnv {
-  /** Absolute site URL without a trailing slash, from VITE_SITE_URL. */
-  siteUrl: string;
+  /**
+   * Absolute site URL without a trailing slash, from VITE_SITE_URL; null for
+   * the neutral image build (#552), which ships no site-specific tags.
+   */
+  siteUrl: string | null;
   /** VITE_OG_TITLE_PREFIX, e.g. "[ACC] ". */
   titlePrefix: string;
   /** Which of the tenant's two cards this build ships. */
@@ -103,8 +106,22 @@ function setMeta(html: string, attr: 'name' | 'property', key: string, value: st
   return html.slice(0, start) + metaTag(attr, key, value) + html.slice(close + '" />'.length);
 }
 
+/**
+ * The tags that name a site: the canonical link, og:url and every og:image
+ * tag. The neutral image build (#552) runs on any domain, so it ships none of
+ * them; start-up rewriting for an organisation's own domain is #554.
+ */
+const SITE_TAGS = [
+  /\s*<link rel="canonical" href="[^"]*" \/>/g,
+  /\s*<meta property="og:url" content="[^"]*" \/>/g,
+  /\s*<meta property="og:image(?::[a-z]+)?" content="[^"]*" \/>/g,
+];
+
+export function stripSiteTags(html: string): string {
+  return SITE_TAGS.reduce((page, pattern) => page.replace(pattern, ''), html);
+}
+
 export function renderTenantPage(html: string, tenant: TenantPage, env: PageEnv): string {
-  const url = `${env.siteUrl}/${tenant.id}`;
   const siteName = `${tenant.displayName} · werkomgeving`;
   let page = html;
   page = replaceOne(
@@ -114,16 +131,19 @@ export function renderTenantPage(html: string, tenant: TenantPage, env: PageEnv)
     'title'
   );
   page = setMeta(page, 'name', 'description', tenant.share.description);
+  page = setMeta(page, 'property', 'og:site_name', siteName);
+  page = setMeta(page, 'property', 'og:title', `${env.titlePrefix}${tenant.share.title}`);
+  page = setMeta(page, 'property', 'og:description', tenant.share.description);
+  if (env.siteUrl === null) return page;
+
+  const url = `${env.siteUrl}/${tenant.id}`;
   page = replaceOne(
     page,
     /<link rel="canonical" href="[^"]*" \/>/g,
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
     'canonical'
   );
-  page = setMeta(page, 'property', 'og:site_name', siteName);
   page = setMeta(page, 'property', 'og:url', url);
-  page = setMeta(page, 'property', 'og:title', `${env.titlePrefix}${tenant.share.title}`);
-  page = setMeta(page, 'property', 'og:description', tenant.share.description);
   page = setMeta(
     page,
     'property',
@@ -166,7 +186,11 @@ export function withTenantRoutes(config: SwaConfig, ids: string[]): SwaConfig {
 
 /** Writes dist/<id>/index.html per tenant page and their routes; returns the ids written. */
 export function writeTenantPages(dist: string, env: PageEnv): string[] {
-  const html = readFileSync(join(dist, 'index.html'), 'utf-8');
+  let html = readFileSync(join(dist, 'index.html'), 'utf-8');
+  if (env.siteUrl === null) {
+    html = stripSiteTags(html);
+    writeFileSync(join(dist, 'index.html'), html);
+  }
   const { tenants } = JSON.parse(readFileSync(join(dist, 'tenants.json'), 'utf-8'));
   const pages = tenantPageTenants(tenants);
 
@@ -194,9 +218,12 @@ export default function tenantPages(): Plugin {
     configResolved(config) {
       dist = resolve(config.root, config.build.outDir);
       const siteUrl = config.env.VITE_SITE_URL as string | undefined;
-      if (!siteUrl) throw new Error('tenant pages: VITE_SITE_URL is not set for this mode');
+      // Only the image build (#552) may lack a site: it runs on any domain.
+      if (!siteUrl && config.mode !== 'image') {
+        throw new Error('tenant pages: VITE_SITE_URL is not set for this mode');
+      }
       env = {
-        siteUrl: siteUrl.replace(/\/+$/, ''),
+        siteUrl: siteUrl ? siteUrl.replace(/\/+$/, '') : null,
         titlePrefix: (config.env.VITE_OG_TITLE_PREFIX as string | undefined) ?? '',
         cardEnv: cardEnvFor(config.mode),
       };

@@ -1,7 +1,10 @@
 import Keycloak from 'keycloak-js';
 import type { AssuranceLevel, KeycloakUser, OrganisationType } from '@ronl/shared';
+import { getConfig } from '../config';
 
-const KEYCLOAK_URL = import.meta.env.VITE_KEYCLOAK_URL as string;
+// From config.js (#552). Read at load: main.tsx imports the app only once the
+// settings are known to be present (see startApp.tsx).
+const { keycloakUrl, keycloakRealm, keycloakClientId } = getConfig();
 
 /**
  * Keycloak instance
@@ -11,9 +14,9 @@ const KEYCLOAK_URL = import.meta.env.VITE_KEYCLOAK_URL as string;
  * from the landing page before being redirected to Keycloak
  */
 const keycloak = new Keycloak({
-  url: KEYCLOAK_URL,
-  realm: 'ronl',
-  clientId: 'ronl-business-api',
+  url: keycloakUrl,
+  realm: keycloakRealm,
+  clientId: keycloakClientId,
 });
 
 export default keycloak;
@@ -77,10 +80,10 @@ export function logoutTo(
     return;
   }
   const params = new URLSearchParams({
-    client_id: 'ronl-business-api',
+    client_id: keycloakClientId,
     post_logout_redirect_uri: redirectUri,
   });
-  go(`${KEYCLOAK_URL}/realms/ronl/protocol/openid-connect/logout?${params}`);
+  go(`${keycloakUrl}/realms/${keycloakRealm}/protocol/openid-connect/logout?${params}`);
 }
 
 /**

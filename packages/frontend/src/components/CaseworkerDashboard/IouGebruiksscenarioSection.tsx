@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import AltchaWidget from '../AltchaWidget';
 import { problemMessage } from '../../utils/problem';
+import { getConfig } from '../../config';
 
 const MAX_ATTACHMENTS = 5;
 const MAX_ATTACHMENT_MB = 10;
 
-const API_BASE_URL = import.meta.env.VITE_API_URL as string;
+const API_BASE_URL = getConfig().apiUrl;
 
 const MATERIAL_OPTIONS = [
   'Excel / spreadsheet',

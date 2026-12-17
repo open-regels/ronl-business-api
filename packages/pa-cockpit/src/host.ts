@@ -63,6 +63,12 @@ export interface PaCockpitTenant {
 export interface PaCockpitServices {
   auth: PaCockpitAuth;
   tenant: PaCockpitTenant;
+  /**
+   * The RONL Business API, including /v1 (#552). The frontend passes its
+   * config.js address; a host that only runs the cockpit on its mocks
+   * (pa-demo) passes none, and any live request then fails by name.
+   */
+  apiUrl?: string;
 }
 
 let services: PaCockpitServices | null = null;
@@ -88,6 +94,15 @@ export function getPaCockpitAuth(): PaCockpitAuth {
 
 export function getPaCockpitTenant(): PaCockpitTenant {
   return require_().tenant;
+}
+
+/** Read when a request is made, never at module load. */
+export function getPaCockpitApiUrl(): string {
+  const { apiUrl } = require_();
+  if (!apiUrl) {
+    throw new Error('PA-Cockpit has no API URL: pass apiUrl to configurePaCockpit.');
+  }
+  return apiUrl;
 }
 
 /**

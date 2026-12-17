@@ -2,8 +2,9 @@ import axios, { AxiosInstance } from 'axios';
 import keycloak from './keycloak';
 import { toApiResponse } from '../utils/problem';
 import type { PersonState, BRPPersonenResponse } from '../types/brp.types';
+import { getConfig } from '../config';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL as string;
+const API_BASE_URL = getConfig().apiUrl;
 
 /**
  * BRP API Service for fetching person data

@@ -94,7 +94,14 @@ async function openMonitoring(page: Page) {
 async function reloadAndReauth(page: Page) {
   await page.reload();
   const signIn = page.getByRole('button', { name: 'Inloggen als medewerker' });
-  if (await signIn.isVisible({ timeout: 5_000 }).catch(() => false)) {
+  // waitFor, not isVisible: isVisible ignores its timeout and answers at once,
+  // and the app renders only after config.js is checked and its chunk has
+  // loaded (#552), a moment after the reload's load event.
+  const appeared = await signIn
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (appeared) {
     await signIn.click();
     const username = page.locator('#username');
     if (await username.isVisible({ timeout: 3_000 }).catch(() => false)) {
