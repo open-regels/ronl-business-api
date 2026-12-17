@@ -1,6 +1,9 @@
 {
   "realm": "ronl",
   "loginTheme": "ronl",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["nl"],
+  "defaultLocale": "nl",
   "enabled": true,
   "displayName": "RONL - Regels Overheid Nederland",
   "displayNameHtml": "<div class=\"kc-logo-text\"><span>RONL</span></div>",

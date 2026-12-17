@@ -167,5 +167,10 @@ test('the realm selects the ronl login theme, which keycloak-themes holds', () =
     readFileSync(new URL('../config/keycloak/ronl-realm.json', import.meta.url), 'utf8')
   );
   assert.equal(realm.loginTheme, 'ronl');
+  // As ACC: Keycloak's base template writes <html lang> only when the realm
+  // has internationalization on; Dutch is the one language, so no picker shows.
+  assert.equal(realm.internationalizationEnabled, true);
+  assert.deepEqual(realm.supportedLocales, ['nl']);
+  assert.equal(realm.defaultLocale, 'nl');
   assert.ok(existsSync(new URL('../keycloak-themes/ronl/login/login.ftl', import.meta.url)));
 });
