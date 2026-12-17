@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import AltchaWidget from '../AltchaWidget';
 import { problemMessage } from '../../utils/problem';
+import { getConfig } from '../../config';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL as string;
+const API_BASE_URL = getConfig().apiUrl;
 const MAX_SCREENSHOTS = 5;
 const MAX_SIZE_MB = 10;
 // Persist the text fields of the form so an in-progress draft survives a

@@ -1,0 +1,15 @@
+{
+  "global": "__RBA_CONFIG__",
+  "settings": [
+    { "key": "apiUrl", "variable": "API_URL", "type": "url" },
+    { "key": "keycloakUrl", "variable": "KEYCLOAK_URL", "type": "url" },
+    { "key": "keycloakRealm", "variable": "KEYCLOAK_REALM", "type": "name", "default": "ronl" },
+    {
+      "key": "keycloakClientId",
+      "variable": "KEYCLOAK_CLIENT_ID",
+      "type": "name",
+      "default": "ronl-business-api"
+    },
+    { "key": "ldeApiUrl", "variable": "LDE_API_URL", "type": "url" }
+  ]
+}

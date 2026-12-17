@@ -33,7 +33,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ComponentType } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { getPaCockpitAuth, getPaCockpitTenant, type PaTenantConfig } from '../host';
 import { PaModesProvider, usePaModes } from '../modes/PaModesContext';
 import type { KeycloakUser } from '@ronl/shared';

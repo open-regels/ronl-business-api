@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { getConfig } from '../../config';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL as string;
+const API_BASE_URL = getConfig().apiUrl;
 
 // ── Field extraction config ───────────────────────────────────────────────────
 // Each entry defines a labelled field to show in the expanded card.

@@ -10,7 +10,7 @@
  */
 
 import axios from 'axios';
-import { getPaCockpitAuth } from '../host';
+import { getPaCockpitApiUrl, getPaCockpitAuth } from '../host';
 import { isPaMock } from './pa.api';
 import type {
   AdminDossier,
@@ -30,8 +30,6 @@ import {
   todayLabel,
 } from '../pages/public-affairs-v2/dossierbeheer.data';
 
-const API_BASE = import.meta.env.VITE_API_URL as string;
-
 export { isPaMock };
 
 async function authHeaders(): Promise<Record<string, string>> {
@@ -47,25 +45,33 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 async function get<T>(path: string): Promise<T> {
-  const res = await axios.get<{ success: boolean; data: T }>(`${API_BASE}${path}`, {
+  const res = await axios.get<{ success: boolean; data: T }>(`${getPaCockpitApiUrl()}${path}`, {
     headers: await authHeaders(),
   });
   return res.data.data;
 }
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await axios.post<{ success: boolean; data: T }>(`${API_BASE}${path}`, body, {
-    headers: await authHeaders(),
-  });
+  const res = await axios.post<{ success: boolean; data: T }>(
+    `${getPaCockpitApiUrl()}${path}`,
+    body,
+    {
+      headers: await authHeaders(),
+    }
+  );
   return res.data.data;
 }
 async function patch<T>(path: string, body: unknown): Promise<T> {
-  const res = await axios.patch<{ success: boolean; data: T }>(`${API_BASE}${path}`, body, {
-    headers: await authHeaders(),
-  });
+  const res = await axios.patch<{ success: boolean; data: T }>(
+    `${getPaCockpitApiUrl()}${path}`,
+    body,
+    {
+      headers: await authHeaders(),
+    }
+  );
   return res.data.data;
 }
 async function del(path: string): Promise<void> {
-  await axios.delete(`${API_BASE}${path}`, { headers: await authHeaders() });
+  await axios.delete(`${getPaCockpitApiUrl()}${path}`, { headers: await authHeaders() });
 }
 
 export interface DossierWriteInput {

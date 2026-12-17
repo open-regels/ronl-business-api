@@ -21,6 +21,7 @@ import * as pkg from './index';
 const EXPECTED_VALUE_EXPORTS = [
   'PADashboardV2',
   'configurePaCockpit',
+  'getPaCockpitApiUrl',
   'getPaCockpitAuth',
   'getPaCockpitTenant',
   'PA_MODES',

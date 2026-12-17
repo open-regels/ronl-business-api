@@ -33,8 +33,11 @@ import {
 } from './model';
 import './rip-documents.css';
 
-/** Largest file the IOU sends; the backend refuses above EDOCS_LINKED_UPLOAD_MAX_MB (default 20). */
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+/**
+ * The upload limit until the server has said its own (uploadMaxBytes, from
+ * EDOCS_LINKED_UPLOAD_MAX_MB): the backend's default (#498).
+ */
+const DEFAULT_MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 export interface TaskDocumentsState {
   /** The first read of the documents is still running: what the task asks is not known yet. */
@@ -212,8 +215,10 @@ export default function TaskDocuments({ task, formData, serverMissing, onState }
 
   const upload = async (doc: InstanceDocument, file: File) => {
     setActionError(null);
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setActionError('Het bestand is groter dan 20 MB.');
+    const maxBytes = data?.uploadMaxBytes ?? DEFAULT_MAX_UPLOAD_BYTES;
+    if (file.size > maxBytes) {
+      const mb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
+      setActionError(`Het bestand is groter dan ${mb.toLocaleString('nl-NL')} MB.`);
       return;
     }
     setBusy(doc.slug);
@@ -252,6 +257,26 @@ export default function TaskDocuments({ task, formData, serverMissing, onState }
         const rows = (workspace ?? []).filter((i) => i.isFolder === d.map);
         const current = d.edocs;
         const currentInList = !!current && rows.some((r) => r.id === current.documentId);
+        // The linked document as eDOCS knows it. Inside the projectmap list
+        // when the map does not already show it, and on its own when there is
+        // no list: an upload without a projectmap is linked all the same, and
+        // without this row it changed nothing on screen.
+        const linkedRow = current && (
+          <label className="ripdoc-ws-row on">
+            <input type="radio" name={`ripdoc-pick-${d.slug}`} checked readOnly />
+            <span className="n">
+              {current.name ?? 'Gekoppeld document'}
+              {current.uploadedVia === 'ronl' && current.inWorkspace === false && (
+                <span className="ripdoc-sub-note">Geüpload naar eDOCS, niet in de projectmap</span>
+              )}
+            </span>
+            <span className="m mono">{current.documentNumber}</span>
+            <span className="m">
+              {current.version ? `v${current.version}` : ''}
+              {current.modified ? ` · ${shortDate(current.modified)}` : ''}
+            </span>
+          </label>
+        );
         return (
           <div className="ripdoc-doc" key={d.slug}>
             <h4>
@@ -266,32 +291,18 @@ export default function TaskDocuments({ task, formData, serverMissing, onState }
             )}
 
             {workspaceError ? (
-              <p className="ripdoc-error" role="alert">
-                {workspaceError}
-              </p>
+              <>
+                <p className="ripdoc-error" role="alert">
+                  {workspaceError}
+                </p>
+                {linkedRow && <div className="ripdoc-ws">{linkedRow}</div>}
+              </>
             ) : workspace === null ? (
               <p className="ripdoc-note">Projectmap laden…</p>
             ) : (
               <fieldset className="ripdoc-ws" disabled={busy === d.slug}>
                 <legend>{d.map ? 'Map kiezen' : 'Kiezen'} uit de projectmap in eDOCS</legend>
-                {current && !currentInList && (
-                  <label className="ripdoc-ws-row on">
-                    <input type="radio" name={`ripdoc-pick-${d.slug}`} checked readOnly />
-                    <span className="n">
-                      {current.name ?? 'Gekoppeld document'}
-                      {current.uploadedVia === 'ronl' && current.inWorkspace === false && (
-                        <span className="ripdoc-sub-note">
-                          Geüpload naar eDOCS, niet in de projectmap
-                        </span>
-                      )}
-                    </span>
-                    <span className="m mono">{current.documentNumber}</span>
-                    <span className="m">
-                      {current.version ? `v${current.version}` : ''}
-                      {current.modified ? ` · ${shortDate(current.modified)}` : ''}
-                    </span>
-                  </label>
-                )}
+                {current && !currentInList && linkedRow}
                 {rows.length === 0 && !current && (
                   <div className="ripdoc-up">
                     <button type="button" className="ripdoc-btn" onClick={reloadWorkspace}>

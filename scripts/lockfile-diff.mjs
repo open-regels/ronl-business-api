@@ -7,7 +7,7 @@
  * a lockfile diff: a new transitive package, a new origin, a downgrade, a
  * licence change, a new install script. This compares two lockfiles as data
  * and says which of those happened (ICTU recommendation 9;
- * sgort/linked-data-explorer#248).
+ * open-regels/linked-data-explorer#248).
  *
  * Reads the lockfiles only: it never runs npm and never installs, like the
  * daily audit (--package-lock-only) and the release SBOM.
@@ -366,7 +366,7 @@ export function parseConfig(text, label) {
 
 export const MARKER = "<!-- lockfile-review -->";
 export const CRITERIA_URL =
-  "https://github.com/sgort/linked-data-explorer/blob/acc/docs/dependency-criteria.md";
+  "https://github.com/open-regels/linked-data-explorer/blob/acc/docs/dependency-criteria.md";
 export const COMMENT_LIMIT = 65536;
 
 // Names, versions, licences and origins come from registry metadata. A

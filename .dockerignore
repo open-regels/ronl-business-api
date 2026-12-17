@@ -1,0 +1,23 @@
+# Shared by the rba-backend and rba-frontend images; the build context is the
+# repository root. After linked-data-explorer's.
+.git
+**/node_modules
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/e2e
+docs
+deployment
+**/.env*
+# The frontend's image build mode (#552): placeholders only, no secrets.
+!packages/frontend/.env.image
+**/*.log
+**/logs
+**/*.tsbuildinfo
+# Not part of any image. npm ci still needs every workspace manifest the
+# lockfile names, so those stay.
+packages/pa-demo/*
+!packages/pa-demo/package.json
+packages/public-site/*
+!packages/public-site/package.json

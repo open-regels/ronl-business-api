@@ -34,6 +34,7 @@ function hostConfig(): PaCockpitServices {
       getTenantConfig: () => null,
       getDefaultTenantConfig: () => null,
     },
+    apiUrl: 'http://api.test/v1',
   };
 }
 
@@ -217,6 +218,21 @@ describe('dossierbeheer.api — live mode', () => {
 
     expect(result).toEqual([]);
     expect(receivedAuth).toBe('Bearer test-token');
+  });
+
+  it('sends the request to the API URL the host gave (#552)', async () => {
+    let receivedUrl = '';
+    server.use(
+      http.get('*/pa/dossiers', ({ request }) => {
+        receivedUrl = request.url;
+        return HttpResponse.json({ success: true, data: [] });
+      })
+    );
+
+    const api = await freshApi(false);
+    await api.fetchAdminDossiers();
+
+    expect(receivedUrl.startsWith('http://api.test/v1/pa/dossiers')).toBe(true);
   });
 
   it('posts a new dossier to the backend', async () => {

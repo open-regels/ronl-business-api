@@ -19,9 +19,14 @@ const ORIGINAL_ENV = process.env;
 
 /** Loads a pristine copy of config.ts against exactly the given environment. */
 function loadConfig(env: Record<string, string> = {}): Config {
-  // ANTHROPIC_API_KEY is required by validateConfig, so it is part of the
-  // minimum viable environment rather than something a caller opts into.
-  process.env = { ANTHROPIC_API_KEY: 'sk-default', ...env } as NodeJS.ProcessEnv;
+  // ANTHROPIC_API_KEY and LDE_API_URL are required by validateConfig, so they
+  // are part of the minimum viable environment rather than something a caller
+  // opts into.
+  process.env = {
+    ANTHROPIC_API_KEY: 'sk-default',
+    LDE_API_URL: 'https://lde.test/v1',
+    ...env,
+  } as NodeJS.ProcessEnv;
   let mod!: typeof import('./config');
   jest.isolateModules(() => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -74,6 +79,7 @@ const ALL_OVERRIDES: Record<string, string> = {
   LOG_FILE_PATH: '/var/log/ronl',
   LOG_FILE_MAX_SIZE: '50m',
   LOG_FILE_MAX_FILES: '14',
+  SLOW_LOG_MS: '1500',
   AUDIT_LOG_ENABLED: 'false',
   AUDIT_LOG_INCLUDE_IP: 'false',
   AUDIT_LOG_RETENTION_DAYS: '30',
@@ -128,6 +134,7 @@ const ALL_OVERRIDES: Record<string, string> = {
   PUBLIC_PROCESS_BOARDS: 'caseworker, infra-board',
   TK_API_BASE: 'https://tk.test/OData/v5',
   EU_API_BASE: 'https://eu.test/api/v2',
+  OB_SRU_BASE: 'https://ob.test/sru',
   EU_SOURCE_ENABLED: 'false',
   MEDIA_SOURCE_ENABLED: 'true',
   MEDIA_AGGREGATOR_BASE: 'https://media.test',
@@ -206,6 +213,7 @@ describe('config defaults (empty environment)', () => {
       filePath: './logs',
       fileMaxSize: '10m',
       fileMaxFiles: 7,
+      slowMs: 500,
     });
     expect(config.audit).toEqual({ enabled: true, includeIp: true, retentionDays: 2555 });
     expect(config.security).toEqual({
@@ -250,14 +258,47 @@ describe('config defaults (empty environment)', () => {
     });
   });
 
+  // #489: since CPRMV 0.4.3 the MCP server answers on /mcp/ only. A bare /mcp
+  // redirects to plain http, which the MCP client refuses to follow.
+  it('ends the CPRMV MCP URL in a slash, and leaves one that has it alone', () => {
+    expect(loadConfig({ CPRMV_URL: 'https://cprmv.open-regels.nl/mcp' }).cprmv.url).toBe(
+      'https://cprmv.open-regels.nl/mcp/'
+    );
+    expect(loadConfig({ CPRMV_URL: 'https://cprmv.open-regels.nl/mcp/' }).cprmv.url).toBe(
+      'https://cprmv.open-regels.nl/mcp/'
+    );
+  });
+
+  // No default for either (#553): the old ones pointed at the ACC LDE backend
+  // and the ACC CPRMV, so a container without the setting quietly called them.
+  it('refuses to start without LDE_API_URL', () => {
+    expect(() => loadConfig({ LDE_API_URL: '' })).toThrow(/LDE_API_URL is required/);
+  });
+
+  it('refuses to start without CPRMV_URL while the CPRMV source is on', () => {
+    expect(() => loadConfig({ MCP_ENABLED: 'true', CPRMV_MCP_ENABLED: 'true' })).toThrow(
+      /CPRMV_URL is required when MCP_ENABLED and CPRMV_MCP_ENABLED are true/
+    );
+  });
+
+  // The source runs only while MCP as a whole is on (index.ts): .env.example
+  // ships CPRMV_MCP_ENABLED=true, and MCP_ENABLED=false must still start.
+  it('starts without CPRMV_URL while MCP as a whole is off', () => {
+    expect(loadConfig({ MCP_ENABLED: 'false', CPRMV_MCP_ENABLED: 'true' }).cprmv.url).toBe('');
+  });
+
+  it('starts without CPRMV_URL while the CPRMV source is off', () => {
+    expect(loadConfig({}).cprmv).toEqual({ enabled: false, url: '' });
+  });
+
   it('defaults every MCP provider to disabled', () => {
     expect(config.mcp).toEqual({ enabled: false, skipHealthCheck: false });
     expect(config.triplydb).toEqual({ enabled: false, endpoint: '', token: '' });
-    expect(config.cprmv).toEqual({ enabled: false, url: 'https://acc.cprmv.open-regels.nl/mcp' });
+    expect(config.cprmv).toEqual({ enabled: false, url: '' });
     expect(config.lde).toEqual({
       enabled: false,
       databaseUrl: '',
-      apiUrl: 'https://acc.backend.linkeddata.open-regels.nl/v1',
+      apiUrl: 'https://lde.test/v1',
     });
   });
 
@@ -274,6 +315,7 @@ describe('config defaults (empty environment)', () => {
     expect(config.pa).toEqual({
       tkApiBase: 'https://gegevensmagazijn.tweedekamer.nl/OData/v5',
       euApiBase: 'https://data.europarl.europa.eu/api/v2',
+      obSruBase: 'https://repository.overheid.nl/sru',
       euSourceEnabled: true,
       mediaSourceEnabled: false,
       mediaAggregatorBase: '',
@@ -339,6 +381,7 @@ describe('config overrides (every variable set)', () => {
       filePath: '/var/log/ronl',
       fileMaxSize: '50m',
       fileMaxFiles: 14,
+      slowMs: 1500,
     });
     expect(config.audit).toEqual({ enabled: false, includeIp: false, retentionDays: 30 });
     expect(config.security).toEqual({
@@ -388,7 +431,7 @@ describe('config overrides (every variable set)', () => {
       endpoint: 'https://triply.test/sparql',
       token: 'triply-token',
     });
-    expect(config.cprmv).toEqual({ enabled: true, url: 'https://cprmv.test/mcp' });
+    expect(config.cprmv).toEqual({ enabled: true, url: 'https://cprmv.test/mcp/' });
     expect(config.lde).toEqual({
       enabled: true,
       databaseUrl: 'postgresql://u:p@lde.test:5432/lde',
@@ -408,6 +451,7 @@ describe('config overrides (every variable set)', () => {
     expect(config.pa).toEqual({
       tkApiBase: 'https://tk.test/OData/v5',
       euApiBase: 'https://eu.test/api/v2',
+      obSruBase: 'https://ob.test/sru',
       euSourceEnabled: false,
       mediaSourceEnabled: true,
       mediaAggregatorBase: 'https://media.test',

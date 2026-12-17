@@ -1,6 +1,6 @@
 {
   "name": "ronl-business-api",
-  "version": "2026.12.0",
+  "version": "2026.12.1",
   "description": "Secure, multi-tenant Business API for Dutch municipality BPMN/DMN services",
   "private": true,
   "workspaces": [
@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "npm run deps:check && npm run docker:check && concurrently \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:public-site\" \"npm run dev:pa-demo\"",
     "deps:check": "bash scripts/check-deps.sh",
+    "deps:lockfile": "node scripts/check-lockfile-complete.mjs",
     "audit:signatures": "bash scripts/audit-signatures.sh",
     "postinstall": "bash scripts/write-deps-marker.sh",
     "docker:check": "bash scripts/check-docker.sh",
@@ -67,7 +68,7 @@
   "devDependencies": {
     "concurrently": "^10.0.7",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
+    "lint-staged": "^17.6.3",
     "prettier": "3.10.1",
     "stylelint": "^17.16.0",
     "typescript": "^5.9.3"
@@ -103,5 +104,13 @@
     "*.{json,md}": [
       "prettier --write"
     ]
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true,
+    "msw": false,
+    "@carbon/grid": false,
+    "@carbon/layout": false,
+    "@scarf/scarf": false
   }
 }

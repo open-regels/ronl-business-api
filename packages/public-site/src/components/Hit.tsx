@@ -1,5 +1,5 @@
 // packages/public-site/src/components/Hit.tsx
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type { Lang } from '../i18n';
 import type { PublicHit } from '../lib/api';
 import { hrefFor } from '../lib/slug';

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tenantPages from './vite-plugin-tenant-pages';
+import { loadDescriptor, runtimeConfigPlugin } from './scripts/runtime-config.mjs';
 
 // The released version of this build. bump-release writes it to package.json,
 // so it changes exactly when a release ships — which is what the mock demo
@@ -13,9 +14,20 @@ const pkgVersion = (createRequire(import.meta.url)('./package.json') as { versio
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // runtimeConfigPlugin serves /config.js in dev and emits dist/config.js at
+  // build, from the mode's VITE_ addresses (#552); a container rewrites it at
+  // start-up. Registered in every command, Vitest's included: it computes
+  // nothing until a request or a build, so the test mode needs no settings.
   // tenantPages writes dist/<id>/index.html with each single-board tenant's
-  // link preview; see vite-plugin-tenant-pages.ts.
-  plugins: [react(), tenantPages()],
+  // link preview; see vite-plugin-tenant-pages.ts. It runs after Vite has
+  // written index.html, so the tenant pages carry the same config.js tag.
+  plugins: [
+    react(),
+    runtimeConfigPlugin({
+      descriptor: loadDescriptor(fileURLToPath(new URL('./runtime-config.json', import.meta.url))),
+    }),
+    tenantPages(),
+  ],
   define: {
     __APP_VERSION__: JSON.stringify(pkgVersion),
   },
@@ -68,7 +80,15 @@ export default defineConfig({
     // *.perf.test.ts asserts wall-clock budgets, which measure the machine as
     // much as the code when 130 test files run in parallel. They are run
     // separately by `npm run test:perf`, with file parallelism disabled.
-    exclude: [...configDefaults.exclude, 'e2e/**', 'src/**/*.perf.test.ts'],
+    // scripts/runtime-config.app.test.mjs is self-contained (plain node, run by
+    // `npm test` before Vitest), not a Vitest file.
+    exclude: [
+      ...configDefaults.exclude,
+      'e2e/**',
+      'src/**/*.perf.test.ts',
+      'scripts/runtime-config.app.test.mjs',
+      'scripts/serve.test.mjs',
+    ],
     coverage: {
       provider: 'v8',
       // Vitest's default is to skip writing the report when any test fails,

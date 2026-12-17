@@ -4,7 +4,7 @@ import { renderHook } from '@testing-library/react';
 import { useLandingLogin } from './landing-login';
 
 const mockNavigate = vi.hoisted(() => vi.fn());
-vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('react-router', () => ({ useNavigate: () => mockNavigate }));
 
 const request = () => JSON.parse(sessionStorage.getItem('login_board_request') ?? 'null');
 
