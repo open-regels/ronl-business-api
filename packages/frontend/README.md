@@ -193,32 +193,44 @@ az staticwebapp create \
   --resource-group ronl-production \
   --source ./dist \
   --location westeurope
-
-# Configure environment
-az staticwebapp appsettings set \
-  --name ronl-portal \
-  --setting-names \
-    VITE_API_URL=https://api.ronl.nl \
-    VITE_KEYCLOAK_URL=https://auth.ronl.nl
 ```
+
+The Static Web App needs no app settings for the frontend: its addresses are
+built into `dist/config.js` per tier (see below).
 
 ### Production Configuration
 
-Update `src/services/keycloak.ts`:
+The frontend does not have its backend, Keycloak or Linked Data Explorer
+address built into its JavaScript (#552). It reads them at start-up from
+`config.js`, which `index.html` loads before the app and which sets
+`window.__RBA_CONFIG__`. One build can therefore serve any environment.
 
-```typescript
-const keycloak = new Keycloak({
-  url: import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8080',
-  realm: 'ronl',
-  clientId: 'ronl-business-api',
-});
-```
+| Setting            | Container variable   | Build and dev (`.env.<mode>`) | Default             |
+| ------------------ | -------------------- | ----------------------------- | ------------------- |
+| `apiUrl`           | `API_URL`            | `VITE_API_URL`                | none: required      |
+| `keycloakUrl`      | `KEYCLOAK_URL`       | `VITE_KEYCLOAK_URL`           | none: required      |
+| `keycloakRealm`    | `KEYCLOAK_REALM`     | `VITE_KEYCLOAK_REALM`         | `ronl`              |
+| `keycloakClientId` | `KEYCLOAK_CLIENT_ID` | `VITE_KEYCLOAK_CLIENT_ID`     | `ronl-business-api` |
+| `ldeApiUrl`        | `LDE_API_URL`        | `VITE_LDE_API_URL`            | none: required      |
 
-Update `src/services/api.ts`:
+`apiUrl` and `ldeApiUrl` include `/v1`. Every address must be an absolute
+http(s) URL without credentials, query or fragment.
 
-```typescript
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002/v1';
-```
+- **Dev server:** `npm run dev` serves `/config.js` from `.env.development`.
+- **Azure builds:** `build:acc` and `build:prod` write `dist/config.js` from
+  `.env.acceptance` and `.env.production`. Before deploying, both workflows
+  run `scripts/runtime-config.mjs --check-dist`: `config.js` must name that
+  tier, and no tier hostname may appear in `dist/assets/`.
+- **Container image** (#553): `build:image` uses `.env.image`, whose addresses
+  are placeholders (`*.invalid`) and whose link-preview tags name no site. At
+  start-up the container writes `config.js` from the container variables:
+  `node scripts/runtime-config.mjs --write dist/config.js --app runtime-config.json`.
+
+When a required setting is missing, the page shows one sentence naming it and
+does not start sign-in. The settings, their order and their defaults live in
+`runtime-config.json`; `src/config.ts` is the only module that reads them.
+`scripts/runtime-config.mjs` is shared byte for byte with linked-data-explorer
+and ttl-editor (owned by ttl-editor): change it there, never here.
 
 ---
 

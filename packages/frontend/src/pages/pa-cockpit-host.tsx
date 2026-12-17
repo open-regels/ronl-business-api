@@ -18,6 +18,7 @@ import PASectionRouter from '../components/PADashboardV2/PASectionRouter';
 import PADock from '../components/PADashboardV2/PADock';
 import SessionExpiryWarning from '../components/SessionExpiryWarning';
 import ChangelogPanel from './ChangelogPanel';
+import { getConfig } from '../config';
 
 configurePaCockpit({
   // Getters, not snapshots: keycloak.token is replaced on every refresh, so a
@@ -34,6 +35,8 @@ configurePaCockpit({
     updateToken: (minValidity) => keycloak.updateToken(minValidity ?? 0),
   },
   tenant: { initializeTenantTheme, loadTenantConfigs, getTenantConfig, getDefaultTenantConfig },
+  // From config.js (#552); the cockpit reads it when it makes a request.
+  apiUrl: getConfig().apiUrl,
 });
 
 export const paCockpitHost: PaCockpitHost = {

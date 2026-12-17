@@ -27,6 +27,15 @@ const EXPECTED = {
     robots: 'noindex, nofollow',
     title: '[ACC] Vier borden voor het werk van de provincie',
   },
+  // The container image (#552): it runs on any domain, so it names no site.
+  // url and image null mean: the canonical link, og:url and og:image must be
+  // absent, here and on every tenant page.
+  image: {
+    url: null,
+    image: null,
+    robots: 'noindex, nofollow',
+    title: 'Vier borden voor het werk van de provincie',
+  },
 };
 
 const mode = process.argv[2];
@@ -48,24 +57,32 @@ const meta = (attr, key) =>
 const problems = [];
 const check = (label, got, expected) => {
   if (got !== expected)
-    problems.push(`${label}: expected "${expected}", got "${got ?? '(missing)'}"`);
+    problems.push(`${label}: expected ${expected === undefined ? 'no tag' : `"${expected}"`}, got "${got ?? '(missing)'}"`);
 };
 if (/%VITE_/.test(html))
   problems.push('an unfilled %VITE_…% placeholder is left in dist/index.html');
-check('og:url', meta('property', 'og:url'), want.url);
-check('og:image', meta('property', 'og:image'), want.image);
+// config.js sets the addresses (#552); the absolute path, so a tenant page at
+// /amsterdam/ loads the root's, not /amsterdam/config.js.
+const CONFIG_SCRIPT = '<script src="/config.js"></script>';
+const configScripts = (text) => text.split(CONFIG_SCRIPT).length - 1;
+if (configScripts(html) !== 1)
+  problems.push(`dist/index.html loads /config.js ${configScripts(html)} times, not once`);
+check('og:url', meta('property', 'og:url'), want.url ?? undefined);
+check('og:image', meta('property', 'og:image'), want.image ?? undefined);
 check('og:title', meta('property', 'og:title'), want.title);
 check('robots', meta('name', 'robots'), want.robots);
 const canonical = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
-check('canonical', canonical, want.url);
-const image = want.image.slice(want.image.lastIndexOf('/') + 1);
-if (!existsSync(resolve(dist, image))) problems.push(`${image} is missing from dist/`);
+check('canonical', canonical, want.url ?? undefined);
+if (want.image) {
+  const image = want.image.slice(want.image.lastIndexOf('/') + 1);
+  if (!existsSync(resolve(dist, image))) problems.push(`${image} is missing from dist/`);
+}
 
 // ── Tenant pages (vite-plugin-tenant-pages.ts) ───────────────────────────────
 // Every enabled single-board tenant with share copy must have its own page,
 // with this environment's URL, card and title prefix, and a route in the
 // shipped staticwebapp.config.json; otherwise its links preview as Flevoland.
-const site = want.url.replace(/\/$/, '');
+const site = want.url?.replace(/\/$/, '') ?? null;
 const cardEnv = mode === 'production' ? 'prod' : 'acc';
 const prefix = want.title.slice(0, want.title.indexOf('Vier borden'));
 const { tenants } = JSON.parse(readFileSync(resolve(dist, 'tenants.json'), 'utf-8'));
@@ -84,12 +101,20 @@ for (const tenant of pages) {
     // Same literals-only call sites as meta() above, run on our own built file.
     // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     new RegExp(`<meta ${attr}="${key.replace(/[.:]/g, '\\$&')}" content="([^"]*)"`).exec(page)?.[1];
-  const url = `${site}/${tenant.id}`;
+  const url = site === null ? undefined : `${site}/${tenant.id}`;
   const card = `og-image-${tenant.id}-${cardEnv}.png`;
   check(`${tenant.id} og:url`, tag('property', 'og:url'), url);
-  check(`${tenant.id} og:image`, tag('property', 'og:image'), `${site}/${card}`);
+  check(
+    `${tenant.id} og:image`,
+    tag('property', 'og:image'),
+    site === null ? undefined : `${site}/${card}`
+  );
   check(`${tenant.id} robots`, tag('name', 'robots'), want.robots);
   check(`${tenant.id} canonical`, /<link rel="canonical" href="([^"]*)"/.exec(page)?.[1], url);
+  if (configScripts(page) !== 1)
+    problems.push(
+      `${tenant.id}/index.html loads /config.js ${configScripts(page)} times, not once`
+    );
   if (!tag('property', 'og:title')?.startsWith(prefix)) {
     problems.push(`${tenant.id} og:title lacks the "${prefix}" prefix`);
   }
@@ -121,5 +146,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-og: ${mode} link preview OK (${want.image}, robots "${want.robots}"; tenant pages: ${pages.map((t) => t.id).join(', ')})`
+  `check-og: ${mode} link preview OK (${want.image ?? 'no card'}, robots "${want.robots}"; tenant pages: ${pages.map((t) => t.id).join(', ')})`
 );

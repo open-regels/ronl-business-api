@@ -1,5 +1,3 @@
-import ReactDOM from 'react-dom/client';
-import App from './App.tsx';
-import './index.css';
+import { startApp } from './startApp';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<App />);
+void startApp(document.getElementById('root')!);

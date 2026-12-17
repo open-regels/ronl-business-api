@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { getPaCockpitAuth, getPaCockpitTenant } from '@ronl/pa-cockpit';
+import { getPaCockpitApiUrl, getPaCockpitAuth, getPaCockpitTenant } from '@ronl/pa-cockpit';
+import { TEST_CONFIG } from '../test/runtimeConfig';
 
 const mockKeycloak = vi.hoisted(() => ({
   authenticated: false,
@@ -29,6 +30,10 @@ import keycloak from '../services/keycloak';
 import './pa-cockpit-host';
 
 describe('pa-cockpit-host', () => {
+  it('gives the cockpit the API address from config.js (#552)', () => {
+    expect(getPaCockpitApiUrl()).toBe(TEST_CONFIG.apiUrl);
+  });
+
   it('wires auth.authenticated to !!keycloak.authenticated', () => {
     mockKeycloak.authenticated = false;
     expect(getPaCockpitAuth().authenticated).toBe(false);

@@ -4,6 +4,7 @@ import { setupServer } from 'msw/node';
 import axios, { type AxiosError } from 'axios';
 import type { PersonState } from '../types/brp.types';
 import { brpApi } from './brp.api';
+import { TEST_CONFIG } from '../test/runtimeConfig';
 
 const mockKeycloak = vi.hoisted(() => ({
   token: undefined as string | undefined,
@@ -136,6 +137,6 @@ describe('brpApi.getPersonByBSN', () => {
 
 describe('brpApi.getBaseUrl', () => {
   it('returns the configured API base URL', () => {
-    expect(brpApi.getBaseUrl()).toBe(import.meta.env.VITE_API_URL);
+    expect(brpApi.getBaseUrl()).toBe(TEST_CONFIG.apiUrl);
   });
 });

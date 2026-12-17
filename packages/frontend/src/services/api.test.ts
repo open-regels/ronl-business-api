@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { businessApi } from './api';
+import { TEST_CONFIG } from '../test/runtimeConfig';
 
 const mockKeycloak = vi.hoisted(() => ({
   authenticated: false,
@@ -748,6 +749,6 @@ describe('businessApi.externalStatus', () => {
 
 describe('businessApi.getBaseUrl', () => {
   it('returns the configured API base URL', () => {
-    expect(businessApi.getBaseUrl()).toBe(import.meta.env.VITE_API_URL);
+    expect(businessApi.getBaseUrl()).toBe(TEST_CONFIG.apiUrl);
   });
 });

@@ -9,20 +9,13 @@
  * what those hosts are expected to provide, not to configure anything at
  * runtime.
  *
- * `VITE_API_URL` is optional, not because it is optional in general, but
- * because `packages/pa-demo` deliberately never sets it: the demo is
- * mock-only, `${undefined}/pa/...` resolves to a same-origin relative URL,
- * and its CSP (`connect-src 'self'`) plus forced mock mode mean no request
- * is ever issued. `packages/frontend` does supply it. Declaring it required
- * here would type-check regardless — an ambient declaration is never
- * checked against a real host — while being false for one of the two hosts
- * this package ships to.
+ * The API address is not here: hosts pass it to `configurePaCockpit` as
+ * `apiUrl` (#552), so the frontend can take it from config.js at start-up.
+ * `packages/pa-demo` is mock-only and passes none.
  *
- * If a fifth key is ever added here, both hosts must supply it (unless it
- * is given the same documented optional treatment as `VITE_API_URL`).
+ * If a key is ever added here, both hosts must supply it.
  */
 interface ImportMetaEnv {
-  readonly VITE_API_URL?: string;
   readonly VITE_PA_DOSSIERS_MOCK?: string;
   readonly VITE_PA_SIGNALS_MOCK?: string;
   readonly VITE_PA_AGENDA_MOCK?: string;

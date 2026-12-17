@@ -95,6 +95,26 @@ describe.each([
   });
 });
 
+describe('index.html built for image, the neutral container build (#552)', () => {
+  const html = built('image');
+
+  it('leaves placeholders only in the site tags tenantPages strips after the build', () => {
+    // VITE_SITE_URL is unset on purpose; stripSiteTags (tested in
+    // vite-plugin-tenant-pages.test.ts) removes these three tags.
+    const unfilled = html.split('\n').filter((line) => line.includes('%VITE_'));
+    expect(unfilled.map((line) => line.trim().split(' ').slice(0, 2).join(' '))).toEqual([
+      '<link rel="canonical"',
+      '<meta property="og:url"',
+      '<meta property="og:image"',
+    ]);
+  });
+
+  it('asks not to be indexed, and titles the card without a prefix', () => {
+    expect(meta(html, 'name', 'robots')).toBe('noindex, nofollow');
+    expect(meta(html, 'property', 'og:title')).toBe('Vier borden voor het werk van de provincie');
+  });
+});
+
 describe('index.html link-preview tags', () => {
   const html = built('production');
 
