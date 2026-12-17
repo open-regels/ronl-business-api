@@ -11,7 +11,7 @@ jest.mock('../pa-cache', () => ({
   ...mockCacheOverrides,
 }));
 jest.mock('@utils/config', () => ({
-  config: { pa: { tkApiBase: 'https://tk', cacheTtlTk: 900 } },
+  config: { pa: { tkApiBase: 'https://tk', obSruBase: 'https://ob.test/sru', cacheTtlTk: 900 } },
 }));
 jest.mock('@utils/logger', () => ({
   createLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
@@ -97,6 +97,8 @@ describe('fetchObFeed', () => {
 
     // CQL query is built with product-area, dynamic jaargang, terms and pub type
     const url = mockFetch.mock.calls[0][0] as string;
+    // The SRU endpoint is a setting (OB_SRU_BASE), not a constant (#265).
+    expect(url.startsWith('https://ob.test/sru?')).toBe(true);
     // URLSearchParams encodes spaces as '+'; restore them before decoding.
     const query = decodeURIComponent((url.split('query=')[1] ?? '').replace(/\+/g, ' '));
     expect(query).toContain('c.product-area == "officielepublicaties"');

@@ -134,6 +134,7 @@ const ALL_OVERRIDES: Record<string, string> = {
   PUBLIC_PROCESS_BOARDS: 'caseworker, infra-board',
   TK_API_BASE: 'https://tk.test/OData/v5',
   EU_API_BASE: 'https://eu.test/api/v2',
+  OB_SRU_BASE: 'https://ob.test/sru',
   EU_SOURCE_ENABLED: 'false',
   MEDIA_SOURCE_ENABLED: 'true',
   MEDIA_AGGREGATOR_BASE: 'https://media.test',
@@ -314,6 +315,7 @@ describe('config defaults (empty environment)', () => {
     expect(config.pa).toEqual({
       tkApiBase: 'https://gegevensmagazijn.tweedekamer.nl/OData/v5',
       euApiBase: 'https://data.europarl.europa.eu/api/v2',
+      obSruBase: 'https://repository.overheid.nl/sru',
       euSourceEnabled: true,
       mediaSourceEnabled: false,
       mediaAggregatorBase: '',
@@ -449,6 +451,7 @@ describe('config overrides (every variable set)', () => {
     expect(config.pa).toEqual({
       tkApiBase: 'https://tk.test/OData/v5',
       euApiBase: 'https://eu.test/api/v2',
+      obSruBase: 'https://ob.test/sru',
       euSourceEnabled: false,
       mediaSourceEnabled: true,
       mediaAggregatorBase: 'https://media.test',
