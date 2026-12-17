@@ -39,19 +39,24 @@ carries commits that already passed every check on `acc`.
 
 ## Pinned
 
-**47 `uses:` references across 16 workflows, all 47 digest-pinned.** Verified on
-8 December 2026, when `security-txt.yml` added one `checkout` and one
-`setup-node` (#512) — by `npm run check-supply-chain`, which
+**57 `uses:` references across 17 workflows, all 57 digest-pinned.** Verified on
+17 December 2026, when `images.yml` added two `checkout`, two `setup-node`, two
+`docker/setup-buildx-action`, two `docker/build-push-action`, one
+`docker/login-action` and one `actions/attest-build-provenance` (#553) — by `npm run check-supply-chain`, which
 blocks the `audit` job, so this headline cannot drift from the workflows without
 failing a merge.
 
 | Dependency                          | Pin                                                 | Version           | Maintained by                                                                                 |
 | ----------------------------------- | --------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `actions/checkout` (×17)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
-| `actions/setup-node` (×15)          | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                                                      |
+| `actions/checkout` (×19)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
+| `actions/setup-node` (×17)          | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                                                      |
 | `Azure/static-web-apps-deploy` (×9) | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | **manual** — Renovate updates are disabled for it, see below                                  |
 | `actions/upload-artifact` (×3)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
 | `azure/login` (×2)                  | `a641126d1b8aa4d1fa005f4f92df94a3a4c4c906`          | v3.1.0            | Renovate                                                                                      |
+| `docker/setup-buildx-action` (×2)   | `f87e5991a6d7451dcb8d9637bfbc97413f497069`          | v4.4.1            | Renovate                                                                                      |
+| `docker/build-push-action` (×2)     | `c3c9e263c25d99ce0380d002d59b67737d91b0dc`          | v7.4.0            | Renovate                                                                                      |
+| `docker/login-action`               | `8aa5831fb8d48d8f76594c7ddde61ae58019f550`          | v4.8.0            | Renovate                                                                                      |
+| `actions/attest-build-provenance`   | `4d101475d8b20a2381f78447822ac1eab6504dd8`          | v4.2.2            | Renovate                                                                                      |
 | `zizmorcore/zizmor-action`          | `1b4550e929643b8b26a62303c6bd64814271a4f1`          | v0.9.2            | Renovate                                                                                      |
 | zizmor itself                       | `version: '1.29.0'` input, not `latest`             | 1.29.0            | Renovate — as the image `ghcr.io/zizmorcore/zizmor`, in the `github actions` group; see below |
 | `renovate-config-validator`         | `npx --package renovate@44.50.3`                    | 44.50.3           | **manual** — an inline npx argument, not a manifest entry                                     |
@@ -463,6 +468,24 @@ not offer one. **Accepted**, with the ordering rule above as the compensating
 control.
 
 ### Container images — pinned by digest where this repository applies them
+
+**The images this repository publishes** (#553): `.github/workflows/images.yml`
+builds `ghcr.io/open-regels/rba-backend` and `ghcr.io/open-regels/rba-frontend`
+from `packages/backend/Dockerfile` and `packages/frontend/Dockerfile`. Both
+stages of both images start from
+`node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f`,
+the same digest as linked-data-explorer's images. BuildKit runs as
+`mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f6…`, and its Docker Hub pulls
+go through `mirror.gcr.io` first (linked-data-explorer#459). The smoke tests'
+Postgres is `ghcr.io/open-regels/postgres:16-alpine` at the digest
+`docker-compose.yml` pins. Pull requests build and smoke-test both images and
+push nothing; a push to `acc` or `main` publishes them with a BuildKit SBOM and
+an `actions/attest-build-provenance` attestation, then pulls each back by digest
+and smoke-tests it again. Only the publish job holds `packages: write`,
+`id-token: write` and `attestations: write`. The backend's production
+dependencies are installed from the lockfile exactly as the Azure deploy package
+installs them. `docs/container-images.md` describes the images, their tags and
+how to verify one.
 
 The local development stack in `docker-compose.yml` pins all six of its images
 by tag **and** digest, and Renovate maintains them: `docker:pinDigests` is in

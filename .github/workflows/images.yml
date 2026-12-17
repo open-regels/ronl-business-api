@@ -1,0 +1,283 @@
+name: Container images
+
+# Builds the rba-backend and rba-frontend images (#553), smoke-tests each, and on a push
+# to acc or main publishes them to GHCR with an SBOM and a build-provenance
+# attestation. The images are not what our tiers deploy (those stay on Azure);
+# they are for organisations that run RBA themselves, and for the E2E gate (#265).
+# linux/amd64 only. Modelled on linked-data-explorer's images.yml.
+#
+# No paths filter on push: the acc and stable tags must always name the branch
+# head. No workflow_dispatch: an image comes from a commit on acc or main only.
+on:
+  pull_request:
+    branches: [acc, main]
+  push:
+    branches: [acc, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  # A push is never cancelled halfway through publishing; pull requests may be.
+  # GitHub does replace a run that is still pending in the same group, so with
+  # quick successive pushes an intermediate commit may never be published (its
+  # sha- tag is then absent). The tier tag always ends on the branch head.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      # One image failing must not hide whether the other builds.
+      fail-fast: false
+      matrix:
+        include:
+          - name: rba-backend
+            dockerfile: packages/backend/Dockerfile
+            smoke: scripts/smoke-backend.sh
+          - name: rba-frontend
+            dockerfile: packages/frontend/Dockerfile
+            smoke: scripts/smoke-frontend.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # Nothing is installed here, and a cache restored into a job that
+          # publishes is a poisoning route.
+          package-manager-cache: false
+      - name: Test the server and the tag rules
+        run: |
+          node scripts/image-tags.test.mjs
+          node packages/frontend/scripts/serve.test.mjs
+      - name: Resolve the version label
+        id: label
+        # Never pushed, only a readable label on the local image. The publish job
+        # computes the real one with scripts/image-tags.mjs. backend-version is
+        # what /v1/health reports: the backend's own package.json, which
+        # /bump-release versions per scope and may lag the root version. Both
+        # are validated as YYYY.MM.N, as in the publish job, so a bad version
+        # fails the pull request rather than the first push.
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          backend=$(node -p "require('./packages/backend/package.json').version")
+          for v in "$version" "$backend"; do
+            if ! printf '%s\n' "$v" | grep -qE '^[0-9]{4}\.[0-9]{2}\.[0-9]+$'; then
+              echo "package.json version is not YYYY.MM.N: $v" >&2
+              exit 1
+            fi
+          done
+          echo "version-label=$version-ci.${SHA:0:7}" >> "$GITHUB_OUTPUT"
+          echo "backend-version=$backend" >> "$GITHUB_OUTPUT"
+      # BuildKit from Google's mirror of Docker Hub, and the Dockerfiles' Docker
+      # Hub pulls (the node base image) sent there first: Docker Hub refuses
+      # the runners' anonymous pulls at times (linked-data-explorer#459).
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - name: Build, loaded locally for the smoke test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          load: true
+          push: false
+          tags: ${{ matrix.name }}:ci
+          platforms: linux/amd64
+          # One list for both images: each Dockerfile declares the arguments it
+          # reads (the backend BUILD_*, the frontend VITE_BUILD_*) and ignores
+          # the others.
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+            BUILD_RUN=${{ github.run_number }}
+            BUILD_RUN_ID=${{ github.run_id }}
+            VITE_BUILD_SHA=${{ github.sha }}
+            VITE_BUILD_RUN=${{ github.run_number }}
+            VERSION_LABEL=${{ steps.label.outputs.version-label }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          # Only pushes write the cache, so a pull request cannot poison it.
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', matrix.name) || '' }}
+      - name: Smoke test
+        env:
+          NAME: ${{ matrix.name }}
+          SMOKE: ${{ matrix.smoke }}
+          SHA: ${{ github.sha }}
+          BACKEND_VERSION: ${{ steps.label.outputs.backend-version }}
+        run: |
+          case "$NAME" in
+            rba-backend) sh "$SMOKE" "$NAME:ci" "$SHA" "$BACKEND_VERSION" ;;
+            rba-frontend) sh "$SMOKE" "$NAME:ci" "$SHA" ;;
+            *) echo "No smoke test for $NAME" >&2; exit 1 ;;
+          esac
+
+  publish:
+    name: publish (${{ matrix.name }})
+    # Push to acc or main only: nothing is published from a pull request, and the
+    # write permissions exist only here. Waits for both builds, so a failing image
+    # keeps the other from being published at a commit it was not tested with.
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/acc' || github.ref == 'refs/heads/main')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push the image to GHCR
+      id-token: write # sign the provenance attestation
+      attestations: write # store the attestation
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: rba-backend
+            dockerfile: packages/backend/Dockerfile
+            smoke: scripts/smoke-backend.sh
+          - name: rba-frontend
+            dockerfile: packages/frontend/Dockerfile
+            smoke: scripts/smoke-frontend.sh
+    env:
+      IMAGE: ghcr.io/open-regels/${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # Nothing is installed here, and a cache restored into a job that
+          # publishes is a poisoning route.
+          package-manager-cache: false
+      - name: Read the version
+        id: version
+        # The root package.json version names the release, for the tag and the
+        # label of both images. The backend's own version is what /v1/health
+        # reports, checked by its smoke test. Both are validated as YYYY.MM.N
+        # before they are written to $GITHUB_OUTPUT. Read into a variable first
+        # so a failing node is not swallowed by command substitution inside echo.
+        run: |
+          version=$(node -p "require('./package.json').version")
+          backend=$(node -p "require('./packages/backend/package.json').version")
+          for v in "$version" "$backend"; do
+            if ! printf '%s\n' "$v" | grep -qE '^[0-9]{4}\.[0-9]{2}\.[0-9]+$'; then
+              echo "package.json version is not YYYY.MM.N: $v" >&2
+              exit 1
+            fi
+          done
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "backend-version=$backend" >> "$GITHUB_OUTPUT"
+      # BuildKit from Google's mirror of Docker Hub, and the Dockerfiles' Docker
+      # Hub pulls (the node base image) sent there first: Docker Hub refuses
+      # the runners' anonymous pulls at times (linked-data-explorer#459).
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check whether the version tag exists
+        id: exists
+        # Main only: the version tag is added on main alone (acc ignores the
+        # answer). Main's first publish assumes acc has already created the
+        # package. A version tag is never moved, so this must be a certain answer.
+        #   exit 0 -> the tag exists.
+        #   non-zero AND the output is GHCR's answer for a missing tag of an
+        #     existing package ("<image>:<version>: not found", or a
+        #     MANIFEST_UNKNOWN error) -> it does not.
+        #   anything else (denied, auth, network, registry error) -> fail the
+        #     job: a transient error must never read as "not there" and so move
+        #     a version tag.
+        if: github.ref == 'refs/heads/main'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set +e
+          out=$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1)
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif printf '%s\n' "$out" | grep -qF "$IMAGE:$VERSION: not found" ||
+            printf '%s\n' "$out" | grep -qF 'MANIFEST_UNKNOWN'; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Could not tell whether $IMAGE:$VERSION exists:" >&2
+            printf '%s\n' "$out" >&2
+            exit 1
+          fi
+      - name: Resolve the image tags
+        id: tags
+        env:
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_TAG_EXISTS: ${{ steps.exists.outputs.exists || 'false' }}
+        run: |
+          node scripts/image-tags.mjs --image "$IMAGE" --sha "$SHA" --ref "$REF" \
+            --version "$VERSION" --version-tag-exists "$VERSION_TAG_EXISTS" >> "$GITHUB_OUTPUT"
+      - name: Push
+        id: push
+        # The same build as in `build` (same build arguments): the layer cache
+        # makes it a re-tag and a push. Writes the cache for later runs.
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.tags.outputs.tags }}
+          # BuildKit SBOM attestation, stored with the image in GHCR. The
+          # provenance is the attestation below, so BuildKit's own is off.
+          sbom: true
+          provenance: false
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+            BUILD_RUN=${{ github.run_number }}
+            BUILD_RUN_ID=${{ github.run_id }}
+            VITE_BUILD_SHA=${{ github.sha }}
+            VITE_BUILD_RUN=${{ github.run_number }}
+            VERSION_LABEL=${{ steps.tags.outputs.version-label }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      - name: Verify the pushed image
+        # Pulls what the registry now holds, by digest, and runs the same check.
+        env:
+          NAME: ${{ matrix.name }}
+          SMOKE: ${{ matrix.smoke }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          SHA: ${{ github.sha }}
+          BACKEND_VERSION: ${{ steps.version.outputs.backend-version }}
+        run: |
+          case "$NAME" in
+            rba-backend) sh "$SMOKE" "$IMAGE@$DIGEST" "$SHA" "$BACKEND_VERSION" ;;
+            rba-frontend) sh "$SMOKE" "$IMAGE@$DIGEST" "$SHA" ;;
+            *) echo "No smoke test for $NAME" >&2; exit 1 ;;
+          esac
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
