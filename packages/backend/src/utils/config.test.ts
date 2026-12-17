@@ -19,9 +19,14 @@ const ORIGINAL_ENV = process.env;
 
 /** Loads a pristine copy of config.ts against exactly the given environment. */
 function loadConfig(env: Record<string, string> = {}): Config {
-  // ANTHROPIC_API_KEY is required by validateConfig, so it is part of the
-  // minimum viable environment rather than something a caller opts into.
-  process.env = { ANTHROPIC_API_KEY: 'sk-default', ...env } as NodeJS.ProcessEnv;
+  // ANTHROPIC_API_KEY and LDE_API_URL are required by validateConfig, so they
+  // are part of the minimum viable environment rather than something a caller
+  // opts into.
+  process.env = {
+    ANTHROPIC_API_KEY: 'sk-default',
+    LDE_API_URL: 'https://lde.test/v1',
+    ...env,
+  } as NodeJS.ProcessEnv;
   let mod!: typeof import('./config');
   jest.isolateModules(() => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -263,14 +268,36 @@ describe('config defaults (empty environment)', () => {
     );
   });
 
+  // No default for either (#553): the old ones pointed at the ACC LDE backend
+  // and the ACC CPRMV, so a container without the setting quietly called them.
+  it('refuses to start without LDE_API_URL', () => {
+    expect(() => loadConfig({ LDE_API_URL: '' })).toThrow(/LDE_API_URL is required/);
+  });
+
+  it('refuses to start without CPRMV_URL while the CPRMV source is on', () => {
+    expect(() => loadConfig({ MCP_ENABLED: 'true', CPRMV_MCP_ENABLED: 'true' })).toThrow(
+      /CPRMV_URL is required when MCP_ENABLED and CPRMV_MCP_ENABLED are true/
+    );
+  });
+
+  // The source runs only while MCP as a whole is on (index.ts): .env.example
+  // ships CPRMV_MCP_ENABLED=true, and MCP_ENABLED=false must still start.
+  it('starts without CPRMV_URL while MCP as a whole is off', () => {
+    expect(loadConfig({ MCP_ENABLED: 'false', CPRMV_MCP_ENABLED: 'true' }).cprmv.url).toBe('');
+  });
+
+  it('starts without CPRMV_URL while the CPRMV source is off', () => {
+    expect(loadConfig({}).cprmv).toEqual({ enabled: false, url: '' });
+  });
+
   it('defaults every MCP provider to disabled', () => {
     expect(config.mcp).toEqual({ enabled: false, skipHealthCheck: false });
     expect(config.triplydb).toEqual({ enabled: false, endpoint: '', token: '' });
-    expect(config.cprmv).toEqual({ enabled: false, url: 'https://acc.cprmv.open-regels.nl/mcp/' });
+    expect(config.cprmv).toEqual({ enabled: false, url: '' });
     expect(config.lde).toEqual({
       enabled: false,
       databaseUrl: '',
-      apiUrl: 'https://acc.backend.linkeddata.open-regels.nl/v1',
+      apiUrl: 'https://lde.test/v1',
     });
   });
 

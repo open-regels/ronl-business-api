@@ -14,3 +14,5 @@
 // to satisfy every field each of them reads, and would then be a second, drifting
 // copy of the config shape. Setting the one variable lets the real config load.
 process.env.ANTHROPIC_API_KEY ??= 'sk-test-not-a-real-key';
+// Required since #553, for the same reason: it has no default any more.
+process.env.LDE_API_URL ??= 'https://lde.test/v1';
