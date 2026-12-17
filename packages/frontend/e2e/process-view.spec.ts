@@ -3,6 +3,7 @@ import { loginAsMedewerker } from './helpers/auth';
 import { watchForRateLimit } from './helpers/rate-limit';
 import { recordPendingCleanup } from './helpers/operaton-cleanup';
 import { OPERATON_URL, operatonFetch } from './helpers/target';
+import { openOwnTask } from './helpers/tasks';
 
 const OPERATON = OPERATON_URL;
 const COLLEAGUE = 'e2e-collega';
@@ -16,6 +17,55 @@ const COLLEAGUE = 'e2e-collega';
  * The same reasoning as infra-board-journey.spec.ts: a count here would assert
  * the mood of a shared engine, a rule holds in any state.
  */
+
+/**
+ * Starts this run's own instance of the latest Flevoland definition of `key`,
+ * before `activityIds` when given, so a test never depends on what a tier
+ * happens to hold (#560): on a fresh stack the queues are empty. Removed again
+ * by deleteOwnInstance, and recorded for globalTeardown as a backstop.
+ */
+async function startOwnInstance(
+  key: string,
+  label: string,
+  activityIds: string[] = []
+): Promise<{ id: string; businessKey: string }> {
+  const defs = (await (
+    await operatonFetch(`${OPERATON}/process-definition?key=${key}&latestVersion=true`)
+  ).json()) as Array<{ id: string; tenantId: string | null }>;
+  const def = defs.find((d) => d.tenantId === 'flevoland');
+  expect(def, `${key} is deployed for flevoland`).toBeTruthy();
+  const businessKey = `e2e-process-view-${label}-${Date.now()}`;
+  const res = await operatonFetch(`${OPERATON}/process-definition/${def!.id}/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      businessKey,
+      variables: {
+        municipality: { value: 'flevoland', type: 'String' },
+        projectNumber: { value: 'E2E-PV', type: 'String' },
+        projectName: { value: 'E2E ProcessView (test, safe to delete)', type: 'String' },
+      },
+      ...(activityIds.length > 0
+        ? {
+            startInstructions: activityIds.map((activityId) => ({
+              type: 'startBeforeActivity',
+              activityId,
+            })),
+          }
+        : {}),
+    }),
+  });
+  expect(res.ok, `starting ${key} failed: HTTP ${res.status}`).toBe(true);
+  recordPendingCleanup(businessKey);
+  return { id: ((await res.json()) as { id: string }).id, businessKey };
+}
+
+async function deleteOwnInstance(id: string) {
+  await operatonFetch(`${OPERATON}/process-instance/${id}?skipCustomListeners=true`, {
+    method: 'DELETE',
+  });
+  await operatonFetch(`${OPERATON}/history/process-instance/${id}`, { method: 'DELETE' });
+}
 
 async function assertProcessViewRules(view: Locator) {
   await expect(view.locator('.pb-swim')).toBeVisible();
@@ -113,37 +163,35 @@ async function assertProcessViewRules(view: Locator) {
 
 test.describe('ProcessView', () => {
   let rateLimit: ReturnType<typeof watchForRateLimit>;
-  test.afterEach(() => {
+  let ownInstance: string | null = null;
+  test.afterEach(async () => {
+    if (ownInstance) {
+      await deleteOwnInstance(ownInstance);
+      ownInstance = null;
+    }
     const throttled = rateLimit?.hit();
     if (throttled) throw new Error(throttled);
   });
 
   test('test 1 — Caseworker overlay follows the shared rules', async ({ page }) => {
+    test.slow(); // starts its own instance against a real engine
+    // Its own task, not whatever the shared inbox holds: AwbShellProcess
+    // started at its caseworker task, which has a model to draw.
+    const own = await startOwnInstance('AwbShellProcess', 'caseworker', ['Task_Phase6_Notify']);
+    ownInstance = own.id;
+
     rateLimit = watchForRateLimit(page);
     await loginAsMedewerker(page, 'test-caseworker-flevoland', 'test123');
     await expect(page).toHaveURL(/\/dashboard\/caseworker$/);
+    await openOwnTask(
+      page,
+      /Fase 6: Aanvrager informeren over besluit|Phase 6: Notify applicant of decision/,
+      [own.id]
+    );
 
-    // count() does not wait: settle the inbox first, so a slow tier is not
-    // mistaken for an empty one and the test does not skip on a race.
-    const first = page.locator('.v2-taken-item-name').first();
-    const empty = page.getByText('Geen taken in dit filter.');
-    await expect(first.or(empty)).toBeVisible({ timeout: 30_000 });
-    if (!(await first.isVisible())) {
-      test.skip(
-        true,
-        'No task in the caseworker inbox on this tier; nothing to open the overlay on.'
-      );
-    }
-    await first.click();
-
-    // The step list and its link appear once the process context has loaded,
-    // or "Geen processtappen." when the task has no model.
+    // The step list and its link appear once the process context has loaded.
     const link = page.getByRole('button', { name: /Hele proces als swimlane bekijken/ });
-    const noSteps = page.getByText('Geen processtappen.');
-    await expect(link.or(noSteps)).toBeVisible({ timeout: 30_000 });
-    if (!(await link.isVisible())) {
-      test.skip(true, 'The selected task has no process model; the overlay is not offered.');
-    }
+    await expect(link).toBeVisible({ timeout: 30_000 });
     // The step list shows no gateway element id, and Procesgegevens starts folded.
     const stepNames = await page.locator('.cwp-st-name').allTextContents();
     expect(stepNames.filter((n) => /^Gateway_/.test(n.trim()))).toEqual([]);
@@ -163,25 +211,31 @@ test.describe('ProcessView', () => {
   });
 
   test('test 1 — Infra-board follows the shared rules', async ({ page }) => {
+    test.slow(); // starts its own instance against a real engine
+    // Its own R2.2 project (a parallel split into five tasks). Not R2.1: the
+    // R2.1 journey refuses to run while any R2.1 instance exists.
+    const own = await startOwnInstance('RipR22Process', 'infra');
+    ownInstance = own.id;
+    const tasks = (await (
+      await operatonFetch(`${OPERATON}/task?processInstanceId=${own.id}`)
+    ).json()) as Array<{ name: string }>;
+    expect(tasks.length, 'the project has open tasks').toBeGreaterThan(0);
+    // BPMN names can hold line breaks; the page shows them as one line.
+    const taskName = tasks[0].name.replace(/\s+/g, ' ').trim();
+
     rateLimit = watchForRateLimit(page);
     await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
     await page.locator('.v2-tabs button', { hasText: 'Mijn dag' }).first().click();
 
-    // Mijn dag always lists curated mock todos too, and they come first. A live
-    // item shows its process key ("RipR24Process"); wait for one (the live list
-    // loads after the page) and skip only when none appears.
-    const item = page
-      .locator('.pb-todo-item')
-      .filter({ hasText: /RipR\d+Process/ })
-      .first();
-    const hasItem = await item.waitFor({ state: 'visible', timeout: 30_000 }).then(
-      () => true,
-      () => false
-    );
-    if (!hasItem) {
-      test.skip(true, 'No live project in the Mijn dag queue on this tier; nothing to open.');
-    }
-    await item.click();
+    // Mijn dag lists curated mock todos first; a live item shows its process
+    // key and task name. Another R2.2 with the same open task would look the
+    // same, and is as good: the assertions below are rules, not this
+    // project's state.
+    await page
+      .locator('.pb-todo-item', { hasText: taskName })
+      .filter({ hasText: 'RipR22Process' })
+      .first()
+      .click({ timeout: 60_000 });
 
     const view = page.locator('.pv');
     await expect(view).toBeVisible({ timeout: 30_000 });
@@ -254,8 +308,10 @@ test.describe('ProcessView — controlled marks', () => {
     const defs = (await (
       await operatonFetch(`${OPERATON}/process-definition?key=RipR24Process&latestVersion=true`)
     ).json()) as Array<{ id: string; tenantId: string | null }>;
-    const def = defs.find((d) => d.tenantId === 'flevoland') ?? defs[0];
-    if (!def) test.skip(true, 'RipR24Process is not deployed on this tier.');
+    const def = defs.find((d) => d.tenantId === 'flevoland');
+    // A required process (helpers/required-processes.ts): global setup fails
+    // the run before this point when it is missing.
+    expect(def, 'RipR24Process is deployed for flevoland').toBeTruthy();
     const targets = await parallelBranchTargets(def!.id);
     if (targets.length < 2)
       test.skip(true, 'RipR24Process has no parallel split with two branches.');
