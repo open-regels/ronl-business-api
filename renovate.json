@@ -74,6 +74,21 @@
     },
     {
       "description": [
+        "#265: linked-data-explorer's stack action is pinned by a commit on its acc",
+        "branch, because LDE creates no git tags. Renovate would look for a tag named acc",
+        "and find none. Bumped by hand together with the linked-data-explorer checkout in",
+        "e2e.yml and its SECURITY-PIPELINE.md row; check-supply-chain verifies the commit",
+        "is in acc's history. Remove this rule when LDE tags its releases."
+      ],
+      "matchManagers": ["github-actions"],
+      "matchDepNames": [
+        "open-regels/linked-data-explorer",
+        "open-regels/linked-data-explorer/.github/actions/lde-stack"
+      ],
+      "enabled": false
+    },
+    {
+      "description": [
         "Four deployables, four groups. An update that breaks one workspace",
         "should not be entangled with the others in a single pull request -",
         "each has its own deploy workflow and its own acceptance site.",

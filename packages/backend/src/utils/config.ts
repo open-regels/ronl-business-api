@@ -224,6 +224,8 @@ interface Config {
   pa: {
     tkApiBase: string;
     euApiBase: string;
+    /** Officiële Bekendmakingen SRU endpoint (repository.overheid.nl); a setting so the E2E gate can point it off the runner (#265). */
+    obSruBase: string;
     euSourceEnabled: boolean;
     mediaSourceEnabled: boolean;
     mediaAggregatorBase: string;
@@ -478,6 +480,7 @@ export const config: Config = {
   pa: {
     tkApiBase: process.env.TK_API_BASE || 'https://gegevensmagazijn.tweedekamer.nl/OData/v5',
     euApiBase: process.env.EU_API_BASE || 'https://data.europarl.europa.eu/api/v2',
+    obSruBase: process.env.OB_SRU_BASE || 'https://repository.overheid.nl/sru',
     euSourceEnabled: parseEnvBool(process.env.EU_SOURCE_ENABLED, true),
     mediaSourceEnabled: parseEnvBool(process.env.MEDIA_SOURCE_ENABLED, false),
     mediaAggregatorBase: process.env.MEDIA_AGGREGATOR_BASE || '',

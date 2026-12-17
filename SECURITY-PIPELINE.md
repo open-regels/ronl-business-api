@@ -39,24 +39,26 @@ carries commits that already passed every check on `acc`.
 
 ## Pinned
 
-**57 `uses:` references across 17 workflows, all 57 digest-pinned.** Verified on
-17 December 2026, when `images.yml` added two `checkout`, two `setup-node`, two
-`docker/setup-buildx-action`, two `docker/build-push-action`, one
-`docker/login-action` and one `actions/attest-build-provenance` (#553) — by `npm run check-supply-chain`, which
+**66 `uses:` references across 18 workflows, all 66 digest-pinned.** Verified on
+17 December 2026, when `e2e.yml` (the E2E gate, #265) added three `checkout`, one
+`setup-node`, one `docker/setup-buildx-action`, two `docker/build-push-action`,
+one `upload-artifact` and linked-data-explorer's stack action, after
+`images.yml` (#553) — by `npm run check-supply-chain`, which
 blocks the `audit` job, so this headline cannot drift from the workflows without
 failing a merge.
 
 | Dependency                          | Pin                                                 | Version           | Maintained by                                                                                 |
 | ----------------------------------- | --------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `actions/checkout` (×19)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
-| `actions/setup-node` (×17)          | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                                                      |
+| `actions/checkout` (×22)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
+| `actions/setup-node` (×18)          | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                                                      |
 | `Azure/static-web-apps-deploy` (×9) | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | **manual** — Renovate updates are disabled for it, see below                                  |
-| `actions/upload-artifact` (×3)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
+| `actions/upload-artifact` (×4)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
 | `azure/login` (×2)                  | `a641126d1b8aa4d1fa005f4f92df94a3a4c4c906`          | v3.1.0            | Renovate                                                                                      |
-| `docker/setup-buildx-action` (×2)   | `f87e5991a6d7451dcb8d9637bfbc97413f497069`          | v4.4.1            | Renovate                                                                                      |
-| `docker/build-push-action` (×2)     | `c3c9e263c25d99ce0380d002d59b67737d91b0dc`          | v7.4.0            | Renovate                                                                                      |
+| `docker/setup-buildx-action` (×3)   | `f87e5991a6d7451dcb8d9637bfbc97413f497069`          | v4.4.1            | Renovate                                                                                      |
+| `docker/build-push-action` (×4)     | `c3c9e263c25d99ce0380d002d59b67737d91b0dc`          | v7.4.0            | Renovate                                                                                      |
 | `docker/login-action`               | `8aa5831fb8d48d8f76594c7ddde61ae58019f550`          | v4.8.0            | Renovate                                                                                      |
 | `actions/attest-build-provenance`   | `4d101475d8b20a2381f78447822ac1eab6504dd8`          | v4.2.2            | Renovate                                                                                      |
+| `open-regels/linked-data-explorer`  | `a5fc89fe263a952fc2e00ffdfef824f6145c688b`          | acc               | **manual** — Renovate disabled for it, see "The E2E gate's stack" below                       |
 | `zizmorcore/zizmor-action`          | `1b4550e929643b8b26a62303c6bd64814271a4f1`          | v0.9.2            | Renovate                                                                                      |
 | zizmor itself                       | `version: '1.29.0'` input, not `latest`             | 1.29.0            | Renovate — as the image `ghcr.io/zizmorcore/zizmor`, in the `github actions` group; see below |
 | `renovate-config-validator`         | `npx --package renovate@44.50.3`                    | 44.50.3           | **manual** — an inline npx argument, not a manifest entry                                     |
@@ -97,6 +99,22 @@ things follow:
   lines and skips prose rows like this one, so nothing fails when it goes stale —
   which is how it came to say `manual` with an update queued. Before recording
   that Renovate cannot see something, read the dashboard's detected dependencies.
+
+### The E2E gate's stack
+
+`e2e.yml` (#265) starts Keycloak, Operaton and the LDE backend with
+linked-data-explorer's composite action `.github/actions/lde-stack`, and checks
+out linked-data-explorer (the fixture bundle) and the TTL editor (one decision
+the fixtures deploy) at fixed commits. LDE creates no git tags, so the action is
+pinned by a commit on LDE's `acc` with the comment `# acc`, and
+`check-supply-chain` verifies that commit is in `acc`'s history rather than its
+head (the `ancestor-of-branch` exception, after ttl-editor#305). Renovate is off
+for it (`renovate.json`): the action and the linked-data-explorer checkout move
+together, by hand. What the stack runs is pinned too: the Keycloak, Operaton and
+Postgres images by digest inside the action, the LDE backend at its stable image
+by digest, RBA's Postgres and Redis by digest in `scripts/e2e-stack.sh`, and the
+RBA side either built from the pull request or its `acc` image by the digest the
+run pulled, recorded in the job summary.
 
 ## Where this repo is _stronger_ than the ttl-editor pattern
 

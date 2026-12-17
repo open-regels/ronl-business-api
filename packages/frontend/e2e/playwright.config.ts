@@ -33,8 +33,15 @@ export default defineConfig({
   // runs with cwd=packages/frontend regardless of where it's invoked from,
   // so without this the report would land under packages/frontend instead
   // (see `npm run test:e2e:report` if you need to re-open a past run
-  // without re-testing — its path is pinned to match).
-  reporter: [['list'], ['html', { open: 'always', outputFolder: '../../../playwright-report' }]],
+  // without re-testing — its path is pinned to match). In CI (the E2E gate,
+  // #265) nothing opens: the report is uploaded instead.
+  reporter: [
+    ['list'],
+    [
+      'html',
+      { open: process.env.CI ? 'never' : 'always', outputFolder: '../../../playwright-report' },
+    ],
+  ],
   globalSetup: './global-setup.ts',
   globalTeardown: './global-teardown.ts',
 
