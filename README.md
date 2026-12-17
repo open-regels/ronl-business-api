@@ -50,6 +50,8 @@ The system is hosted across two platforms. Azure hosts the stateless application
 | ACC         | https://acc.mijn.open-regels.nl | https://acc.api.open-regels.nl | https://acc.keycloak.open-regels.nl |
 | Production  | https://mijn.open-regels.nl     | https://api.open-regels.nl     | https://keycloak.open-regels.nl     |
 
+To run RBA yourself, the backend and frontend are published as container images: `ghcr.io/open-regels/rba-backend` and `ghcr.io/open-regels/rba-frontend`. [docs/container-images.md](docs/container-images.md) lists their tags, their settings and how to verify them.
+
 ## Technology stack
 
 | Layer            | Technology                                                    |

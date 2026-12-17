@@ -74,11 +74,14 @@ info:
 # without its /v1 prefix -- nlgov:include-major-version-in-uri requires the
 # version in the URI, and putting it here rather than on 130 paths is how
 # linked-data-explorer does it too.
+#
+# A placeholder: /v1/openapi.json replaces it per response with the address the
+# instance is reached at (PUBLIC_URL, else the request's Host), so a container
+# image names no tier host (#553, src/openapi/servers.ts). Production is
+# https://api.open-regels.nl/v1, acceptance https://acc.api.open-regels.nl/v1.
 servers:
-  - url: https://api.open-regels.nl/v1
-    description: Production
-  - url: https://acc.api.open-regels.nl/v1
-    description: Acceptance
+  - url: https://api.example.invalid/v1
+    description: Replaced with this instance's address when served
 
 tags:
   - name: Health
@@ -6599,11 +6602,11 @@ components:
         and carried by the 403 on every operation. A bearer token that is
         merely valid is NOT sufficient.
 
-        `tokenUrl` below is production's. Acceptance issues tokens at
-        `https://acc.keycloak.open-regels.nl/realms/ronl/protocol/openid-connect/token`.
+        `tokenUrl` below is this instance's Keycloak realm (`KEYCLOAK_URL` and
+        `KEYCLOAK_REALM`), filled in when the document is served.
       flows:
         clientCredentials:
-          tokenUrl: https://keycloak.open-regels.nl/realms/ronl/protocol/openid-connect/token
+          tokenUrl: https://keycloak.example.invalid/realms/ronl/protocol/openid-connect/token
           scopes: {}
 
     mediaAggregatorKey:
