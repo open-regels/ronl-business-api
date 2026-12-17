@@ -70,6 +70,7 @@ interface Config {
    */
   deploymentEnv: string;
   port: number;
+  publicUrl: string;
   host: string;
   corsOrigin: string[];
   corsPreviewSlugs: string[];
@@ -223,6 +224,8 @@ interface Config {
   pa: {
     tkApiBase: string;
     euApiBase: string;
+    /** Officiële Bekendmakingen SRU endpoint (repository.overheid.nl); a setting so the E2E gate can point it off the runner (#265). */
+    obSruBase: string;
     euSourceEnabled: boolean;
     mediaSourceEnabled: boolean;
     mediaAggregatorBase: string;
@@ -249,6 +252,9 @@ export const config: Config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   deploymentEnv: resolveDeploymentEnv(),
   port: parseEnvInt(process.env.PORT, 3002),
+  // The origin this API is reached at, for the servers of /v1/openapi.json
+  // (#553). Unset: taken from each request's Host and X-Forwarded-Proto.
+  publicUrl: process.env.PUBLIC_URL ?? '',
   host: process.env.HOST || '0.0.0.0',
   corsOrigin: parseEnvArray(process.env.CORS_ORIGIN, [
     'http://localhost:3000',
@@ -429,14 +435,17 @@ export const config: Config = {
     enabled: parseEnvBool(process.env.CPRMV_MCP_ENABLED, false),
     // Since CPRMV 0.4.3 the MCP server answers on /mcp/ only: /mcp redirects to
     // plain http, which the MCP client refuses to follow (#489). A setting
-    // without the slash, as PROD's CPRMV_URL is, gets it here.
-    url: withTrailingSlash(process.env.CPRMV_URL ?? 'https://acc.cprmv.open-regels.nl/mcp/'),
+    // without the slash, as PROD's CPRMV_URL is, gets it here. No default
+    // (#553): validateConfig requires it while the source is on.
+    url: process.env.CPRMV_URL ? withTrailingSlash(process.env.CPRMV_URL) : '',
   },
 
   lde: {
     enabled: parseEnvBool(process.env.LDE_MCP_ENABLED, false),
     databaseUrl: process.env.LDE_DATABASE_URL ?? '',
-    apiUrl: process.env.LDE_API_URL || 'https://acc.backend.linkeddata.open-regels.nl/v1',
+    // Always used (the LDE bundle list, lde.service.ts), so always required; no
+    // default (#553), which used to point every environment at the ACC LDE.
+    apiUrl: process.env.LDE_API_URL ?? '',
   },
 
   anthropic: {
@@ -471,6 +480,7 @@ export const config: Config = {
   pa: {
     tkApiBase: process.env.TK_API_BASE || 'https://gegevensmagazijn.tweedekamer.nl/OData/v5',
     euApiBase: process.env.EU_API_BASE || 'https://data.europarl.europa.eu/api/v2',
+    obSruBase: process.env.OB_SRU_BASE || 'https://repository.overheid.nl/sru',
     euSourceEnabled: parseEnvBool(process.env.EU_SOURCE_ENABLED, true),
     mediaSourceEnabled: parseEnvBool(process.env.MEDIA_SOURCE_ENABLED, false),
     mediaAggregatorBase: process.env.MEDIA_AGGREGATOR_BASE || '',
@@ -550,6 +560,15 @@ function validateConfig() {
   }
   if (!process.env.OPERATON_PASSWORD && config.nodeEnv === 'production') {
     errors.push('OPERATON_PASSWORD is required in production');
+  }
+
+  // In every environment: the defaults these replace applied everywhere (#553).
+  if (!config.lde.apiUrl) {
+    errors.push('LDE_API_URL is required');
+  }
+  // The CPRMV source runs only while MCP as a whole is on (index.ts).
+  if (config.mcp.enabled && config.cprmv.enabled && !config.cprmv.url) {
+    errors.push('CPRMV_URL is required when MCP_ENABLED and CPRMV_MCP_ENABLED are true');
   }
 
   if (!config.anthropic.apiKey) {

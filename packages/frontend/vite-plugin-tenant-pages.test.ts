@@ -7,6 +7,7 @@ import {
   cardEnvFor,
   escapeHtml,
   renderTenantPage,
+  stripSiteTags,
   tenantPageTenants,
   withTenantRoutes,
   writeTenantPages,
@@ -18,6 +19,7 @@ import {
 const BUILT = `<!doctype html>
 <html lang="nl">
   <head>
+    <script src="/config.js"></script>
     <title>ronl. werkomgeving</title>
     <meta name="description" content="Vier borden voor het werk van de provincie." />
     <meta name="robots" content="noindex, nofollow" />
@@ -28,6 +30,9 @@ const BUILT = `<!doctype html>
     <meta property="og:title" content="[ACC] Vier borden voor het werk van de provincie" />
     <meta property="og:description" content="Flevoland." />
     <meta property="og:image" content="https://acc.mijn.open-regels.nl/og-image-acc.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="ronl. werkomgeving — Flevoland" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="module" crossorigin src="/assets/index-abc123.js"></script>
@@ -42,6 +47,8 @@ const ACC: PageEnv = {
   cardEnv: 'acc',
 };
 const PROD: PageEnv = { siteUrl: 'https://mijn.open-regels.nl', titlePrefix: '', cardEnv: 'prod' };
+/** The image build (#552): no site, so no site-specific tags. */
+const NEUTRAL: PageEnv = { siteUrl: null, titlePrefix: '', cardEnv: 'acc' };
 
 const unive: TenantPage = {
   id: 'unive',
@@ -96,6 +103,19 @@ describe('renderTenantPage', () => {
     expect(html).toContain('<script type="module" crossorigin src="/assets/index-abc123.js">');
     expect(html).toContain('<link rel="stylesheet" crossorigin href="/assets/index-def456.css">');
     expect(meta(html, 'name', 'twitter:card')).toBe('summary_large_image');
+    expect(html).toContain('<script src="/config.js"></script>');
+  });
+
+  it('writes no canonical, og:url or card for the neutral image build, and the rest as usual', () => {
+    const html = renderTenantPage(stripSiteTags(BUILT), unive, NEUTRAL);
+
+    expect(html).not.toContain('rel="canonical"');
+    expect(meta(html, 'property', 'og:url')).toBeUndefined();
+    expect(meta(html, 'property', 'og:image')).toBeUndefined();
+    expect(meta(html, 'property', 'og:image:alt')).toBeUndefined();
+    expect(meta(html, 'property', 'og:title')).toBe('Al je claims en aanvragen, helder op een rij');
+    expect(html).toContain('<title>Univé Verzekeringen · werkomgeving</title>');
+    expect(html).toContain('<script src="/config.js"></script>');
   });
 
   it('fails loudly when the template no longer has a tag it fills', () => {
@@ -123,6 +143,30 @@ describe('renderTenantPage', () => {
       'https://acc.mijn.open-regels.nl/og-image-unive-acc.png'
     );
     expect(meta(html, 'property', 'og:image:alt')).toMatch(/^Werkomgeving Univé/);
+  });
+});
+
+describe('stripSiteTags', () => {
+  it('removes the canonical link, og:url and every og:image tag', () => {
+    const html = stripSiteTags(BUILT);
+
+    expect(html).not.toContain('rel="canonical"');
+    expect(html).not.toContain('og:url');
+    expect(html).not.toContain('og:image');
+    expect(html).not.toContain('acc.mijn.open-regels.nl');
+  });
+
+  it('keeps robots, the title and description tags, config.js and the bundle', () => {
+    const html = stripSiteTags(BUILT);
+
+    expect(meta(html, 'name', 'robots')).toBe('noindex, nofollow');
+    expect(meta(html, 'property', 'og:title')).toBe(
+      '[ACC] Vier borden voor het werk van de provincie'
+    );
+    expect(meta(html, 'property', 'og:description')).toBe('Flevoland.');
+    expect(meta(html, 'name', 'twitter:card')).toBe('summary_large_image');
+    expect(html).toContain('<script src="/config.js"></script>');
+    expect(html).toContain('<script type="module" crossorigin src="/assets/index-abc123.js">');
   });
 });
 
@@ -228,6 +272,16 @@ describe('writeTenantPages', () => {
 
     const config = JSON.parse(readFileSync(join(dist, 'staticwebapp.config.json'), 'utf-8'));
     expect(config.routes[0]).toEqual({ route: '/unive', rewrite: '/unive/index.html' });
+  });
+
+  it('strips the site tags from dist/index.html itself for the neutral image build', () => {
+    writeTenantPages(dist, NEUTRAL);
+
+    const root = readFileSync(join(dist, 'index.html'), 'utf-8');
+    expect(root).not.toContain('rel="canonical"');
+    expect(root).not.toContain('og:image');
+    const page = readFileSync(join(dist, 'unive', 'index.html'), 'utf-8');
+    expect(meta(page, 'property', 'og:url')).toBeUndefined();
   });
 });
 

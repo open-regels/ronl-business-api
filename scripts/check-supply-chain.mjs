@@ -42,6 +42,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const WORKFLOW_DIR = '.github/workflows';
 const REGISTER = 'SECURITY-PIPELINE.md';
@@ -58,6 +59,20 @@ const EXCEPTIONS = {
       'v1 is published as BOTH a 2021 tag (1a947af…) and a 2024 branch head. ' +
       'The workflows deliberately pin the BRANCH head, resolved from a real ' +
       'Actions run log; the tag would be 3.5-year-old code. See SECURITY-PIPELINE.md.',
+  },
+  // #265: the E2E gate starts an LDE stack with linked-data-explorer's own
+  // action (after ttl-editor#305). LDE creates no git tags, so the pin's comment names the branch
+  // the commit is on, and the check is that the pinned SHA is in that branch's
+  // history -- not that it equals the head, which moves on with every merge.
+  'open-regels/linked-data-explorer': {
+    resolveAs: 'ancestor-of-branch',
+    // The only branch the comment may name: a pin from any other branch of
+    // LDE, a feature branch say, is refused whatever its history.
+    branch: 'acc',
+    reason:
+      'LDE creates no git tags, so the stack action is pinned by a commit on ' +
+      'acc and bumped by hand. Goes when LDE tags its releases (the GHCR images ' +
+      'proposal, step 3); then the pin names a release tag.',
   },
 };
 
@@ -89,6 +104,15 @@ function transport() {
 // ---------------------------------------------------------------- collect
 
 /**
+ * The repository a `uses:` names. An action in a subdirectory
+ * (owner/repo/path/to/action) is published by owner/repo: that is what the
+ * API resolves and what the register lists.
+ */
+export function repoOf(uses) {
+  return uses.split('/').slice(0, 2).join('/');
+}
+
+/**
  * Every `uses:` line across the workflows, with the digest and the version the
  * trailing comment claims.
  */
@@ -101,8 +125,8 @@ function collectPins() {
     lines.forEach((line, i) => {
       const m = line.match(/^\s*(?:-\s*)?uses:\s*([^@\s]+)@(\S+)(?:\s*#\s*(\S+))?/);
       if (!m) return;
-      const [, action, ref, comment] = m;
-      pins.push({ file, line: i + 1, action, ref, comment: comment ?? null });
+      const [, uses, ref, comment] = m;
+      pins.push({ file, line: i + 1, action: repoOf(uses), uses, ref, comment: comment ?? null });
     });
   }
   return pins;
@@ -213,6 +237,51 @@ async function resolveRef(action, version, via) {
     return tag?.object?.sha ?? null;
   }
   return ref.object?.sha ?? null;
+}
+
+/**
+ * Whether `sha` is in `branch`'s history: true when the branch head is the
+ * commit or descends from it, false when the commit is ahead of the branch,
+ * diverged from it, or unknown; null when the branch does not exist.
+ * `api` takes a path and returns the parsed JSON, or null on 404.
+ */
+export async function verifyOnBranch(repo, branch, sha, api) {
+  const head = await api(`/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`);
+  if (!head) return null;
+  const cmp = await api(`/repos/${repo}/compare/${sha}...${encodeURIComponent(branch)}`);
+  // compare base...head is named from the head's side: "ahead" = the branch
+  // has commits the pin lacks, so the pin is in its history; "behind" = the
+  // pin is newer than the branch; "diverged" = neither.
+  return cmp?.status === 'identical' || cmp?.status === 'ahead';
+}
+
+/**
+ * Pin truth for an 'ancestor-of-branch' exception: the comment must name the
+ * exception's branch, and the pinned commit must be in that branch's history.
+ * Returns { problem } or { note }.
+ */
+export async function checkBranchPin(p, exc, api) {
+  if (p.comment !== exc.branch) {
+    return {
+      problem:
+        `${p.action}: the comment names "${p.comment}", but its recorded exception ` +
+        `allows only a commit on ${exc.branch}`,
+    };
+  }
+  const onBranch = await verifyOnBranch(p.action, exc.branch, p.ref, api);
+  if (onBranch === null) {
+    return { problem: `${p.action}: branch "${exc.branch}" does not exist on GitHub` };
+  }
+  if (!onBranch) {
+    return {
+      problem:
+        `${p.action}: ${p.ref.slice(0, 12)}… is not in ${exc.branch}'s history` +
+        `\n      (exception in force: ${exc.reason})`,
+    };
+  }
+  return {
+    note: `${p.uses}@${p.ref.slice(0, 12)}… verified in ${exc.branch}'s history, per its recorded exception`,
+  };
 }
 
 // ---------------------------------------------------------------- checks
@@ -351,6 +420,20 @@ async function checkPinTruth(pins, via) {
     if (seen.has(key)) continue;
     seen.add(key);
 
+    const exc0 = EXCEPTIONS[p.action];
+    if (exc0?.resolveAs === 'ancestor-of-branch') {
+      let res;
+      try {
+        res = await checkBranchPin(p, exc0, (path) => api(path, via));
+      } catch (err) {
+        fail('pin-truth', `${p.action}@${p.comment}: API error — ${err.message}`);
+        continue;
+      }
+      if (res.problem) fail('pin-truth', res.problem);
+      else notes.push(res.note);
+      continue;
+    }
+
     let actual;
     try {
       actual = await resolveRef(p.action, p.comment, via);
@@ -386,53 +469,60 @@ async function checkPinTruth(pins, via) {
 
 // ---------------------------------------------------------------- main
 
-const pins = collectPins();
-if (pins.length === 0) {
-  console.error(`No "uses:" references found under ${WORKFLOW_DIR}/ — is the path right?`);
+// Only when run, not when imported by its tests.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
+}
+
+async function main() {
+  const pins = collectPins();
+  if (pins.length === 0) {
+    console.error(`No "uses:" references found under ${WORKFLOW_DIR}/ — is the path right?`);
+    process.exit(1);
+  }
+
+  const workflowCount = readdirSync(WORKFLOW_DIR).filter((f) => /\.ya?ml$/.test(f)).length;
+
+  checkFormat(pins);
+  checkRegister(pins, readRegister(), workflowCount);
+
+  if (offline) {
+    notes.push('--offline: pin truth was NOT verified against GitHub');
+  } else {
+    const via = transport();
+    if (!via) {
+      fail(
+        'pin-truth',
+        'No GitHub transport available: set GITHUB_TOKEN or GH_TOKEN, or ' +
+          'authenticate the gh CLI. Pin truth was NOT verified. Pass --offline ' +
+          'to acknowledge that gap deliberately rather than failing on it.'
+      );
+    } else {
+      await checkPinTruth(pins, via);
+    }
+  }
+
+  // ---------------------------------------------------------------- report
+
+  const actions = new Set(pins.map((p) => p.action));
+  console.log(
+    `check-supply-chain: ${pins.length} pinned reference(s) across ` +
+      `${actions.size} action(s) in ${WORKFLOW_DIR}/`
+  );
+
+  for (const n of notes) console.log(`  note: ${n}`);
+
+  if (findings.length === 0) {
+    console.log('\nOK — digests, version comments and the register all agree.');
+    process.exit(0);
+  }
+
+  console.error(`\n${findings.length} finding(s):\n`);
+  for (const f of findings) console.error(`  [${f.check}] ${f.detail}`);
+  console.error(
+    '\nA digest that does not resolve to the version its comment claims is the ' +
+      'failure this script exists to catch. Fix the pin or the comment — do not ' +
+      'silence the check.'
+  );
   process.exit(1);
 }
-
-const workflowCount = readdirSync(WORKFLOW_DIR).filter((f) => /\.ya?ml$/.test(f)).length;
-
-checkFormat(pins);
-checkRegister(pins, readRegister(), workflowCount);
-
-if (offline) {
-  notes.push('--offline: pin truth was NOT verified against GitHub');
-} else {
-  const via = transport();
-  if (!via) {
-    fail(
-      'pin-truth',
-      'No GitHub transport available: set GITHUB_TOKEN or GH_TOKEN, or ' +
-        'authenticate the gh CLI. Pin truth was NOT verified. Pass --offline ' +
-        'to acknowledge that gap deliberately rather than failing on it.'
-    );
-  } else {
-    await checkPinTruth(pins, via);
-  }
-}
-
-// ---------------------------------------------------------------- report
-
-const actions = new Set(pins.map((p) => p.action));
-console.log(
-  `check-supply-chain: ${pins.length} pinned reference(s) across ` +
-    `${actions.size} action(s) in ${WORKFLOW_DIR}/`
-);
-
-for (const n of notes) console.log(`  note: ${n}`);
-
-if (findings.length === 0) {
-  console.log('\nOK — digests, version comments and the register all agree.');
-  process.exit(0);
-}
-
-console.error(`\n${findings.length} finding(s):\n`);
-for (const f of findings) console.error(`  [${f.check}] ${f.detail}`);
-console.error(
-  '\nA digest that does not resolve to the version its comment claims is the ' +
-    'failure this script exists to catch. Fix the pin or the comment — do not ' +
-    'silence the check.'
-);
-process.exit(1);

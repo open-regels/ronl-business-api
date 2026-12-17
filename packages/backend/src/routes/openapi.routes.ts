@@ -12,6 +12,8 @@ import { Request, Response, Router } from 'express';
 import cors from 'cors';
 
 import { OpenApiDocument, readOpenApiDocument } from '../openapi/document';
+import { forInstance, publicBaseUrl } from '../openapi/servers';
+import { config } from '../utils/config';
 import { getErrorMessage } from '../utils/errors';
 import logger from '../utils/logger';
 import { sendProblem } from '../utils/problem';
@@ -64,7 +66,15 @@ export function createOpenApiRouter(load: () => OpenApiDocument = readOpenApiDoc
       return;
     }
 
-    res.json(document);
+    // The stored document holds placeholders; each response names this
+    // instance (PUBLIC_URL, else where it was reached, and its Keycloak), so the
+    // image names no tier host (#553). The cached document is never changed.
+    res.json(
+      forInstance(document, publicBaseUrl(req, config.publicUrl), {
+        url: config.keycloak.url,
+        realm: config.keycloak.realm,
+      })
+    );
   });
 
   return router;

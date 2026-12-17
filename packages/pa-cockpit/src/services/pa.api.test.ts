@@ -32,6 +32,7 @@ function hostConfig(): PaCockpitServices {
       getTenantConfig: () => null,
       getDefaultTenantConfig: () => null,
     },
+    apiUrl: 'http://api.test/v1',
   };
 }
 
@@ -386,6 +387,31 @@ describe('fetchSignals', () => {
     expect(receivedUrl).toContain('status=confirmed');
     expect(receivedUrl).toContain('tab=politiek');
     expect(receivedUrl).toContain('dossierId=stikstof');
+  });
+
+  it('live mode: sends the request to the API URL the host gave (#552)', async () => {
+    let receivedUrl = '';
+    server.use(
+      http.get('*/pa/signals', ({ request }) => {
+        receivedUrl = request.url;
+        return HttpResponse.json({ success: true, data: [] });
+      })
+    );
+
+    const api = await freshApi({ signalsMock: false });
+    await api.fetchSignals();
+
+    expect(receivedUrl.startsWith('http://api.test/v1/pa/signals')).toBe(true);
+  });
+
+  it('mock mode: needs no API URL, as pa-demo gives none', async () => {
+    vi.stubEnv('VITE_PA_SIGNALS_MOCK', 'true');
+    vi.resetModules();
+    const { configurePaCockpit } = await import('../host');
+    configurePaCockpit({ ...hostConfig(), apiUrl: undefined });
+    const api = await import('./pa.api');
+
+    expect((await api.fetchSignals()).length).toBeGreaterThan(0);
   });
 });
 

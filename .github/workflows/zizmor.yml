@@ -62,9 +62,9 @@ jobs:
         # Placed BEFORE the zizmor step deliberately: a step after a
         # failing one is skipped, and the validator's `if: always()`
         # would then run on whatever Node the runner defaulted to.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.22.3'
+          node-version: '24.23.0'
       - name: Run zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
@@ -338,7 +338,9 @@ jobs:
         env:
           # contents: read suffices — this only resolves public refs.
           GITHUB_TOKEN: ${{ github.token }}
-        run: npm run check-supply-chain
+        run: |
+          node scripts/check-supply-chain.test.mjs
+          npm run check-supply-chain
 
   # What a dependency pull request's lockfile change contains (#248, ICTU R9).
   # A reviewer is shown `prettier ^3.9.7 -> ^3.9.8`; what moves is
@@ -381,9 +383,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24.22.3"
+          node-version: "24.23.0"
       - name: Test the lockfile diff
         # Tested where it runs, like promotion-targets.test.mjs.
         run: node scripts/lockfile-diff.test.mjs
@@ -394,6 +396,8 @@ jobs:
         run: |
           node scripts/dependency-gate.test.mjs
           node scripts/dependency-gate.mjs --check-register
+      - name: Test the lockfile completeness check
+        run: node scripts/check-lockfile-complete.test.mjs
       - name: Compare package-lock.json with the base
         id: diff
         env:
@@ -465,6 +469,16 @@ jobs:
           { echo "report<<$delim"; cat "$RUNNER_TEMP/comment.md"; echo; echo "$delim"; } >> "$GITHUB_OUTPUT"
           if [ "$gate_status" -gt "$status" ]; then status=$gate_status; fi
           exit "$status"
+      - name: Lockfile is complete
+        # After the comparison, so a lockfile that lost an entry still gets its
+        # diff and gate report and the comment; !cancelled() so it runs when
+        # the comparison failed, and the job fails if either step does.
+        # `npm install --package-lock-only` (what Renovate runs) can drop a
+        # nested entry and report "up to date"; neither `npm ls` nor `npm ci`
+        # notices (open-regels/linked-data-explorer#427 lost node_modules/tar this way).
+        # open-regels/linked-data-explorer#436.
+        if: ${{ !cancelled() }}
+        run: node scripts/check-lockfile-complete.mjs package-lock.json
 
   lockfile-review-comment:
     name: lockfile-review-comment

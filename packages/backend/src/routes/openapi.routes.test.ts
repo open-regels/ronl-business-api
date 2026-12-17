@@ -1,6 +1,13 @@
 // openapi.routes imports @utils/logger, which imports @utils/config, whose
 // validateConfig() throws at import without a full environment.
-jest.mock('@utils/config', () => ({ config: { nodeEnv: 'test', deploymentEnv: 'test' } }));
+jest.mock('@utils/config', () => ({
+  config: {
+    nodeEnv: 'test',
+    deploymentEnv: 'test',
+    publicUrl: '',
+    keycloak: { url: 'https://login.example.org', realm: 'gemeente' },
+  },
+}));
 jest.mock('@utils/logger', () => {
   const stub = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
   return { __esModule: true, default: stub, createLogger: () => stub };
@@ -41,6 +48,40 @@ describe('GET /v1/openapi.json', () => {
     expectToMatchOperation(response, 'get', '/openapi.json');
     expect(response.body.openapi).toBe('3.1.0');
     expect(response.body.info.version).toBe('2026.09.11');
+  });
+
+  // The stored document holds placeholders, so an image names no tier host
+  // (#553); each response names the instance it came from.
+  test("names this instance's address and Keycloak, not the stored placeholders", async () => {
+    const stored = {
+      ...document,
+      servers: [{ url: 'https://api.example.invalid/v1' }],
+      components: {
+        securitySchemes: {
+          m2m: {
+            type: 'oauth2',
+            flows: {
+              clientCredentials: {
+                tokenUrl:
+                  'https://keycloak.example.invalid/realms/ronl/protocol/openid-connect/token',
+                scopes: {},
+              },
+            },
+          },
+        },
+      },
+    } as unknown as OpenApiDocument;
+
+    const response = await request(appWith(() => stored))
+      .get('/v1/openapi.json')
+      .set('Host', 'api.example.org')
+      .set('X-Forwarded-Proto', 'https');
+
+    expect(response.body.servers).toEqual([{ url: 'https://api.example.org/v1' }]);
+    expect(response.body.components.securitySchemes.m2m.flows.clientCredentials.tokenUrl).toBe(
+      'https://login.example.org/realms/gemeente/protocol/openid-connect/token'
+    );
+    expect(JSON.stringify(response.body)).not.toContain('.example.invalid');
   });
 
   test('allows any origin, so a browser-based viewer can fetch it', async () => {

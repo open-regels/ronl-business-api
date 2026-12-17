@@ -49,7 +49,8 @@
  * does not read them as dead: `getPaCockpitAuth` / `getPaCockpitTenant` are
  * read back only by packages/frontend's pa-cockpit-host.test.ts, and
  * `SORT_SECTION_IDS` only by pa-demo's allowed-modes.test.ts. Both are the
- * read side of something a host writes, and a host that could not read it
+ * read side of something a host writes (`getPaCockpitApiUrl` too, read back by
+ * the same test, #552), and a host that could not read it
  * back could not test its own wiring. `isPaMock` is the same shape, with its
  * reasoning below.
  */
@@ -61,7 +62,12 @@ export type {
   PaChangelogPanelProps,
 } from './pages/PADashboardV2';
 
-export { configurePaCockpit, getPaCockpitAuth, getPaCockpitTenant } from './host';
+export {
+  configurePaCockpit,
+  getPaCockpitApiUrl,
+  getPaCockpitAuth,
+  getPaCockpitTenant,
+} from './host';
 export type { PaCockpitAuth, PaCockpitTenant, PaCockpitServices, PaTenantConfig } from './host';
 
 export { PA_MODES, SORT_SECTION_IDS } from './pages/public-affairs-v2/modes.config';

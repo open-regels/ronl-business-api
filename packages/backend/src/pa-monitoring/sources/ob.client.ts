@@ -22,7 +22,6 @@ import type { FeedItem } from '@ronl/shared';
 
 const logger = createLogger('ob-client');
 
-const SRU_BASE = 'https://repository.overheid.nl/sru';
 const HTTP_TIMEOUT_MS = 15_000;
 
 export const OB_PUBLICATION_TYPES = [
@@ -194,7 +193,7 @@ export async function fetchObFeed(
   const timer = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS);
   let xmlText: string;
   try {
-    const res = await fetch(`${SRU_BASE}?${params}`, { signal: controller.signal });
+    const res = await fetch(`${config.pa.obSruBase}?${params}`, { signal: controller.signal });
     clearTimeout(timer);
     if (!res.ok) throw new Error(`OB SRU ${res.status}`);
     xmlText = await res.text();

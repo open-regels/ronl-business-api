@@ -112,6 +112,177 @@ export const changelog: Changelog = {
   versions: [
     {
       format: 'commits',
+      version: '2026.12.2',
+      status: 'Released',
+      date: '17 dec 2026',
+      scope: ['frontend', 'backend', 'pa-demo', 'ci'],
+      commits: [
+        {
+          sha: 'c97733e',
+          author: 'Steven Gort',
+          type: 'test',
+          subject: 'The ProcessView specs start their own data (#560)',
+          details: [
+            'The three ProcessView specs tested nothing in the E2E gate: they opened whatever a long-lived tier holds and skipped on a fresh stack. The caseworker overlay test now starts its own AwbShellProcess at the caseworker notify task and opens exactly that task. The infra-board test starts its own RipR22 project (not R2.1, whose journey refuses to run beside another R2.1 instance) and opens it from Mijn dag. Each deletes its instance afterwards, as the controlled-marks test already did, and all three run with test.slow(), so the infra-board test no longer times out at the moment its skip would have fired.',
+            "RipR22Process and RipR24Process are now required processes: a run without them fails in global setup instead of skipping. RipR24 comes from linked-data-explorer#472, so both linked-data-explorer pins in e2e.yml move to its merge, 02353e0. A local stack needs npm run e2e:deploy-fixtures once more, from linked-data-explorer's acc, to get RipR24; on ACC both processes must be deployed for flevoland.",
+          ],
+        },
+        {
+          sha: '1bfbdc6',
+          author: 'Steven Gort',
+          type: 'chore',
+          subject: 'setup-node v7.2.0 recorded in the pin register (#548)',
+          details: [
+            "Renovate moved actions/setup-node to v7.2.0 in every workflow, but SECURITY-PIPELINE.md still recorded v7.1.0, so check-supply-chain failed the audit job. The register row now records the new pin; the hash matches setup-node's v7.2.0 tag.",
+          ],
+        },
+        {
+          sha: '7811f02',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: 'actions/setup-node v7.2.0 (#548)',
+          details: ['Pinned by digest in all 18 workflows that use it.'],
+        },
+        {
+          sha: '44768d9',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: 'Prettier 3.10.2 (#555)',
+          details: ['Root dev tooling; formatting of the repository is unchanged.'],
+        },
+        {
+          sha: '2277382',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: '@testing-library/user-event ^14.6.14 in pa-cockpit (#549)',
+          details: [
+            'Test dependency only; pa-cockpit is compiled into the frontend and the PA demo.',
+          ],
+        },
+        {
+          sha: '836557c',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: "The gate's login pages are Dutch, as on ACC (#265)",
+          details: [
+            'The three Keycloak accessibility specs found no lang attribute on <html>: Keycloak\'s base template writes it only when the realm has internationalization on. ACC has it on, with Dutch as its only and default language, but the realm export did not. The export now matches ACC (internationalizationEnabled, supportedLocales ["nl"], defaultLocale "nl"). This reaches only a Keycloak that imports the realm new, the gate or a fresh local setup; existing Keycloaks keep their settings.',
+          ],
+        },
+        {
+          sha: '073d61c',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: "The gate scans RBA's own login pages (#265)",
+          details: [
+            "The CI Keycloak served Keycloak's default login page, so three accessibility specs failed. The realm export now selects RBA's theme (loginTheme: ronl), and the gate mounts keycloak-themes through the stack action's new themes input (linked-data-explorer#471). A fresh local setup now gets the RONL login pages without a manual step; existing Keycloaks (local, ACC, production) skip the import and keep their settings.",
+          ],
+        },
+        {
+          sha: '1c9ebdc',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: "A GitLab stand-in answers the infra board's requests in the gate (#265)",
+          details: [
+            "The infra board's Actieve zaken and Archief list the IOU Architecture project's GitLab issues through GET /v1/public/use-cases, which answered 503 in the gate. scripts/e2e-gitlab-stub.mjs now stands in for GitLab's issues endpoint on the runner, on the backend image's Node: it returns fixed issues, refuses a request without a token, and answers 404 for anything else. The route's own request and mapping still run, and nothing reaches the real GitLab. A change to keycloak-themes/ or config/postgres/init-databases.sql now triggers the gate too.",
+          ],
+        },
+        {
+          sha: '2939a4a',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: 'Pull requests into acc are gated on the E2E suite (#265)',
+          details: [
+            "A new workflow, E2E, runs the frontend's Playwright suite on every pull request into acc, on a stack it starts on the runner; it never touches ACC or another shared tier. linked-data-explorer's stack action starts Keycloak with RBA's realm, Operaton and the LDE backend; scripts/e2e-stack.sh starts RBA's Postgres, Redis, backend and frontend; the process bundle is deployed through the LDE backend.",
+            'scripts/e2e-plan.mjs decides from the changed files what to build: the changed side from the pull request, the other side from its acc image, pinned by digest. Both are built when shared code, the lockfile or the gate itself changes; a missing acc image fails the job. Every external integration is stubbed or pointed at an .invalid host. On failure the HTML report, test results and container logs are kept for 7 days. E2E is a required check on acc since its first green run.',
+          ],
+        },
+        {
+          sha: '42b165c',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: "Pins by a commit on another repository's branch are verified (#265)",
+          details: [
+            "check-supply-chain gains ttl-editor's ancestor-of-branch exception, so a pin by a commit on linked-data-explorer's acc is verified as being in acc's history: LDE creates no tags, so its stack action cannot be pinned by a version. The script's 13 tests now run in zizmor.yml before the check itself. Renovate is off for that action, whose pin is moved by hand with the LDE checkout in e2e.yml.",
+          ],
+        },
+        {
+          sha: '3dd176c',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'The Officiële Bekendmakingen endpoint is a setting',
+          details: [
+            'The PA curation fetched Officiële Bekendmakingen from a constant in ob.client.ts. It is now the setting OB_SRU_BASE, defaulting to the same address (https://repository.overheid.nl/sru), like TK_API_BASE and EU_API_BASE beside it, so the E2E gate (#265) can keep a backend on a CI runner away from public services. No change for existing deployments: unset, the backend behaves as before. promote-ACC-to-PROD.md lists it with the other PA source settings.',
+          ],
+        },
+        {
+          sha: 'd10f7ae',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: 'rba-backend and rba-frontend are published to GHCR (#553)',
+          details: [
+            "images.yml builds and smoke-tests both images on every pull request into acc and main and pushes nothing. On every push to acc or main it publishes them to ghcr.io/open-regels with a BuildKit SBOM and a signed build-provenance attestation, pulls each back by digest and smoke-tests it again. Tags: sha-<commit> always, acc or stable per branch, and on main the release version, never moved once it exists (scripts/image-tags.mjs, a byte copy of linked-data-explorer's). Only the publish job holds write permissions.",
+            'docs/container-images.md describes the images, their tags, how to verify one with gh attestation verify, and every backend setting. SECURITY-PIPELINE.md records the images, their base images by digest and four new actions.',
+          ],
+        },
+        {
+          sha: '8911b01',
+          author: 'Steven Gort',
+          type: 'other',
+          subject: 'Container images for the backend and the frontend (#553)',
+          details: [
+            "packages/backend/Dockerfile installs the production dependencies from the lockfile exactly as the Azure deploy package does, runs as node on 8080 with only logs/ writable, and fails the build if the code or the OpenAPI document names a tier host. packages/frontend/Dockerfile builds the neutral image (#552), served by ttl-editor's serve.mjs: it writes config.js from API_URL, KEYCLOAK_URL and LDE_API_URL at start-up and refuses to start without them; tenant paths get the root page (#554).",
+            'scripts/smoke-backend.sh and scripts/smoke-frontend.sh start an image and check its health or pages, the build it reports, the OpenAPI servers, that the runtime user cannot change the application, and that a missing required setting stops it with its name. Azure is unchanged: ACC, PROD and the previews keep their own builds.',
+          ],
+        },
+        {
+          sha: 'c51594b',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'The backend names no tier host by default or in its API description (#553)',
+          details: [
+            'LDE_API_URL has no default (it was the ACC LDE backend) and is always required. CPRMV_URL has no default (it was the ACC CPRMV) and is required while MCP_ENABLED and CPRMV_MCP_ENABLED are both on. Without them the backend refuses to start and names the setting. ACC was given both before this deployed (scripts/azure-acc-lde-cprmv-settings.sh); PROD already set both. A local packages/backend/.env.development needs them too.',
+            "/v1/openapi.json fills in, per response, this instance's server (PUBLIC_URL, a new optional setting, else the request's Host and X-Forwarded-Proto) and its Keycloak token URL. ACC and PROD now each list only themselves as the server, where both used to list production and acceptance.",
+          ],
+        },
+        {
+          sha: 'ff48a84',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: 'Frontend deploys check the shipped config.js (#552)',
+          details: [
+            "Both Azure frontend workflows run scripts/runtime-config.mjs --check-dist after the build: the deploy fails unless dist/config.js names that tier's API, Keycloak and LDE API, and unless no tier hostname appears in dist/assets/. An address inlined into the bundle again would pin it to one environment.",
+          ],
+        },
+        {
+          sha: '05f8b64',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'The frontend reads its addresses from config.js at start-up (#552)',
+          details: [
+            'The backend, Keycloak and Linked Data Explorer addresses, with the Keycloak realm and client, are no longer built into the JavaScript. index.html loads config.js before the app, so one build can serve any environment: the base of the container images (#553) and the E2E gate (#265). ACC and PROD behave as before: their builds write dist/config.js from .env.acceptance and .env.production. Without config.js, or with a setting missing, the page shows one Dutch sentence naming it and does not start sign-in.',
+            "The generator is linked-data-explorer's and ttl-editor's scripts/runtime-config.mjs, copied unchanged with its fingerprint test. src/config.ts is the only reader, and an ESLint error forbids reading the addresses from import.meta.env again. logoutTo uses the configured realm and client. pa-cockpit takes its API URL from its host; the PA demo, on mocks, passes none. A container sets API_URL, KEYCLOAK_URL and LDE_API_URL (and optionally KEYCLOAK_REALM, KEYCLOAK_CLIENT_ID) at start-up.",
+          ],
+        },
+        {
+          sha: 'ce6de80',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: 'An incomplete lockfile is refused (#550)',
+          details: [
+            "npm can write a lockfile that lacks a dependency and still call it up to date; neither npm ls nor npm ci notices. That happened in linked-data-explorer (#427), and this repository uses Renovate, workspaces and the same npm. linked-data-explorer's check is ported unchanged, with its fingerprint: the required lockfile-review job runs it after its lockfile report, and npm run deps:check and the pre-push hook refuse an incomplete lockfile. Fix one with npm update <name> --package-lock-only.",
+          ],
+        },
+        {
+          sha: '60e00ee',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: 'Node.js 24.23.0 (#546)',
+          details: ['.nvmrc, which every build and deploy workflow reads.'],
+        },
+      ],
+    },
+    {
+      format: 'commits',
       version: '2026.12.1',
       status: 'Released',
       date: '13 dec 2026',
@@ -10736,7 +10907,7 @@ export const changelog: Changelog = {
           iconColor: 'purple',
           items: [
             'Keycloak client copilot-studio-edocs registered in ronl-realm: confidential, service accounts enabled, client_credentials grant only, audience mapper targeting ronl-business-api',
-            'OAuth 2.0 connection verified end-to-end on ACC: token obtained from acc.keycloak.open-regels.nl, Bearer token accepted by acc.api.open-regels.nl/v1/edocs endpoints',
+            'OAuth 2.0 connection verified end-to-end on ACC: token obtained from the ACC Keycloak, Bearer token accepted by the /v1/edocs endpoints of the ACC API',
           ],
         },
       ],

@@ -159,7 +159,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Read from .nvmrc, so there is ONE place this repository states its
           # Node version. Before #36 there were four answers and they disagreed:
@@ -239,6 +239,20 @@ jobs:
           # the production card would be cached by every unfurler for days.
           node scripts/check-og.mjs acceptance
           echo "✅ Build completed successfully"
+
+      # config.js must name ACC's backend, Keycloak and LDE API, and no tier
+      # hostname may be inlined in the bundle (#552): the addresses reach the app
+      # only through config.js, so one build can serve any environment. The
+      # check runs on the files about to be uploaded.
+      - name: Shipped configuration
+        working-directory: packages/frontend
+        run: >-
+          node scripts/runtime-config.mjs --check-dist dist
+          --app runtime-config.json
+          --expect apiUrl=https://acc.api.open-regels.nl/v1
+          --expect keycloakUrl=https://acc.keycloak.open-regels.nl
+          --expect ldeApiUrl=https://acc.backend.linkeddata.open-regels.nl/v1
+          --forbid acc.api.open-regels.nl,api.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl
 
       - name: Deploy to Azure Static Web Apps
         if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.preview == 'true' }}

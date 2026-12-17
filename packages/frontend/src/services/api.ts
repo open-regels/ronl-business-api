@@ -14,8 +14,9 @@ import type {
   CitizenServiceId,
 } from '@ronl/shared';
 import type { DocumentLink, InstanceDocumentsData, WorkspaceItem } from './rip-documents.types';
+import { getConfig } from '../config';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL as string;
+const API_BASE_URL = getConfig().apiUrl;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -695,7 +696,7 @@ export const businessApi = {
 
 // ── LDE public API (no auth required, CORS open) ─────────────────────────
 
-const LDE_API_URL = import.meta.env.VITE_LDE_API_URL as string;
+const LDE_API_URL = getConfig().ldeApiUrl;
 
 const ldePublic = axios.create({
   baseURL: LDE_API_URL,

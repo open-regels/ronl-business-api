@@ -92,9 +92,34 @@ if ! node -e '
   echo ""
 fi
 
+# 3. The lockfile itself must be complete. Renovate regenerates it with
+# `npm install --package-lock-only`, which can drop a nested entry
+# (node_modules/tar in open-regels/linked-data-explorer#427) and report "up to date"; `npm ci`
+# then installs without it. This reads the lockfile only, so it also runs where
+# node_modules is stale. Not fixed by `npm ci`: it stops the push.
+# open-regels/linked-data-explorer#436.
+LOCKFILE_BROKEN=false
+if ! node scripts/check-lockfile-complete.mjs package-lock.json; then
+  LOCKFILE_BROKEN=true
+fi
+
 echo ""
 
-if [ "$STALE" = true ]; then
+if [ "$LOCKFILE_BROKEN" = true ]; then
+  # First: `npm ci` on an incomplete lockfile installs an incomplete tree, so the
+  # lockfile is fixed before anything is installed from it.
+  echo -e "${RED}package-lock.json is incomplete.${NC} Fix it before you run npm ci:"
+  echo ""
+  echo "  npm update <name> --package-lock-only   (or regenerate the lockfile); see open-regels/linked-data-explorer#436."
+  echo ""
+  if [ "$STALE" = true ]; then
+    echo "  The install is also out of date. Run npm ci only after the lockfile is complete."
+    echo ""
+  fi
+fi
+
+# With an incomplete lockfile the block above already says what to do first.
+if [ "$STALE" = true ] && [ "$LOCKFILE_BROKEN" != true ]; then
   # `npm ci`, not `npm install`. The committed lockfile is the source of truth
   # here: `npm ci` installs exactly what it records, never rewrites it, and
   # fails loudly if package.json and the lockfile disagree. `npm install`
@@ -109,10 +134,11 @@ if [ "$STALE" = true ]; then
   echo ""
   echo "  npm ci removes node_modules first, so stop any running dev servers."
   echo ""
-  exit 1
 fi
 
-if [ "$NPM_TOO_OLD" = true ]; then
+# Last, so the lockfile and install messages above come first; each check has
+# already printed its own message.
+if [ "$LOCKFILE_BROKEN" = true ] || [ "$STALE" = true ] || [ "$NPM_TOO_OLD" = true ]; then
   exit 1
 fi
 

@@ -59,7 +59,9 @@ import {
  */
 export const HOSTS = {
   frontend: {
-    entry: 'packages/frontend/src/main.tsx',
+    // appEntry.ts, not main.tsx: main.tsx loads the app with a dynamic import
+    // once config.js is checked (#552), which this static walk does not follow.
+    entry: 'packages/frontend/src/appEntry.ts',
     // Page roots that are never nested in one another, so rules under
     // different groups never reach the same element. Checked 2026-10-31:
     // .cwd-v2 is the Caseworker, Infra-board (cwd-v2 pbd) and Woo (cwd-v2

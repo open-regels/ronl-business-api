@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import keycloak, { getToken, getUser, logoutTo } from './keycloak';
+import { setRuntimeConfig, TEST_CONFIG } from '../test/runtimeConfig';
 
 describe('getUser', () => {
   beforeEach(() => {
@@ -136,5 +137,25 @@ describe('logoutTo', () => {
         '/realms/ronl/protocol/openid-connect/logout?client_id=ronl-business-api&post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A5173%2F'
       )
     );
+  });
+
+  it('uses the configured Keycloak, realm and client, as the instance does (#552)', async () => {
+    setRuntimeConfig({
+      ...TEST_CONFIG,
+      keycloakUrl: 'https://keycloak.example.org',
+      keycloakRealm: 'other',
+      keycloakClientId: 'other-client',
+    });
+    vi.resetModules();
+    try {
+      const fresh = await import('./keycloak');
+      const go = vi.fn();
+      fresh.logoutTo('http://localhost:5173/', go);
+      expect(go).toHaveBeenCalledWith(
+        'https://keycloak.example.org/realms/other/protocol/openid-connect/logout?client_id=other-client&post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A5173%2F'
+      );
+    } finally {
+      setRuntimeConfig(TEST_CONFIG);
+    }
   });
 });
