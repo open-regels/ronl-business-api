@@ -202,6 +202,9 @@ acc.keycloak.open-regels.nl {
 		file_server
 	}
 
+	# Admin console, admin API and master realm: allowed addresses only (#551)
+	import keycloak-admin-gate.caddy
+
 	# Apply security headers
 	import keycloak_security_headers
 
@@ -226,6 +229,9 @@ keycloak.open-regels.nl {
 		root * /srv/static
 		file_server
 	}
+
+	# Admin console, admin API and master realm: allowed addresses only (#551)
+	import keycloak-admin-gate.caddy
 
 	# Apply security headers
 	import keycloak_security_headers

@@ -46,6 +46,8 @@ This project runs **Caddy** in Docker as a reverse proxy for hosting services li
     caddy/
     ├── docker-compose.yml   # Compose configuration for Caddy
     ├── Caddyfile            # Reverse proxy routing configuration
+    ├── keycloak-admin-gate.caddy  # Who may reach Keycloak administration
+    ├── test/                # Harness for the Keycloak admin gate
     └── README.md            # This file
 
 ---
@@ -459,6 +461,99 @@ networks:
         reverse_proxy backend:8080
         encode gzip
     }
+
+---
+
+## 🔐 Keycloak admin access
+
+`keycloak-admin-gate.caddy` answers 403 on Keycloak's admin console, admin API
+and `master` realm, on ACC and PROD, unless the caller's address is in
+`KEYCLOAK_ADMIN_ALLOW` (#551). Signing in to the realm `ronl` is not affected.
+The `scripts/keycloak-*.sh` admin scripts need an allowed address too.
+
+`KEYCLOAK_ADMIN_ALLOW` lives in `caddy.env` on the VM. Keep real addresses out
+of this repository and its issues.
+
+### Connecting from another address: the SSH tunnel
+
+From an address that is not on the list, go through the VM:
+
+```bash
+ssh -N -D 1080 <user>@<vm>
+```
+
+- **Browser:** use a separate profile with SOCKS5 proxy `localhost:1080`, and let
+  the proxy resolve host names. Then open the admin console at its normal URL.
+- **Scripts:** put `ALL_PROXY=socks5h://localhost:1080` in front of the command.
+
+### First rollout
+
+1. **Check that Caddy sees real client addresses.** On the VM, run this while
+   you reload a Keycloak page in a browser that is not on the tunnel:
+
+   ```bash
+   docker exec caddy netstat -tn | grep ':443 '
+   ```
+
+   Your own public address must be in the foreign address column. If every
+   connection shows one private address (`172.…`), **stop**: the gate cannot tell
+   callers apart, and allowing that address would let everyone in.
+
+2. **Find the tunnel's address.** Start the tunnel, open a Keycloak page through
+   it and run the same command. The address that appears is the tunnel's: the
+   VM's own public address or a Docker gateway (`172.…`).
+
+3. **Add the list to `caddy.env`.** Keep the existing lines, put the fixed
+   addresses first and the tunnel's address last, separated by spaces, without
+   quotes. The addresses here are examples:
+
+   ```
+   KEYCLOAK_ADMIN_ALLOW=203.0.113.4/32 198.51.100.0/24 192.0.2.1/32
+   ```
+
+4. **Keep the current files, then copy the new ones.**
+
+   ```bash
+   cd ~/caddy
+   cp Caddyfile Caddyfile.before-551
+   cp docker-compose.yml docker-compose.yml.before-551
+   ```
+
+   Compare the VM's `Caddyfile` with the repository's before replacing it. Copy
+   `Caddyfile`, `docker-compose.yml` and `keycloak-admin-gate.caddy` to `~/caddy`.
+
+5. **Validate, then recreate.** An invalid address stops Caddy, and with it every
+   site on this VM, so go on only after `Valid configuration`:
+
+   ```bash
+   docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+   docker compose up -d
+   ```
+
+6. **Check** from an address that is not on the list, for example a phone on
+   mobile data, for both `acc.keycloak.open-regels.nl` and `keycloak.open-regels.nl`:
+
+   | Path                                                | Expected |
+   | --------------------------------------------------- | -------- |
+   | `/admin/master/console/`                            | 403      |
+   | `/realms/master;x/.well-known/openid-configuration` | 400      |
+   | `/realms/ronl/.well-known/openid-configuration`     | 200      |
+
+   Then open the admin console from an allowed address and through the tunnel,
+   and sign in to RBA, the Linked Data Explorer and the ttl-editor.
+
+**Going back:** restore the two `.before-551` files and run `docker compose up -d`.
+
+### Changing the list later
+
+Edit `caddy.env`, then repeat step 5. A reload does not pick up the change. SSH
+to the VM does not pass through the gate, so a wrong list can always be corrected.
+
+### Testing the gate
+
+`test/docker-compose.yml` runs the gate in front of a real Keycloak; its header
+lists the commands. Run it after any change to the gate or the Caddy version, and
+when Keycloak is upgraded.
 
 ---
 
