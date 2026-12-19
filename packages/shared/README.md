@@ -7,9 +7,9 @@ auth type declarations.
 ## There is no `test` script here, deliberately
 
 Every other workspace has a test runner and is held to a **per-file 80% branch
-floor** ([#80](https://github.com/sgort/ronl-business-api/issues/80)). This one
+floor** ([#80](https://github.com/open-regels/ronl-business-api/issues/80)). This one
 has neither, and that is a decision rather than an omission
-([#84](https://github.com/sgort/ronl-business-api/issues/84)).
+([#84](https://github.com/open-regels/ronl-business-api/issues/84)).
 
 **The package contains no executable logic**: no functions, no `if`, no
 `switch`, no loops. Today that is 11 files and ~1,500 lines of type declarations

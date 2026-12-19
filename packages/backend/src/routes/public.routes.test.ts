@@ -86,6 +86,17 @@ const m = {
   bySlug: getPublicItemBySlug as jest.Mock,
 };
 
+const VERSIES = [
+  {
+    nummer: '2026.2',
+    huidig: true,
+    datum: '2026-12-19',
+    toelichting: 'De regels voor 2026.',
+    voorbeeld: false,
+  },
+  { nummer: '2026.1', huidig: false, datum: null, toelichting: null, voorbeeld: true },
+];
+
 const app = express();
 // versionMiddleware is app-wide in index.ts, not in the router, so a test
 // app mounting the router alone answers without API-Version -- which
@@ -205,6 +216,22 @@ describe('content feeds', () => {
     expect(res.status).toBe(200);
     expectToMatchOperation(res, 'get', '/public/regelcatalogus');
     expect(res.body.data).toHaveProperty('services');
+  });
+
+  it('GET /regelcatalogus describes the versions of a service in the contract', async () => {
+    const catalogue = (versies: unknown) => ({
+      services: [{ uri: 'svc:1', title: 'X', description: '', versies }],
+      organizations: [],
+      concepts: [],
+      rules: [],
+    });
+    m.regels.mockResolvedValue(catalogue(VERSIES));
+    const res = await request(app).get('/v1/public/regelcatalogus');
+    expectToMatchOperation(res, 'get', '/public/regelcatalogus');
+
+    m.regels.mockResolvedValue(catalogue([{ nummer: 2026.2 }]));
+    const wrong = await request(app).get('/v1/public/regelcatalogus');
+    expect(() => expectToMatchOperation(wrong, 'get', '/public/regelcatalogus')).toThrow();
   });
 
   it('GET /regelcatalogus → 500 on failure', async () => {
@@ -533,6 +560,32 @@ describe('GET /nieuws/:slug, /producten/:slug, /regels/:slug', () => {
     expect(res.status).toBe(200);
     expectToMatchOperation(res, 'get', '/public/nieuws/{slug}');
     expect(res.body.data.title).toBe('X');
+  });
+
+  it('describes the versions of a rule service in the contract', async () => {
+    m.index.mockResolvedValue([]);
+    m.bySlug.mockReturnValue({
+      id: 'regel-x',
+      slug: 'x',
+      type: 'regel',
+      title: 'X',
+      summary: '',
+      org: 'X',
+      date: null,
+      audience: [],
+      external: null,
+      facts: [],
+      tech: [],
+      versies: VERSIES,
+    });
+    const res = await request(app).get('/v1/public/regels/x');
+    expectToMatchOperation(res, 'get', '/public/regels/{slug}');
+    expect(res.body.data.versies).toEqual(VERSIES);
+
+    // The contract really describes the field: a wrong type is refused.
+    m.bySlug.mockReturnValue({ ...m.bySlug(), versies: [{ nummer: 2026.2 }] });
+    const wrong = await request(app).get('/v1/public/regels/x');
+    expect(() => expectToMatchOperation(wrong, 'get', '/public/regels/{slug}')).toThrow();
   });
 
   it('404 when not found', async () => {

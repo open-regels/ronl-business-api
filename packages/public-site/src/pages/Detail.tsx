@@ -9,10 +9,12 @@ import {
   getProductBySlug,
   getRegelBySlug,
   getProcesByKey,
+  type CatalogVersion,
 } from '../lib/api';
 import TypeTag from '../components/TypeTag';
 import Crumbs from '../components/Crumbs';
 import Callout from '../components/Callout';
+import { CurrentVersion, VersionsTable } from '../components/RuleVersions';
 import TechDetails, { type TechDownload } from '../components/TechDetails';
 
 interface DetailItem {
@@ -31,6 +33,7 @@ interface DetailItem {
   documents?: { id: string; name: string }[];
   subprocesses?: { id: string; name: string; bpmnProcessId: string; status: string }[];
   dmns?: TechDownload[];
+  versies?: CatalogVersion[];
   apiPath: string;
 }
 
@@ -94,6 +97,7 @@ async function loadDetail(type: PubType, slug: string): Promise<DetailItem | nul
     begrippen: item.begrippen,
     begrippenIO: item.begrippenIO,
     dmns: item.dmns,
+    versies: item.versies,
     apiPath: item.tech.find(([k]) => k === 'api')?.[1] ?? '',
   };
 }
@@ -215,6 +219,8 @@ export default function Detail({ t, lang, type }: { t: Translations; lang: Lang;
               )}
             </div>
             <h1>{item.title}</h1>
+            <CurrentVersion t={t} versies={item.versies} />
+            {item.versies?.some((v) => v.huidig) && <p>{t.versionScope}</p>}
             <p className="pub-standfirst">{item.summary}</p>
 
             {type === 'product' && (
@@ -285,6 +291,8 @@ export default function Detail({ t, lang, type }: { t: Translations; lang: Lang;
                 )}
               </>
             )}
+
+            {item.versies && <VersionsTable t={t} versies={item.versies} />}
 
             {type === 'proces' && (
               <>

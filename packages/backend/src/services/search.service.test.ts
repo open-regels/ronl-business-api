@@ -61,6 +61,32 @@ beforeEach(() => {
 });
 
 describe('getPublicIndex', () => {
+  it('copies the versions of a service to its regel item', async () => {
+    const versies = [
+      {
+        nummer: '2026.2',
+        huidig: true,
+        datum: '2026-12-19',
+        toelichting: null,
+        voorbeeld: false,
+      },
+    ];
+    m.regels.mockResolvedValue({
+      services: [
+        { uri: 'svc:1', title: 'Met versies', description: '', versies },
+        { uri: 'svc:2', title: 'Zonder versies', description: '' },
+      ],
+      organizations: [],
+      concepts: [],
+      rules: [],
+    });
+
+    const [withVersions, withoutVersions] = await search.getPublicIndex();
+
+    expect(withVersions.versies).toEqual(versies);
+    expect(withoutVersions).not.toHaveProperty('versies');
+  });
+
   it('maps berichten, nieuws and producten into PublicIndexItem', async () => {
     m.berichten.mockResolvedValue({
       items: [

@@ -127,7 +127,7 @@ jobs:
         #
         # The push runs must be what establish the baseline. Semgrep derives the
         # project identity from its environment: inside Actions it reads
-        # GITHUB_REPOSITORY and registers sgort/ronl-business-api, while a
+        # GITHUB_REPOSITORY and registers open-regels/ronl-business-api, while a
         # workstation run registers local_scan/ronl-business-api. Seeding the
         # baseline from a laptop would split the history across two projects.
         #

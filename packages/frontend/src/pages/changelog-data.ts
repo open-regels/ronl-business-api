@@ -112,6 +112,51 @@ export const changelog: Changelog = {
   versions: [
     {
       format: 'commits',
+      version: '2026.12.3',
+      status: 'Released',
+      date: '19 dec 2026',
+      scope: ['backend', 'public-site'],
+      commits: [
+        {
+          sha: '6126b0d',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'Rule versions stay visible when reading them fails once (#570)',
+          details: [
+            'When only the versions query fails, the catalogue keeps the versions it read last. Before, one timeout hid them for up to ten minutes, and a site build in that time would have left them out of its static pages. When a damaged dataset names two current versions, none is marked as current.',
+          ],
+        },
+        {
+          sha: 'eaf9ec0',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'The static rule pages list the versions (#570)',
+          details: [
+            'The prerendered page of a service under /regels holds the same version line and list as the live page. The prerender reads the deployed API, so the backend has to be live before the public site is built; built earlier, the static pages lack the versions until the next build.',
+          ],
+        },
+        {
+          sha: 'de32b36',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: "The public site shows the versions of a service's rules (#570)",
+          details: [
+            'The service page names the current version and its date, and says that the rules, concepts and DMN file belong to it. A Versies table lists every version with its date and what changed, and marks the current version and examples in text. The services tab shows the current version number. A service without versions looks as before.',
+          ],
+        },
+        {
+          sha: 'f0e03d7',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: "The public API publishes the versions of a service's rules (#570)",
+          details: [
+            'Catalogue services and regel items carry an optional versies list: number, date, what changed, current or not, example or not. The CPSV Editor publishes this since ttl-editor#339. If the versions cannot be read, the rest of the catalogue is still served. The OpenAPI contract describes the field. No new setting.',
+          ],
+        },
+      ],
+    },
+    {
+      format: 'commits',
       version: '2026.12.2',
       status: 'Released',
       date: '17 dec 2026',

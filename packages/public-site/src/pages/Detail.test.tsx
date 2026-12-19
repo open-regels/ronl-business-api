@@ -464,3 +464,50 @@ describe('Detail (regel), rules and concepts', () => {
     expect(screen.queryByText(new RegExp(t.conceptsIn))).not.toBeInTheDocument();
   });
 });
+
+describe('Detail (regel) — versions of the rules', () => {
+  const versies = [
+    {
+      nummer: '2026.2',
+      huidig: true,
+      datum: '2026-12-19',
+      toelichting: 'De regels voor 2026.',
+      voorbeeld: false,
+    },
+    { nummer: '2026.1', huidig: false, datum: '2026-12-19', toelichting: null, voorbeeld: true },
+  ];
+
+  it.each(['nl', 'en'] as const)('shows the current version and the list (%s)', async (lang) => {
+    const tr = translations[lang];
+    // No rules of its own: the versions must not depend on the rules block.
+    vi.mocked(api.getRegelBySlug).mockResolvedValue(hit({ versies, rules: [], ruleCount: 0 }));
+
+    renderTyped('regel', 'x', lang);
+
+    expect(await screen.findByRole('heading', { name: `${tr.versions} (2)` })).toBeInTheDocument();
+    expect(screen.getByText(`${tr.version} 2026.2`)).toBeInTheDocument();
+    expect(screen.getByText(tr.versionScope)).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: /2026\.1/ })).toHaveTextContent(tr.versionExample);
+  });
+
+  it('shows none of it for a service without versions', async () => {
+    vi.mocked(api.getRegelBySlug).mockResolvedValue(
+      hit({ ruleCount: 1, rules: [{ naam: 'R', geldig: '2026-01-01' }] })
+    );
+
+    renderAt('x');
+
+    await screen.findByText('R');
+    expect(screen.queryByText(new RegExp(t.version))).not.toBeInTheDocument();
+    expect(screen.queryByText(t.versionScope)).not.toBeInTheDocument();
+  });
+
+  it('does not say which version the rules are when none is current', async () => {
+    vi.mocked(api.getRegelBySlug).mockResolvedValue(hit({ versies: versies.slice(1) }));
+
+    renderAt('x');
+
+    expect(await screen.findByRole('heading', { name: 'Versies (1)' })).toBeInTheDocument();
+    expect(screen.queryByText(t.versionScope)).not.toBeInTheDocument();
+  });
+});

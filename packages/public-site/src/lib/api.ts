@@ -94,6 +94,8 @@ export interface PublicHit {
   /** Regel items only: DMN source files LDE publishes for this service, with
    * an absolute URL the browser can follow straight to the XML. */
   dmns?: { title: string; xmlUrl: string }[];
+  /** Regel items only: the published versions, the current one first. */
+  versies?: CatalogVersion[];
   /** Proces items only: the bundle's status label (e.g. 'example', 'wip',
    * 'e2e'). Shown on the listing, not just the detail page — see #111. */
   status?: string;
@@ -187,10 +189,22 @@ export function getProductBySlug(slug: string): Promise<PublicHit | null> {
 
 // ── Regelcatalogus ───────────────────────────────────────────────────────
 
+/** One published version of a service's rules. Of an earlier version only this
+ * record is published, not its rules. */
+export interface CatalogVersion {
+  nummer: string;
+  huidig: boolean;
+  datum: string | null;
+  toelichting: string | null;
+  /** Published as an example, not for real use. */
+  voorbeeld: boolean;
+}
 export interface CatalogService {
   uri: string;
   title: string;
   description: string;
+  /** The current version first. Absent for a service without versions. */
+  versies?: CatalogVersion[];
 }
 export interface CatalogOrganization {
   uri: string;
