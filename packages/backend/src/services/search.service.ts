@@ -4,6 +4,7 @@ import { getProductenDienstenItems } from '@services/productenDiensten.service';
 import {
   getRegelcatalogusData,
   CatalogService,
+  CatalogVersion,
   ConceptDirection,
 } from '@services/regelcatalogus.service';
 import { getPublicProcesses, getPublicDmnsByService, PublicDmn } from '@services/lde.service';
@@ -63,6 +64,9 @@ export interface PublicIndexItem {
   subprocesses?: PublicSubprocessRow[];
   /** Regel items only: the DMN source files LDE publishes for this service. */
   dmns?: PublicDmn[];
+  /** Regel items only: the published versions of the rules, the current one
+   * first. The rules, concepts and DMNs above are those of that version. */
+  versies?: CatalogVersion[];
   /** Proces items only: the bundle's status label (e.g. 'example', 'wip',
    * 'e2e'), so a search hit carries the same badge as the process listing
    * — see #111. */
@@ -125,6 +129,7 @@ function mapRegelService(
     begrippen,
     begrippenIO,
     ...(dmns?.length ? { dmns } : {}),
+    ...(service.versies ? { versies: service.versies } : {}),
     facts: [
       ['Uitvoeringsorganisatie', org?.name ?? '—'],
       ['Aantal regels', String(rules.length)],

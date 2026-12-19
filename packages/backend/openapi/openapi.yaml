@@ -640,7 +640,13 @@ paths:
                     type: object
                     required: [services, organizations, concepts, rules]
                     properties:
-                      services: { type: array, items: { type: object, additionalProperties: true } }
+                      services:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            versies: { $ref: '#/components/schemas/CatalogVersions' }
+                          additionalProperties: true
                       organizations:
                         { type: array, items: { type: object, additionalProperties: true } }
                       concepts: { type: array, items: { type: object, additionalProperties: true } }
@@ -1349,8 +1355,16 @@ paths:
                       required: [key, name, hasStartForm]
                       properties:
                         key: { type: string, description: 'Process definition key.' }
-                        name: { type: string, description: 'Process name, or the key when it has none.' }
-                        hasStartForm: { type: boolean, description: 'Whether a start event of the process itself has a form, by formRef or formKey.' }
+                        name:
+                          {
+                            type: string,
+                            description: 'Process name, or the key when it has none.',
+                          }
+                        hasStartForm:
+                          {
+                            type: boolean,
+                            description: 'Whether a start event of the process itself has a form, by formRef or formKey.',
+                          }
           headers:
             API-Version:
               $ref: '#/components/headers/ApiVersion'
@@ -7074,6 +7088,38 @@ components:
             properties:
               naam: { type: string }
               geldig: { type: [string, 'null'] }
+        versies: { $ref: '#/components/schemas/CatalogVersions' }
+
+    CatalogVersions:
+      type: array
+      description: |
+        The published versions of a service's rules: the current one first, then
+        from new to old. Absent when the service has no versions, or when they
+        could not be read. Everything else in the response about rules, concepts
+        and DMN files is that of the current version; of an earlier one only
+        this record exists.
+      items:
+        type: object
+        required: [nummer, huidig, datum, toelichting, voorbeeld]
+        properties:
+          nummer: { type: string, description: 'The version number, from the DMN.' }
+          huidig: { type: boolean, description: Whether this is the current version. }
+          datum: { type: [string, 'null'], format: date, description: Date of publication. }
+          toelichting: { type: [string, 'null'], description: 'What changed, in Dutch.' }
+          voorbeeld:
+            type: boolean
+            description: Published as an example, not for real use.
+      example:
+        - nummer: '2026.2'
+          huidig: true
+          datum: '2026-12-19'
+          toelichting: De regels voor 2026, zonder de bedachte vrijstelling uit voorbeeld 2026.1.
+          voorbeeld: false
+        - nummer: '2026.1'
+          huidig: false
+          datum: '2026-12-19'
+          toelichting: Over de eerste € 10.000 inkomen betaalt u geen bijdrage Zvw.
+          voorbeeld: true
 
     OperatonVariable:
       type: object
@@ -7771,7 +7817,22 @@ components:
     RipInstanceDocument:
       type: object
       description: One document an instance's model declares.
-      required: [slug, label, kind, format, taskKey, taskName, candidateGroups, optional, map, status, edocs, figures, checklist]
+      required:
+        [
+          slug,
+          label,
+          kind,
+          format,
+          taskKey,
+          taskName,
+          candidateGroups,
+          optional,
+          map,
+          status,
+          edocs,
+          figures,
+          checklist,
+        ]
       properties:
         slug: { type: string }
         label: { type: string }
@@ -7824,7 +7885,8 @@ components:
         The kredietcheck of one task: the raming total against the
         projectkrediet (`beschikbaarProjectkrediet`), the suggestion in the
         gateway variable's own values, and the confirmed answer.
-      required: [variable, slug, taskKey, taskName, raming, krediet, voorstel, answer, afwijking, values]
+      required:
+        [variable, slug, taskKey, taskName, raming, krediet, voorstel, answer, afwijking, values]
       properties:
         variable: { type: string }
         slug: { type: string }

@@ -17,10 +17,23 @@ let assetsCachedAt = 0;
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
+/** One published version of a service's rules. The graph holds the rules of the
+ * current version only; of an earlier one, just this record. */
+export interface CatalogVersion {
+  nummer: string;
+  huidig: boolean;
+  datum: string | null;
+  toelichting: string | null;
+  /** Published as an example, not for real use. */
+  voorbeeld: boolean;
+}
+
 export interface CatalogService {
   uri: string;
   title: string;
   description: string;
+  /** The current version first, then from new to old. Absent without versions. */
+  versies?: CatalogVersion[];
 }
 
 export interface CatalogOrganization {
@@ -322,6 +335,91 @@ ORDER BY ?serviceTitle ?validFrom ?ruleTitle
   }));
 }
 
+interface VersionRecord {
+  uri: string;
+  previous: string | null;
+  version: CatalogVersion;
+}
+
+/** The current version first, the rest from new to old. The order comes from
+ * dcat:previousVersion, because versions can share a date. What that chain does
+ * not reach, in a damaged list, follows by date. */
+function orderVersions(records: VersionRecord[]): CatalogVersion[] {
+  const rest = new Map(records.map((r) => [r.uri, r]));
+  const superseded = new Set(records.map((r) => r.previous));
+  const ordered: CatalogVersion[] = [];
+
+  let next = records.find((r) => !superseded.has(r.uri));
+  while (next) {
+    ordered.push(next.version);
+    // Taking each record out as it is visited is what ends a loop in the chain.
+    rest.delete(next.uri);
+    next = rest.get(next.previous ?? '');
+  }
+
+  const unreached = [...rest.values()]
+    .map((r) => r.version)
+    .sort((a, b) => (b.datum ?? '').localeCompare(a.datum ?? ''));
+  return [...ordered, ...unreached].sort((a, b) => Number(b.huidig) - Number(a.huidig));
+}
+
+/** The published versions per service URI. Never rejects: the versions are an
+ * addition, and a rejection here would empty the whole catalogue. */
+async function fetchVersions(): Promise<Map<string, CatalogVersion[]>> {
+  // Written by the CPSV Editor (open-regels/ttl-editor#339).
+  const query = `
+PREFIX adms: <http://www.w3.org/ns/adms#>
+PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX dct:  <http://purl.org/dc/terms/>
+
+SELECT DISTINCT ?service ?version ?current ?number ?issued ?notes ?status ?previous
+WHERE {
+  ?service dcat:hasVersion ?version .
+  ?version dcat:version ?number .
+  OPTIONAL { ?service dcat:hasCurrentVersion ?current }
+  OPTIONAL { ?version dct:issued ?issued }
+  OPTIONAL {
+    ?version adms:versionNotes ?notes .
+    FILTER(LANG(?notes) = "nl" || LANG(?notes) = "")
+  }
+  OPTIONAL { ?version adms:status ?status }
+  OPTIONAL { ?version dcat:previousVersion ?previous }
+}
+ORDER BY ?service ?version
+`;
+  try {
+    const byService = new Map<string, { current: string | null; records: VersionRecord[] }>();
+    for (const row of await runQuery(query)) {
+      const service = val(row, 'service');
+      const uri = val(row, 'version');
+      const nummer = val(row, 'number');
+      if (!service || !uri || !nummer) continue;
+
+      const list = byService.get(service) ?? { current: val(row, 'current'), records: [] };
+      byService.set(service, list);
+      // A second value for any property gives the same version another row.
+      if (list.records.some((r) => r.uri === uri)) continue;
+      list.records.push({
+        uri,
+        previous: val(row, 'previous'),
+        version: {
+          nummer,
+          huidig: uri === list.current,
+          datum: val(row, 'issued'),
+          toelichting: val(row, 'notes'),
+          voorbeeld: val(row, 'status') === 'http://purl.org/adms/status/UnderDevelopment',
+        },
+      });
+    }
+    return new Map([...byService].map(([uri, { records }]) => [uri, orderVersions(records)]));
+  } catch (error) {
+    logger.warn('Failed to fetch the rule versions; serving the catalogue without them', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return new Map();
+  }
+}
+
 // ── Public API ─────────────────────────────────────────────────────────────
 
 /**
@@ -365,14 +463,21 @@ export async function getRegelcatalogusData(forceRefresh = false): Promise<Regel
   logger.info('Fetching regelcatalogus from TriplyDB', { endpoint: SPARQL_ENDPOINT });
 
   try {
-    const [services, orgsBase, orgServices, concepts, assetUrls, rules] = await Promise.all([
-      fetchServices(),
-      fetchOrganizations(),
-      fetchOrganizationServices(),
-      fetchConcepts(),
-      resolveLogoUrls(),
-      fetchRules(),
-    ]);
+    const [servicesBase, orgsBase, orgServices, concepts, assetUrls, rules, versionsByService] =
+      await Promise.all([
+        fetchServices(),
+        fetchOrganizations(),
+        fetchOrganizationServices(),
+        fetchConcepts(),
+        resolveLogoUrls(),
+        fetchRules(),
+        fetchVersions(),
+      ]);
+
+    const services = servicesBase.map((service) => {
+      const versies = versionsByService.get(service.uri);
+      return versies ? { ...service, versies } : service;
+    });
 
     const organizations: CatalogOrganization[] = orgsBase.map((org) => {
       // The RDF stores the filename as the trailing segment of the logo URI

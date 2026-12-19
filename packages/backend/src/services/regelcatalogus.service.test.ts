@@ -1,5 +1,5 @@
 /**
- * Unit tests for regelcatalogus.service — composes the rule catalogue from five
+ * Unit tests for regelcatalogus.service — composes the rule catalogue from six
  * SPARQL queries plus a TriplyDB assets lookup (for logo resolution), with a
  * 5-min cache and stale/empty fallback.
  *
@@ -175,7 +175,7 @@ describe('getRegelcatalogusData', () => {
     await getRegelcatalogusData();
     await getRegelcatalogusData();
 
-    expect(mockAxios.post).toHaveBeenCalledTimes(5); // 5 queries, not 10
+    expect(mockAxios.post).toHaveBeenCalledTimes(6); // 6 queries, not 12
   });
 
   it('returns empty slices when the queries fail on a cold cache', async () => {
@@ -194,10 +194,10 @@ describe('getRegelcatalogusData', () => {
     mockAxios.post.mockImplementation((_url, query: string) => routePost(query));
     mockAxios.get.mockResolvedValue(assetsResponse);
 
-    await getRegelcatalogusData(); // populate cache — 5 queries
-    await getRegelcatalogusData(true); // force — 5 more, despite fresh cache
+    await getRegelcatalogusData(); // populate cache — 6 queries
+    await getRegelcatalogusData(true); // force — 6 more, despite fresh cache
 
-    expect(mockAxios.post).toHaveBeenCalledTimes(10);
+    expect(mockAxios.post).toHaveBeenCalledTimes(12);
   });
 
   it('exposes cache freshness via getRegelcatalogusCacheInfo', async () => {
@@ -430,5 +430,112 @@ describe('the TriplyDB asset cache across a partially-failed refresh', () => {
 
     expect(mockAxios.get).toHaveBeenCalledTimes(1);
     expect(organizations[0].logo).toBe('https://cdn/mylogo.png');
+  });
+});
+
+describe('the versions of a service’s rules', () => {
+  const V = 'svc-1/versions/';
+
+  function versionRow(number: string, over: Record<string, string> = {}): Row {
+    const bindings = { service: 'svc-1', version: `${V}${number}`, number, ...over };
+    return Object.fromEntries(Object.entries(bindings).map(([k, value]) => [k, { value }]));
+  }
+
+  async function loadWith(versions: () => Promise<unknown>) {
+    mockAxios.get.mockResolvedValue(assetsResponse);
+    mockAxios.post.mockImplementation((_url, query: string) =>
+      query.includes('dcat:hasVersion') ? versions() : routePost(query)
+    );
+    return getRegelcatalogusData();
+  }
+
+  it('puts the versions on their service, the current one first', async () => {
+    const current = `${V}2026.2`;
+    const { services } = await loadWith(() =>
+      Promise.resolve(
+        results([
+          versionRow('2026.1', {
+            current,
+            issued: '2026-12-19',
+            status: 'http://purl.org/adms/status/UnderDevelopment',
+          }),
+          versionRow('2026.2', {
+            current,
+            issued: '2026-12-19',
+            notes: 'De regels voor 2026.',
+            status: 'http://purl.org/adms/status/Completed',
+            previous: `${V}2026.1`,
+          }),
+        ])
+      )
+    );
+
+    expect(services[0].versies).toEqual([
+      {
+        nummer: '2026.2',
+        huidig: true,
+        datum: '2026-12-19',
+        toelichting: 'De regels voor 2026.',
+        voorbeeld: false,
+      },
+      {
+        nummer: '2026.1',
+        huidig: false,
+        datum: '2026-12-19',
+        toelichting: null,
+        voorbeeld: true,
+      },
+    ]);
+  });
+
+  it('leaves the field out for a service without versions', async () => {
+    const { services } = await loadWith(() => Promise.resolve(results([])));
+
+    expect(services[0]).not.toHaveProperty('versies');
+  });
+
+  it.each([new Error('timeout'), 'timeout'])(
+    'keeps the rest of the catalogue when the versions query fails (%p)',
+    async (reason) => {
+      const data = await loadWith(() => Promise.reject(reason));
+
+      expect(data.services).toEqual([{ uri: 'svc-1', title: 'Svc One', description: 'desc' }]);
+      expect(data.organizations).toHaveLength(1);
+      expect(data.concepts).toHaveLength(1);
+      expect(data.rules).toHaveLength(1);
+    }
+  );
+
+  it('orders the others from newest to oldest when an older version is current again', async () => {
+    const current = `${V}1`;
+    const { services } = await loadWith(() =>
+      Promise.resolve(
+        results([
+          versionRow('1', { current }),
+          versionRow('2', { current, previous: `${V}1` }),
+          versionRow('3', { current, previous: `${V}2` }),
+        ])
+      )
+    );
+
+    expect(services[0].versies?.map((v) => v.nummer)).toEqual(['1', '3', '2']);
+  });
+
+  it('survives a damaged list: a loop, a duplicate, no number and no current version', async () => {
+    const withoutNumber = { service: { value: 'svc-1' }, version: { value: `${V}x` } };
+    const { services } = await loadWith(() =>
+      Promise.resolve(
+        results([
+          versionRow('1', { issued: '2026-01-01', previous: `${V}2` }),
+          versionRow('1', { issued: '2026-01-02', previous: `${V}2` }),
+          versionRow('2', { issued: '2026-02-01', previous: `${V}1` }),
+          versionRow('3', { previous: `${V}gone` }),
+          withoutNumber,
+        ])
+      )
+    );
+
+    expect(services[0].versies?.map((v) => v.nummer)).toEqual(['3', '2', '1']);
+    expect(services[0].versies?.some((v) => v.huidig)).toBe(false);
   });
 });
