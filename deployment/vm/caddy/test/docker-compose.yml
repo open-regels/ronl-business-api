@@ -1,0 +1,52 @@
+# #551 test harness: the Keycloak admin gate in front of a real Keycloak 23, the
+# version the VM runs. Throwaway: up, check, down -v. Never part of the local
+# dev stack.
+#
+#   docker compose -p kc551 -f deployment/vm/caddy/test/docker-compose.yml up -d
+#   deployment/vm/caddy/test/check-keycloak-admin-gate.sh
+#   docker compose -p kc551 -f deployment/vm/caddy/test/docker-compose.yml down -v
+#
+# Three Caddys, one per allowlist, because the list is read at start-up. The
+# caller always arrives from a private Docker address.
+name: kc551
+
+x-caddy: &caddy # Same tag and digest as ../docker-compose.yml; the two move together.
+  image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+  depends_on:
+    - keycloak
+  volumes:
+    - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    - ../keycloak-admin-gate.caddy:/etc/caddy/keycloak-admin-gate.caddy:ro
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
+    command: ['start-dev', '--import-realm']
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_PROXY: edge
+    volumes:
+      - ../../../../config/keycloak/ronl-realm.json:/opt/keycloak/data/import/ronl-realm.json:ro
+
+  # The caller is on the list, as the second of two entries.
+  caddy-inside:
+    <<: *caddy
+    environment:
+      KEYCLOAK_ADMIN_ALLOW: 192.0.2.10/32 private_ranges
+    ports:
+      - '127.0.0.1:8551:8080'
+
+  # The caller is not on the list.
+  caddy-outside:
+    <<: *caddy
+    environment:
+      KEYCLOAK_ADMIN_ALLOW: 192.0.2.10/32
+    ports:
+      - '127.0.0.1:8552:8080'
+
+  # No list at all.
+  caddy-unset:
+    <<: *caddy
+    ports:
+      - '127.0.0.1:8553:8080'

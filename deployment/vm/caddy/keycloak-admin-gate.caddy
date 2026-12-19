@@ -1,0 +1,22 @@
+# Keycloak's admin console, admin API and master realm answer only the addresses
+# in KEYCLOAK_ADMIN_ALLOW (#551). Imported into both Keycloak site blocks of
+# ./Caddyfile, and by the harness in ./test/, which proves the rules below.
+#
+# {$KEYCLOAK_ADMIN_ALLOW}: space-separated addresses or CIDRs, from the Caddy
+# container's env file (caddy.env on the VM, never committed). Unset or empty
+# admits no one. An invalid entry stops Caddy from starting, and with it every
+# site on the VM: validate first, see README.md, "Keycloak admin access".
+#
+# The realm ronl, which the apps sign in to, is not touched.
+@kc_admin {
+	path /admin /admin/* /realms/master /realms/master/*
+	not remote_ip {$KEYCLOAK_ADMIN_ALLOW}
+}
+respond @kc_admin 403
+
+# Keycloak drops ;-parameters from a path segment, the path matcher above does
+# not: /realms/master;x/... or /admin;x/... would pass the gate and still reach
+# the master realm or the admin API. No Keycloak flow uses them, so any ; in the
+# (decoded) path is refused, for every caller.
+@kc_matrix path_regexp kc_matrix ;
+respond @kc_matrix 400

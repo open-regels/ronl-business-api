@@ -1,0 +1,9 @@
+# #551 test harness: the gate as the VM's Keycloak sites import it, on plain HTTP.
+{
+	admin off
+}
+
+:8080 {
+	import /etc/caddy/keycloak-admin-gate.caddy
+	reverse_proxy keycloak:8080
+}
