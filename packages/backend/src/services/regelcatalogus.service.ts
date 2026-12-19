@@ -388,15 +388,16 @@ WHERE {
 ORDER BY ?service ?version
 `;
   try {
-    const byService = new Map<string, { current: string | null; records: VersionRecord[] }>();
+    const byService = new Map<string, { current: Set<string | null>; records: VersionRecord[] }>();
     for (const row of await runQuery(query)) {
       const service = val(row, 'service');
       const uri = val(row, 'version');
       const nummer = val(row, 'number');
       if (!service || !uri || !nummer) continue;
 
-      const list = byService.get(service) ?? { current: val(row, 'current'), records: [] };
+      const list = byService.get(service) ?? { current: new Set(), records: [] };
       byService.set(service, list);
+      list.current.add(val(row, 'current'));
       // A second value for any property gives the same version another row.
       if (list.records.some((r) => r.uri === uri)) continue;
       list.records.push({
@@ -404,19 +405,28 @@ ORDER BY ?service ?version
         previous: val(row, 'previous'),
         version: {
           nummer,
-          huidig: uri === list.current,
+          huidig: false,
           datum: val(row, 'issued'),
           toelichting: val(row, 'notes'),
           voorbeeld: val(row, 'status') === 'http://purl.org/adms/status/UnderDevelopment',
         },
       });
     }
+    for (const { current, records } of byService.values()) {
+      // A damaged list can name two current versions. Then none is marked,
+      // rather than one that may be wrong.
+      if (current.size !== 1) continue;
+      for (const { uri, version } of records) version.huidig = current.has(uri);
+    }
     return new Map([...byService].map(([uri, { records }]) => [uri, orderVersions(records)]));
   } catch (error) {
-    logger.warn('Failed to fetch the rule versions; serving the catalogue without them', {
+    logger.warn('Failed to fetch the rule versions; serving the last known ones', {
       error: error instanceof Error ? error.message : String(error),
     });
-    return new Map();
+    // Otherwise one timeout would hide the versions for as long as the cache lives.
+    return new Map(
+      (cache?.data.services ?? []).flatMap((s) => (s.versies ? [[s.uri, s.versies]] : []))
+    );
   }
 }
 

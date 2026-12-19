@@ -506,6 +506,37 @@ describe('the versions of a service’s rules', () => {
     }
   );
 
+  it('keeps the last known versions when a later versions query fails', async () => {
+    const rows = [versionRow('1', { current: `${V}1` })];
+    const first = await loadWith(() => Promise.resolve(results(rows)));
+    mockAxios.post.mockImplementation((_url, query: string) =>
+      query.includes('dcat:hasVersion') ? Promise.reject(new Error('timeout')) : routePost(query)
+    );
+
+    const refreshed = await getRegelcatalogusData(true);
+
+    expect(first.services[0].versies).toHaveLength(1);
+    expect(refreshed.services[0].versies).toEqual(first.services[0].versies);
+  });
+
+  it('marks no version as current when the graph names two', async () => {
+    const { services } = await loadWith(() =>
+      Promise.resolve(
+        results([
+          versionRow('1', { current: `${V}1` }),
+          versionRow('1', { current: `${V}2` }),
+          versionRow('2', { current: `${V}1`, previous: `${V}1` }),
+          versionRow('2', { current: `${V}2`, previous: `${V}1` }),
+        ])
+      )
+    );
+
+    expect(services[0].versies?.map((v) => [v.nummer, v.huidig])).toEqual([
+      ['2', false],
+      ['1', false],
+    ]);
+  });
+
   it('orders the others from newest to oldest when an older version is current again', async () => {
     const current = `${V}1`;
     const { services } = await loadWith(() =>

@@ -1355,16 +1355,8 @@ paths:
                       required: [key, name, hasStartForm]
                       properties:
                         key: { type: string, description: 'Process definition key.' }
-                        name:
-                          {
-                            type: string,
-                            description: 'Process name, or the key when it has none.',
-                          }
-                        hasStartForm:
-                          {
-                            type: boolean,
-                            description: 'Whether a start event of the process itself has a form, by formRef or formKey.',
-                          }
+                        name: { type: string, description: 'Process name, or the key when it has none.' }
+                        hasStartForm: { type: boolean, description: 'Whether a start event of the process itself has a form, by formRef or formKey.' }
           headers:
             API-Version:
               $ref: '#/components/headers/ApiVersion'
@@ -7817,22 +7809,7 @@ components:
     RipInstanceDocument:
       type: object
       description: One document an instance's model declares.
-      required:
-        [
-          slug,
-          label,
-          kind,
-          format,
-          taskKey,
-          taskName,
-          candidateGroups,
-          optional,
-          map,
-          status,
-          edocs,
-          figures,
-          checklist,
-        ]
+      required: [slug, label, kind, format, taskKey, taskName, candidateGroups, optional, map, status, edocs, figures, checklist]
       properties:
         slug: { type: string }
         label: { type: string }
@@ -7885,8 +7862,7 @@ components:
         The kredietcheck of one task: the raming total against the
         projectkrediet (`beschikbaarProjectkrediet`), the suggestion in the
         gateway variable's own values, and the confirmed answer.
-      required:
-        [variable, slug, taskKey, taskName, raming, krediet, voorstel, answer, afwijking, values]
+      required: [variable, slug, taskKey, taskName, raming, krediet, voorstel, answer, afwijking, values]
       properties:
         variable: { type: string }
         slug: { type: string }
