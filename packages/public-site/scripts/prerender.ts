@@ -16,7 +16,9 @@ import {
   getProducten,
   getRegelcatalogus,
   getProcessen,
+  type CatalogVersion,
 } from '../src/lib/api';
+import { nl } from '../src/i18n/nl';
 import { PUB_SECTIONS } from '../src/lib/sections';
 import { mapToHits } from '../src/lib/sectionHits';
 import { slugify } from '../src/lib/slug';
@@ -134,11 +136,43 @@ function factsTable(facts: [string, string][]): string {
   return `<table><tbody>${rows}</tbody></table>`;
 }
 
-function detailFragment(
+/** The versions of a service's rules, with the texts of the page itself. */
+export function versionsFragment(versies: CatalogVersion[] | undefined): string {
+  if (!versies) return '';
+  const marks = (...texts: (string | false)[]) => {
+    const shown = texts.filter(Boolean);
+    return shown.length ? ` (${shown.join(', ')})` : '';
+  };
+  const example = (v: CatalogVersion) => v.voorbeeld && nl.versionExample;
+
+  const current = versies.find((v) => v.huidig);
+  const line = current
+    ? `${nl.version} ${current.nummer}` +
+      (current.datum ? ` · ${current.datum}` : '') +
+      marks(example(current))
+    : '';
+  const rows = versies
+    .map((v) => {
+      const name = v.nummer + marks(v.huidig && nl.versionCurrent, example(v));
+      return (
+        `<tr><th>${escapeHtml(name)}</th><td>${escapeHtml(v.datum ?? '—')}</td>` +
+        `<td>${escapeHtml(v.toelichting ?? '—')}</td></tr>`
+      );
+    })
+    .join('');
+  return (
+    (line ? `<p>${escapeHtml(line)}</p><p>${escapeHtml(nl.versionScope)}</p>` : '') +
+    `<h2>${nl.versions}</h2><table><thead><tr><th>${nl.version}</th><th>${nl.versionDate}</th>` +
+    `<th>${nl.versionNotes}</th></tr></thead><tbody>${rows}</tbody></table>`
+  );
+}
+
+export function detailFragment(
   title: string,
   summary: string,
   org: string,
-  facts: [string, string][]
+  facts: [string, string][],
+  versies?: CatalogVersion[]
 ): string {
   return (
     `<main id="pub-main"><article>` +
@@ -146,6 +180,7 @@ function detailFragment(
     `<h1>${escapeHtml(title)}</h1>` +
     `<p>${escapeHtml(summary)}</p>` +
     factsTable(facts) +
+    versionsFragment(versies) +
     `</article></main>`
   );
 }
@@ -307,10 +342,16 @@ async function main() {
     await writeRoute(shell, origin, `/regels/${slug}`, {
       title: `${s.title} — Open Regels Nederland`,
       description: s.description,
-      bodyFragment: detailFragment(s.title, s.description, org?.name ?? 'Onbekend', [
-        ['Uitvoeringsorganisatie', org?.name ?? '—'],
-        ['Aantal regels', String(ruleCount)],
-      ]),
+      bodyFragment: detailFragment(
+        s.title,
+        s.description,
+        org?.name ?? 'Onbekend',
+        [
+          ['Uitvoeringsorganisatie', org?.name ?? '—'],
+          ['Aantal regels', String(ruleCount)],
+        ],
+        s.versies
+      ),
     });
   }
 

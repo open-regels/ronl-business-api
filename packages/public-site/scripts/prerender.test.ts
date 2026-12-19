@@ -3,7 +3,15 @@
 // Node, not jsdom: prerender.ts reads the .env files through Vite's loadEnv,
 // and the esbuild that Vite loads refuses to start under jsdom.
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
-import { escapeHtml, buildRobots, buildSitemap, injectIntoShell, readSiteEnv } from './prerender';
+import {
+  escapeHtml,
+  buildRobots,
+  buildSitemap,
+  detailFragment,
+  injectIntoShell,
+  readSiteEnv,
+  versionsFragment,
+} from './prerender';
 
 describe('escapeHtml', () => {
   it('escapes the five XML/HTML-sensitive characters', () => {
@@ -169,5 +177,57 @@ describe('injectIntoShell', () => {
     });
     const scriptSection = html.slice(html.indexOf('__PUB_DATA__'));
     expect(scriptSection).not.toContain('</script><script>alert(1)');
+  });
+});
+
+describe('versionsFragment', () => {
+  const current = {
+    nummer: '2026.2',
+    huidig: true,
+    datum: '2026-12-19',
+    toelichting: 'Zonder <b>vrijstelling</b>.',
+    voorbeeld: false,
+  };
+  const example = {
+    nummer: '2026.1',
+    huidig: false,
+    datum: null,
+    toelichting: null,
+    voorbeeld: true,
+  };
+
+  it('names the current version and lists them all, marked in text', () => {
+    const html = versionsFragment([current, example]);
+
+    expect(html).toContain('<p>Versie 2026.2 · 2026-12-19</p>');
+    expect(html).toContain('horen bij deze versie.');
+    expect(html).toContain('<th>2026.2 (Huidige versie)</th><td>2026-12-19</td>');
+    expect(html).toContain('<th>2026.1 (Voorbeeld)</th><td>—</td><td>—</td>');
+  });
+
+  it('escapes the notes', () => {
+    expect(versionsFragment([current])).toContain('Zonder &lt;b&gt;vrijstelling&lt;/b&gt;.');
+  });
+
+  it('marks a current version that is an example as both', () => {
+    const html = versionsFragment([{ ...current, datum: null, voorbeeld: true }]);
+
+    expect(html).toContain('<p>Versie 2026.2 (Voorbeeld)</p>');
+    expect(html).toContain('<th>2026.2 (Huidige versie, Voorbeeld)</th>');
+  });
+
+  it('claims no version for the page when none is current', () => {
+    expect(versionsFragment([example])).not.toContain('horen bij deze versie');
+  });
+
+  it('adds nothing to the page of a service without versions', () => {
+    expect(versionsFragment(undefined)).toBe('');
+    expect(detailFragment('T', 'S', 'O', [])).toBe(
+      '<main id="pub-main"><article><p>O</p><h1>T</h1><p>S</p></article></main>'
+    );
+  });
+
+  it('puts the versions inside the article', () => {
+    expect(detailFragment('T', 'S', 'O', [], [example])).toMatch(/2026\.1.*<\/article><\/main>$/);
   });
 });
