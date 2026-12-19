@@ -55,6 +55,13 @@ export interface Translations {
   conceptsOutput: string;
   conceptsUnspecified: string;
   validFrom: string;
+  version: string;
+  versions: string;
+  versionDate: string;
+  versionNotes: string;
+  versionCurrent: string;
+  versionExample: string;
+  versionScope: string;
   filterRule: string;
   filterConcept: string;
   embedNote: string;
@@ -120,6 +127,13 @@ export const nl: Translations = {
   conceptsOutput: 'Uitvoer — wat de regels bepalen',
   conceptsUnspecified: 'Overige begrippen',
   validFrom: 'Geldig vanaf',
+  version: 'Versie',
+  versions: 'Versies',
+  versionDate: 'Datum',
+  versionNotes: 'Wat is er veranderd',
+  versionCurrent: 'Huidige versie',
+  versionExample: 'Voorbeeld',
+  versionScope: 'De regels, begrippen en het DMN-bestand op deze pagina horen bij deze versie.',
   filterRule: 'Zoek op regelnaam…',
   filterConcept: 'Zoek op begrip…',
   embedNote: 'Deze pagina toont de RONL-thesaurus rechtstreeks vanaf skosmos.open-regels.nl.',

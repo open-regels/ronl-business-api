@@ -381,6 +381,29 @@ describe('Regelcatalogus', () => {
     expect(screen.getAllByText('Zorgtoeslag').length).toBeGreaterThan(0);
   });
 
+  it('Diensten tab names the current version, only for a service that has versions', async () => {
+    const [first, second] = DATA.services;
+    const versies = [
+      {
+        nummer: '2026.2',
+        huidig: true,
+        datum: '2026-12-19',
+        toelichting: 'De regels voor 2026.',
+        voorbeeld: false,
+      },
+      { nummer: '2026.1', huidig: false, datum: '2026-12-19', toelichting: null, voorbeeld: true },
+    ];
+    vi.mocked(api.getRegelcatalogus).mockResolvedValue({
+      ...DATA,
+      services: [{ ...first, versies }, second],
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: /Diensten/ }));
+
+    expect(screen.getByText('Versie 2026.2').closest('article')).toHaveTextContent(first.title);
+    expect(screen.getAllByText(/^Versie/)).toHaveLength(1);
+  });
+
   it('Rules tab: clicking an open service summary closes it again', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: /Regels/ }));

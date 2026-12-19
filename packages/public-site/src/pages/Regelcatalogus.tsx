@@ -9,6 +9,7 @@ import { readPrerenderedData, isSamePayload } from '../lib/prerenderedData';
 import { slugify, hrefFor } from '../lib/slug';
 import Crumbs from '../components/Crumbs';
 import Tabs from '../components/Tabs';
+import { CurrentVersion } from '../components/RuleVersions';
 
 type Tab = 'organisaties' | 'diensten' | 'regels' | 'begrippen';
 
@@ -89,7 +90,7 @@ export default function Regelcatalogus({ t, lang }: { t: Translations; lang: Lan
           onChange={(id) => setTab(id as Tab)}
         />
         {tab === 'organisaties' && <OrganisatiesTab organizations={data.organizations} />}
-        {tab === 'diensten' && <DienstenTab services={data.services} />}
+        {tab === 'diensten' && <DienstenTab t={t} services={data.services} />}
         {tab === 'regels' && (
           <RegelsTab
             t={t}
@@ -175,7 +176,7 @@ function OrgCard({ org }: { org: CatalogOrganization }) {
   );
 }
 
-function DienstenTab({ services }: { services: CatalogService[] }) {
+function DienstenTab({ t, services }: { t: Translations; services: CatalogService[] }) {
   return (
     <div>
       {services.map((s) => (
@@ -183,6 +184,7 @@ function DienstenTab({ services }: { services: CatalogService[] }) {
           <h3>
             <Link to={hrefFor({ type: 'regel', slug: slugify(s.title) })}>{s.title}</Link>
           </h3>
+          <CurrentVersion t={t} versies={s.versies} />
           <p>{s.description}</p>
         </article>
       ))}
