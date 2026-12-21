@@ -34,7 +34,10 @@ describe('routeRegistry', () => {
     expect(validsign[0].index).toBeLessThan(validsign[1].index);
   });
 
-  test('only /v1/validsign and /v1/pa mount more than one router', () => {
+  // Listed by hand so a second router never lands on a mount by accident.
+  // /v1/rip: rip-zaakmap.routes.ts shares no path with rip.routes.ts, and both
+  // require a token, so their order does not matter.
+  test('only /v1/validsign, /v1/pa and /v1/rip mount more than one router', () => {
     const counts = new Map<string, number>();
     for (const { mount } of routeRegistry) counts.set(mount, (counts.get(mount) ?? 0) + 1);
 
@@ -43,7 +46,7 @@ describe('routeRegistry', () => {
         .filter(([, n]) => n > 1)
         .map(([mount]) => mount)
         .sort()
-    ).toEqual(['/v1/pa', '/v1/validsign']);
+    ).toEqual(['/v1/pa', '/v1/rip', '/v1/validsign']);
   });
 });
 

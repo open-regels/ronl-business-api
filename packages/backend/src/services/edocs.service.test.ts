@@ -141,6 +141,14 @@ describe('EdocsService — stub mode', () => {
     expect(mockClient.post).not.toHaveBeenCalled();
   });
 
+  it('findFolder accepts any number in stub mode', async () => {
+    await expect(svc.findFolder('3317829')).resolves.toEqual({
+      id: '3317829',
+      name: 'Zaakmap 3317829',
+    });
+    expect(mockClient.get).not.toHaveBeenCalled();
+  });
+
   it('findWorkspace returns a deterministic stub workspace', async () => {
     await expect(svc.findWorkspace('RIP 2024/07')).resolves.toEqual({
       workspaceId: 'stub-ws-RIP-2024-07',
@@ -537,6 +545,43 @@ describe('EdocsService — live mode', () => {
         created: false,
       });
       expect(mockClient.post).toHaveBeenCalledTimes(2); // connect and search, no create
+    });
+  });
+
+  describe('findFolder()', () => {
+    const profile = (data: object) => ({ data: { data } });
+    beforeEach(() => mockClient.post.mockResolvedValueOnce(connectResponse));
+
+    it.each(['F', 'W'])('gives a container of ITEM_TYPE %s with its name', async (ITEM_TYPE) => {
+      mockClient.get.mockResolvedValueOnce(profile({ ITEM_TYPE, DOCNAME: '28103 Houtribweg' }));
+      await expect(svc.findFolder('3317829')).resolves.toEqual({
+        id: '3317829',
+        name: '28103 Houtribweg',
+      });
+    });
+
+    it('names it by its number when eDOCS gives no name', async () => {
+      mockClient.get.mockResolvedValueOnce(profile({ ITEM_TYPE: 'F' }));
+      await expect(svc.findFolder('1')).resolves.toEqual({ id: '1', name: '1' });
+    });
+
+    it('is null for a document', async () => {
+      mockClient.get.mockResolvedValueOnce(profile({ ITEM_TYPE: 'D', DOCNAME: 'Raming' }));
+      await expect(svc.findFolder('3350476')).resolves.toBeNull();
+    });
+
+    it('is null for a number eDOCS does not know', async () => {
+      mockClient.get.mockRejectedValueOnce(
+        Object.assign(new Error('400'), {
+          response: { status: 400, data: { ERROR: { rapi_code: '0X800401C3' } } },
+        })
+      );
+      await expect(svc.findFolder('999999999')).resolves.toBeNull();
+    });
+
+    it('passes any other failure on', async () => {
+      mockClient.get.mockRejectedValueOnce(new Error('timeout'));
+      await expect(svc.findFolder('1')).rejects.toThrow('timeout');
     });
   });
 

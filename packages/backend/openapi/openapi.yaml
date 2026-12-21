@@ -5737,6 +5737,215 @@ paths:
           description: '`PHASE_MODEL_FAILED`.'
           $ref: '#/components/responses/Error'
 
+  /rip/zaakmap-sjabloon:
+    get:
+      operationId: getZaakmapSjabloon
+      tags: [RIP]
+      summary: The current case folder template
+      description: |
+        The default eDOCS case folder (zaakmap) of the caller's organisation:
+        its folders, and the eDOCS templates with the folder a document made
+        from each is filed in. For `infra-projectteam` and
+        `infra-zaakmap-beheer`.
+      responses:
+        '200':
+          description: The highest version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ZaakmapSjabloonResponse' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: not in the Infra project team.'
+          $ref: '#/components/responses/Error'
+        '404':
+          description: '`ZAAKMAP_SJABLOON_ONBEKEND`: the organisation has no template.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`ZAAKMAP_FAILED`.'
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: saveZaakmapSjabloon
+      tags: [RIP]
+      summary: Save the case folder template as a new version
+      description: |
+        Saves the version after `basisVersie`. Requires the
+        `infra-zaakmap-beheer` role. A new version applies to projects that
+        start later; running projects keep their own copy. Audit-logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [structuur, basisVersie]
+              properties:
+                structuur: { $ref: '#/components/schemas/ZaakmapStructuur' }
+                basisVersie:
+                  type: integer
+                  minimum: 0
+                  description: The version the change was made on.
+                opmerking: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: The new version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ZaakmapSjabloonResponse' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          description: '`INVALID_REQUEST` or `MALFORMED_BODY`.'
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: without the `infra-zaakmap-beheer` role.'
+          $ref: '#/components/responses/Error'
+        '409':
+          description: '`ZAAKMAP_VERSIE_VEROUDERD`: someone else saved a version meanwhile.'
+          $ref: '#/components/responses/Error'
+        '422':
+          description: |
+            The structure is broken. `code` says how (`ZAAKMAP_ROOT`,
+            `ZAAKMAP_PARENT`, `ZAAKMAP_CODE`, `SJABLOON_MAP`, ...) and the
+            extra member `item` names the folder id or eDOCS number.
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`ZAAKMAP_FAILED`.'
+          $ref: '#/components/responses/Error'
+
+  /rip/zaakmap-sjabloon/versies:
+    get:
+      operationId: listZaakmapSjabloonVersies
+      tags: [RIP]
+      summary: The versions of the case folder template
+      description: Every saved version, newest first, without the structures.
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlainEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/ZaakmapSjabloonVersie' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: not in the Infra project team.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`ZAAKMAP_FAILED`.'
+          $ref: '#/components/responses/Error'
+
+  /rip/zaakmap/{projectNummer}:
+    parameters:
+      - name: projectNummer
+        in: path
+        required: true
+        schema: { type: string, maxLength: 64 }
+    get:
+      operationId: getZaakmapProject
+      tags: [RIP]
+      summary: A project's case folder choice
+      description: What was chosen for the project's eDOCS case folder, and what came of it.
+      responses:
+        '200':
+          description: The choice.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ZaakmapProjectResponse' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: not in the Infra project team.'
+          $ref: '#/components/responses/Error'
+        '404':
+          description: '`ZAAKMAP_PROJECT_ONBEKEND`: no choice is recorded.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`ZAAKMAP_FAILED`.'
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: chooseZaakmapProject
+      tags: [RIP]
+      summary: Choose a project's case folder
+      description: |
+        Recorded before R2.1 starts. `sjabloon` copies the current template,
+        `aangepast` takes the given `structuur`, `bestaand` links an existing
+        eDOCS folder by number. That folder is looked up as the caller, so
+        `bestaand` needs an eDOCS identity; in stub mode any number is
+        accepted. The choice can change until the project has its case folder.
+        Audit-logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keuze]
+              properties:
+                keuze: { type: string, enum: [sjabloon, aangepast, bestaand] }
+                structuur: { $ref: '#/components/schemas/ZaakmapStructuur' }
+                bestaandId: { type: string, pattern: '^\d{1,20}$' }
+      responses:
+        '200':
+          description: The recorded choice.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ZaakmapProjectResponse' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          description: '`INVALID_REQUEST` or `MALFORMED_BODY`.'
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/EdocsUnauthorized'
+        '403':
+          description: |
+            `FORBIDDEN`, or for `bestaand` one of the eDOCS refusals (see
+            EdocsForbidden).
+          $ref: '#/components/responses/Error'
+        '404':
+          description: '`ZAAKMAP_SJABLOON_ONBEKEND`: the organisation has no template.'
+          $ref: '#/components/responses/Error'
+        '409':
+          description: '`ZAAKMAP_VASTGELEGD`: the project already has its case folder.'
+          $ref: '#/components/responses/Error'
+        '422':
+          description: |
+            `ZAAKMAP_BESTAAND_ONBEKEND` (the number is no folder the caller can
+            open), or a broken structure, as when saving the template.
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`ZAAKMAP_FAILED`.'
+          $ref: '#/components/responses/Error'
+        '502':
+          description: '`EDOCS_ERROR`.'
+          $ref: '#/components/responses/Error'
+
   /rip/instances/{instanceId}/documents:
     get:
       operationId: getRipInstanceDocuments
@@ -7905,6 +8114,104 @@ components:
                 uploadedVia: { type: string, enum: [ronl] }
                 inWorkspace: { type: boolean }
                 map: { type: boolean }
+
+    ZaakmapStructuur:
+      type: object
+      description: |
+        A case folder: a tree of folders under exactly one root, and the
+        eDOCS templates linked to them. Codes and template numbers are unique.
+      required: [mappen, sjablonen]
+      properties:
+        mappen:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [id, parent, code, naam]
+            properties:
+              id: { type: string }
+              parent:
+                type: [string, 'null']
+                description: The folder it hangs under; null for the root only.
+              code:
+                type: string
+                pattern: '^(\d{2}(-\d{3})*)?$'
+                description: eDOCS folder code, such as `11` or `63-100-010`. Empty for the root.
+              naam: { type: string, maxLength: 200 }
+        sjablonen:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [edocsNummer, naam, gebruik, map, bron]
+            properties:
+              edocsNummer: { type: string, pattern: '^\d{1,20}$' }
+              naam: { type: string, maxLength: 200 }
+              gebruik: { type: string, maxLength: 200 }
+              map:
+                type: [string, 'null']
+                description: The folder id its documents are filed in; null while it has none.
+              bron:
+                type: string
+                enum: [infra, voorstel]
+                description: Whether Infra named the folder, or it is still a proposal.
+
+    ZaakmapSjabloonVersie:
+      type: object
+      required: [versie, door, opmerking, createdAt]
+      properties:
+        versie: { type: integer, minimum: 1 }
+        door: { type: string }
+        opmerking: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ZaakmapSjabloonResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          allOf:
+            - $ref: '#/components/schemas/ZaakmapSjabloonVersie'
+            - type: object
+              required: [structuur]
+              properties:
+                structuur: { $ref: '#/components/schemas/ZaakmapStructuur' }
+
+    ZaakmapProjectResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required:
+            - projectNummer
+            - keuze
+            - sjabloonVersie
+            - structuur
+            - bestaandId
+            - edocsMapId
+            - status
+            - melding
+            - createdAt
+            - updatedAt
+          properties:
+            projectNummer: { type: string }
+            keuze: { type: string, enum: [sjabloon, aangepast, bestaand] }
+            sjabloonVersie: { type: [integer, 'null'] }
+            structuur:
+              oneOf:
+                - $ref: '#/components/schemas/ZaakmapStructuur'
+                - type: 'null'
+            bestaandId: { type: [string, 'null'] }
+            edocsMapId: { type: [string, 'null'] }
+            status:
+              type: string
+              enum: [gekozen, gekoppeld, gevonden, aangemaakt, zonder-map]
+            melding: { type: [string, 'null'] }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
 
     EdocsContainerItem:
       type: object
