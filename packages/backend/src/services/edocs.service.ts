@@ -7,6 +7,9 @@ import { ReauthRequiredError, UserTokenUnavailableError } from '@auth/entra-toke
 
 const logger = createLogger('edocs-service');
 
+/** eDOCS's code for "Kan aangevraagd object niet vinden", sent with HTTP 400. */
+const EDOCS_NOT_FOUND = '0X800401C3';
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface EdocsWorkspaceResult {
@@ -968,6 +971,29 @@ export class EdocsService {
       const seen = new Set<string>();
       return items.filter((i) => !seen.has(i.id) && seen.add(i.id));
     });
+  }
+
+  /**
+   * The folder (or workspace) with this number, or null when the number is
+   * something else or nothing. By its profile: listing the content does not
+   * tell, because `GET /folders/{id}` answers an empty list for a document
+   * and for a number that does not exist (test library, 21 Dec 2026).
+   */
+  async findFolder(id: string): Promise<{ id: string; name: string } | null> {
+    if (this.stubMode) {
+      logger.info('[stub] findFolder()', { id });
+      return { id, name: `Zaakmap ${id}` };
+    }
+    try {
+      const profile = await this.getDocumentProfile(id);
+      const isFolder = profile.ITEM_TYPE === 'F' || profile.ITEM_TYPE === 'W';
+      return isFolder ? { id, name: String(profile.DOCNAME ?? id) } : null;
+    } catch (error) {
+      const code = (error as { response?: { data?: { ERROR?: { rapi_code?: unknown } } } }).response
+        ?.data?.ERROR?.rapi_code;
+      if (code === EDOCS_NOT_FOUND) return null;
+      throw error;
+    }
   }
 
   async getDocumentProfile(documentId: string): Promise<Record<string, unknown>> {

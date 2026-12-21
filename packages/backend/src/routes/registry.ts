@@ -30,6 +30,7 @@ import hrRoutes from './hr.routes';
 import capacityRoutes from './capacity.routes';
 import besluitvormingRoutes from './besluitvorming.routes';
 import ripRoutes from './rip.routes';
+import ripZaakmapRoutes from './rip-zaakmap.routes';
 import edocsRoutes from './edocs.routes';
 import doccleRoutes from './doccle.routes';
 import validsignRoutes, { callbackRouter as validsignCallbackRoutes } from './validsign.routes';
@@ -50,7 +51,7 @@ export interface RouteDefinition {
    * Key under which this mount appears in the root banner's `endpoints`.
    *
    * Omitted for a SECOND router on a mount already advertised by the first --
-   * `/v1/validsign` and `/v1/pa` each carry two. Omitting it keeps the banner
+   * `/v1/validsign`, `/v1/pa` and `/v1/rip` each carry two. Omitting it keeps the banner
    * a map of distinct paths rather than repeating one under two names.
    */
   advertiseAs?: string;
@@ -117,6 +118,7 @@ export const routeRegistry: ReadonlyArray<RouteDefinition> = [
     summary: 'Besluitvorming onder gedelegeerde bevoegdheid',
   },
   { mount: '/v1/rip', router: ripRoutes, advertiseAs: 'rip', summary: 'RIP process integration' },
+  { mount: '/v1/rip', router: ripZaakmapRoutes, summary: 'RIP case folder template and choice' },
   {
     mount: '/v1/edocs',
     router: edocsRoutes,
