@@ -505,8 +505,9 @@ export class EdocsService {
   }
 
   /**
-   * The project's workspace, by the project number its name starts with.
-   * Search only: never creates one. Null when there is none (or in stub mode
+   * The project's workspace, by the project number its name starts with, or
+   * else its Infra case folder (see searchCaseFolder); `workspaceId` is then
+   * the folder's id. Search only: never creates one. Null when there is none (or in stub mode
    * no project has one, so linking behaves as it does without eDOCS).
    */
   async findWorkspace(
@@ -520,7 +521,7 @@ export class EdocsService {
       };
     }
     return this.withAuth(async () => {
-      const found = await this.searchWorkspace(projectNumber);
+      const found = await this.searchProjectmap(projectNumber);
       return found ? { workspaceId: String(found.id), workspaceName: found.DOCNAME } : null;
     });
   }
@@ -567,6 +568,69 @@ export class EdocsService {
     return prefixMatch;
   }
 
+  /** The project's workspace or, without one, its case folder. Call inside withAuth. */
+  private async searchProjectmap(
+    projectNumber: string
+  ): Promise<{ id: string; DOCNAME: string } | null> {
+    return (
+      (await this.searchWorkspace(projectNumber)) ?? (await this.searchCaseFolder(projectNumber))
+    );
+  }
+
+  /**
+   * The Infra case folder of a project: an ordinary eDOCS folder named
+   * "<number> <name>" that holds the numbered main folders ("28103-00
+   * Verkenningen"). A project can have more folders named after it (21104 has
+   * four), so the numbered subfolders decide. Two that qualify is an error
+   * rather than a guess: documents would land in the wrong case.
+   * Call inside withAuth.
+   *
+   * Confirmed on the test library, 21 Dec 2026: POST /searches/evaluation
+   * takes JSON (not the multipart the spec names) and honours the criteria,
+   * unlike the `filter` parameter of the list endpoints.
+   */
+  private async searchCaseFolder(
+    projectNumber: string
+  ): Promise<{ id: string; DOCNAME: string } | null> {
+    const wanted = projectNumber.trim();
+    // eDOCS reads * % and , in a criterion as operators.
+    if (!/^\w[\w.-]*$/.test(wanted)) return null;
+    const params = { library: config.edocs.library };
+    const response = await this.client.post(
+      'searches/evaluation',
+      {
+        data: {
+          FORM_NAME: 'D_INTERN_NIEUW',
+          criteria: { DOCNAME: `${wanted} *`, APP_ID: 'FOLDER' },
+        },
+      },
+      { params: { ...params, max: 50 } }
+    );
+    type Item = { id: string; DOCNAME?: string; type?: string };
+    const candidates = ((response.data?.data?.list ?? []) as Item[]).filter(
+      (item) =>
+        item.type === 'folders' &&
+        String(item.DOCNAME ?? '')
+          .toLowerCase()
+          .startsWith(`${wanted.toLowerCase()} `)
+    );
+    const caseFolders: Array<{ id: string; DOCNAME: string }> = [];
+    for (const candidate of candidates) {
+      const content = await this.client.get(`folders/${candidate.id}`, { params });
+      const numbered = ((content.data?.data?.list ?? []) as Item[]).some(
+        (item) => item.type === 'folders' && /^\S+-\d{2}(\s|$)/.test(String(item.DOCNAME ?? ''))
+      );
+      if (numbered) {
+        caseFolders.push({ id: String(candidate.id), DOCNAME: String(candidate.DOCNAME) });
+      }
+    }
+    if (caseFolders.length > 1) {
+      const ids = caseFolders.map((f) => f.id).join(', ');
+      throw new Error(`Meer dan één zaakmap gevonden voor ${wanted}: ${ids}.`);
+    }
+    return caseFolders[0] ?? null;
+  }
+
   async ensureWorkspace(projectNumber: string, projectName: string): Promise<EdocsWorkspaceResult> {
     if (this.stubMode) {
       const stubId = `stub-ws-${projectNumber.replace(/[^a-zA-Z0-9]/g, '-')}`;
@@ -606,7 +670,7 @@ export class EdocsService {
   ): Promise<EdocsWorkspaceResult> {
     const workspaceName = `${projectNumber} — ${projectName}`;
 
-    const existing = await this.searchWorkspace(projectNumber);
+    const existing = await this.searchProjectmap(projectNumber);
     if (existing) {
       logger.info('Found existing eDOCS workspace', {
         projectNumber,
@@ -645,11 +709,12 @@ export class EdocsService {
   // ─── Documents ───────────────────────────────────────────────────────────────
 
   /**
-   * Files an existing document into a workspace, as a reference: the way to
+   * Files an existing document into a workspace or folder, as a reference: the way to
    * get a standalone upload into a projectmap while uploading INTO a
    * workspace is broken. POST /documents/{id}/references, confirmed on the
    * test library (24 Nov 2026): 200, and the document then lists in the
-   * workspace's content.
+   * workspace's content. The id can be a case folder, which eDOCS wants named
+   * as such; the profile says which it is (ITEM_TYPE W or F).
    */
   async addReference(
     documentId: string,
@@ -661,21 +726,26 @@ export class EdocsService {
       return;
     }
     return this.withAuth(async () => {
-      await this.client.post(
+      const params = { library: config.edocs.library };
+      const profile = await this.client.get(`documents/${workspaceId}/profile`, { params });
+      const isFolder = profile.data?.data?.ITEM_TYPE === 'F';
+      const response = await this.client.post(
         `documents/${documentId}/references`,
         {
           data: [
             {
               id: workspaceId,
-              type: 'workspaces',
+              type: isFolder ? 'folders' : 'workspaces',
               lib: config.edocs.library,
               docname: workspaceName,
             },
           ],
         },
-        { params: { library: config.edocs.library } }
+        { params }
       );
-      logger.info('Document filed into workspace', { documentId, workspaceId });
+      const refusal = this.errorListMessage(response);
+      if (refusal !== null) throw new Error(`eDOCS refused to file the document: ${refusal}`);
+      logger.info('Document filed into projectmap', { documentId, workspaceId, isFolder });
     });
   }
 
@@ -752,20 +822,8 @@ export class EdocsService {
         headers: form.getHeaders(),
       });
 
-      // The DM server answers per-part validation with HTTP 206 (a "success"
-      // status to axios) and an error_list body instead of an HTTP error —
-      // it must be checked explicitly or a rejected upload looks like success.
-      const errorList: Array<{ object?: string; message?: string; code?: string }> =
-        response.data?.data?.error_list ?? [];
-      if (errorList.length > 0) {
-        const detail = errorList
-          .map((e) => e.message)
-          .filter(Boolean)
-          .join('; ');
-        throw new Error(
-          `eDOCS rejected the document upload: ${detail || 'unknown validation error'}`
-        );
-      }
+      const refusal = this.errorListMessage(response);
+      if (refusal !== null) throw new Error(`eDOCS rejected the document upload: ${refusal}`);
 
       const created: { id?: string; DOCNUM?: string } = response.data?.data?.list?.[0] ?? {};
       const documentId: string = created.id ?? response.data?.data?.id ?? response.data?.id;
@@ -1094,6 +1152,23 @@ export class EdocsService {
       this.authProbe = { at: now, authenticated: false, error };
       return { authenticated: false, error };
     }
+  }
+
+  /**
+   * What a "successful" write was refused for, or null. The DM server answers
+   * validation and missing rights with HTTP 206 (a success to axios) and an
+   * error_list, so without this check a refusal looks like success.
+   */
+  private errorListMessage(response: { data?: unknown }): string | null {
+    const errors =
+      (response.data as { data?: { error_list?: Array<{ message?: string }> } } | undefined)?.data
+        ?.error_list ?? [];
+    if (errors.length === 0) return null;
+    const detail = errors
+      .map((e) => e.message)
+      .filter(Boolean)
+      .join('; ');
+    return detail || 'unknown validation error';
   }
 
   /** eDOCS returns `{ ERROR: { message, rapi_code, rapi_details } }`; prefer that over the axios message. */
