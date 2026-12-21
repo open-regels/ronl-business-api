@@ -11,6 +11,8 @@ import type {
   ActivityHistoryItem,
   PhaseSwimlaneModel,
   ProcessLineage,
+  ZaakmapKeuze,
+  ZaakmapProject,
   ZaakmapSjabloonHuidig,
   ZaakmapStructuur,
   CitizenServiceId,
@@ -482,6 +484,35 @@ export const businessApi = {
       } catch (error: unknown) {
         if (axios.isAxiosError(error) && error.response?.data) {
           return error.response.data as ApiResponse<ZaakmapSjabloonHuidig>;
+        }
+        throw error;
+      }
+    },
+
+    /** Records a project's choice, before R2.1 starts. A refused structure names its `item`. */
+    kiesZaakmap: async (
+      projectNummer: string,
+      keuze: { keuze: ZaakmapKeuze; structuur?: ZaakmapStructuur; bestaandId?: string }
+    ): Promise<ApiResponse<ZaakmapProject> & { item?: string }> => {
+      try {
+        const response = await api.put(`/rip/zaakmap/${encodeURIComponent(projectNummer)}`, keuze);
+        return response.data;
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.data) {
+          return error.response.data as ApiResponse<ZaakmapProject> & { item?: string };
+        }
+        throw error;
+      }
+    },
+
+    /** What a project chose, and the case folder that came of it. */
+    zaakmapProject: async (projectNummer: string): Promise<ApiResponse<ZaakmapProject>> => {
+      try {
+        const response = await api.get(`/rip/zaakmap/${encodeURIComponent(projectNummer)}`);
+        return response.data;
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.data) {
+          return error.response.data as ApiResponse<ZaakmapProject>;
         }
         throw error;
       }

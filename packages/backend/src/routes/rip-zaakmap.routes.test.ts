@@ -15,6 +15,8 @@ jest.mock('@middleware/tenant.middleware', () => ({
   tenantMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
 }));
 jest.mock('@middleware/audit.middleware', () => ({ auditLog: jest.fn() }));
+const mockConfig = { edocs: { stubMode: false } };
+jest.mock('@utils/config', () => ({ config: mockConfig }));
 jest.mock('@utils/logger', () => ({
   createLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
 }));
@@ -129,6 +131,16 @@ describe('who may use it', () => {
     expect((await request(app).get('/v1/rip/zaakmap-sjabloon')).status).toBe(403);
   });
 
+  it('says on the current template whether eDOCS is simulated', async () => {
+    db.huidigSjabloon.mockResolvedValue(sjabloon);
+    for (const stubMode of [true, false]) {
+      mockConfig.edocs.stubMode = stubMode;
+      const res = await request(app).get('/v1/rip/zaakmap-sjabloon');
+      expectToMatchOperation(res, 'get', SJABLOON);
+      expect(res.body.data).toEqual({ ...sjabloon, gesimuleerd: stubMode });
+    }
+  });
+
   it('lets the project team read the template but not change it', async () => {
     db.huidigSjabloon.mockResolvedValue(sjabloon);
     expect((await request(app).get('/v1/rip/zaakmap-sjabloon')).status).toBe(200);
@@ -146,7 +158,7 @@ describe('reading the template', () => {
     const res = await request(app).get('/v1/rip/zaakmap-sjabloon');
     expect(res.status).toBe(200);
     expectToMatchOperation(res, 'get', SJABLOON);
-    expect(res.body.data).toEqual(sjabloon);
+    expect(res.body.data).toMatchObject(sjabloon);
     expect(db.huidigSjabloon).toHaveBeenCalledWith('flevoland');
   });
 

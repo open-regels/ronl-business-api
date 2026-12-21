@@ -142,11 +142,29 @@ test.describe('Accessibility — axe-core, one scan per page type', () => {
     await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
     await page.locator('.v2-tabs button', { hasText: 'Beheer' }).click();
     await page.locator('.v2-rail button', { hasText: 'Zaakmap-sjabloon' }).click();
-    await page
-      .getByRole('button', { name: '✎ Structuur bewerken' })
-      .click({ timeout: FORM_TIMEOUT });
+    // The default structure, loaded into the editor and not saved: the saved
+    // template can be anything.
+    const terug = page.getByRole('button', { name: 'Terugzetten naar 28103' });
+    const geladen = page.waitForResponse((r) => r.url().endsWith('/zaakmap-sjabloon/versies/1'));
+    await terug.click({ timeout: FORM_TIMEOUT });
+    await geladen;
+    // Off while loading; the editor starts afresh once it is done.
+    await expect(terug).toBeEnabled();
+    await page.getByRole('button', { name: '✎ Structuur bewerken' }).click();
     await page.getByRole('textbox', { name: 'Naam map 11' }).focus();
     await expect(page.getByRole('combobox', { name: 'Sjabloon koppelen' })).toBeVisible();
     await expectNoNewViolations(page, 'infra-board zaakmap-sjabloon', testInfo);
+  });
+
+  // The case folder block with its number field. Filled in, never started.
+  test('infra-board: R2.1 starten with a case folder', async ({ page }, testInfo) => {
+    await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
+    await page.locator('.v2-tabs button', { hasText: 'Beheer' }).click();
+    await page.locator('.v2-rail button', { hasText: 'R2.1' }).first().click();
+    await page.getByLabel('Projectnummer').fill('E2E-A11Y', { timeout: FORM_TIMEOUT });
+    await page.getByLabel('Projectnaam').fill('E2E toegankelijkheid');
+    await page.getByRole('radio', { name: 'Bestaande zaakmap koppelen' }).check();
+    await expect(page.getByLabel('eDOCS-nummer van de map')).toBeVisible();
+    await expectNoNewViolations(page, 'infra-board r2.1 starten', testInfo);
   });
 });

@@ -8211,6 +8211,11 @@ components:
               required: [structuur]
               properties:
                 structuur: { $ref: '#/components/schemas/ZaakmapStructuur' }
+                gesimuleerd:
+                  type: boolean
+                  description: >-
+                    Only on the current template. True when eDOCS runs in stub
+                    mode: no folder is created and no number is checked.
 
     ZaakmapProjectResponse:
       type: object

@@ -87,6 +87,17 @@ describe('EdocsService — stub mode', () => {
     svc = new EdocsService();
   });
 
+  it('simulates a case folder under the id every other stub answer uses', async () => {
+    const structuur = { mappen: [], sjablonen: [] };
+    expect(await svc.ensureCaseFolder('P-001', 'Weg', structuur)).toEqual({
+      workspaceId: (await svc.findWorkspace('P-001'))!.workspaceId,
+      workspaceName: 'P-001 Weg',
+      created: true,
+      gesimuleerd: true,
+    });
+    expect(mockClient.post).not.toHaveBeenCalled();
+  });
+
   it('never touches the network', async () => {
     await svc.listWorkspaces();
     await svc.ensureWorkspace('P-001', 'Project One');
@@ -1480,6 +1491,25 @@ describe('EdocsService — per-user sessions', () => {
   it('forService returns a service client; the default instance is the service', () => {
     expect(service.actingAs).toBe('service');
     expect(userClient('a').forService().actingAs).toBe('service');
+  });
+});
+
+describe('EdocsService — ensureCaseFolder, live', () => {
+  it('uses the folder eDOCS has, and creates nothing when it has none', async () => {
+    mockConfig.edocs.stubMode = false;
+    const svc = new EdocsService();
+    const structuur = { mappen: [], sjablonen: [] };
+    const find = jest.spyOn(svc, 'findWorkspace');
+    find.mockResolvedValueOnce({ workspaceId: '77', workspaceName: 'P-1 Weg' });
+    expect(await svc.ensureCaseFolder('P-1', 'Weg', structuur)).toEqual({
+      workspaceId: '77',
+      workspaceName: 'P-1 Weg',
+      created: false,
+      gesimuleerd: false,
+    });
+    find.mockResolvedValueOnce(null);
+    expect(await svc.ensureCaseFolder('P-1', 'Weg', structuur)).toBeNull();
+    expect(mockClient.post).not.toHaveBeenCalled();
   });
 });
 

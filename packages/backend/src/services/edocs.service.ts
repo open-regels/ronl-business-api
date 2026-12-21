@@ -1,3 +1,4 @@
+import type { ZaakmapStructuur } from '@ronl/shared';
 import axios, { AxiosInstance } from 'axios';
 import FormData from 'form-data';
 import { config } from '@utils/config';
@@ -632,6 +633,34 @@ export class EdocsService {
       throw new Error(`Meer dan één zaakmap gevonden voor ${wanted}: ${ids}.`);
     }
     return caseFolders[0] ?? null;
+  }
+
+  /**
+   * The project's case folder, for a project with a chosen structure. Null
+   * when eDOCS has none: RBA does not create folders there yet. In stub mode
+   * it is simulated from the structure.
+   */
+  async ensureCaseFolder(
+    projectNumber: string,
+    projectName: string,
+    structuur: ZaakmapStructuur
+  ): Promise<(EdocsWorkspaceResult & { gesimuleerd: boolean }) | null> {
+    if (this.stubMode) {
+      const workspaceId = `stub-ws-${projectNumber.replace(/[^a-zA-Z0-9]/g, '-')}`;
+      logger.info('[stub] ensureCaseFolder()', {
+        projectNumber,
+        workspaceId,
+        mappen: structuur.mappen.length,
+      });
+      return {
+        workspaceId,
+        workspaceName: `${projectNumber} ${projectName}`,
+        created: true,
+        gesimuleerd: true,
+      };
+    }
+    const found = await this.findWorkspace(projectNumber);
+    return found && { ...found, created: false, gesimuleerd: false };
   }
 
   async ensureWorkspace(projectNumber: string, projectName: string): Promise<EdocsWorkspaceResult> {

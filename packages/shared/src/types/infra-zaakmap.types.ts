@@ -41,6 +41,8 @@ export interface ZaakmapSjabloonVersie {
 
 export interface ZaakmapSjabloonHuidig extends ZaakmapSjabloonVersie {
   structuur: ZaakmapStructuur;
+  /** On the current template: eDOCS is in stub mode here, so nothing in it is real. */
+  gesimuleerd?: boolean;
 }
 
 /** How a project gets its case folder. */
