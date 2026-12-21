@@ -17,6 +17,7 @@ import {
   bewaarSjabloon,
   huidigSjabloon,
   leesProject,
+  sjabloonVersie,
   sjabloonVersies,
 } from '@/infra-zaakmap/zaakmap.db';
 import { edocsOf, requireEdocsPrincipal, ripEdocsAccess, sendEdocsError } from './edocs.access';
@@ -102,6 +103,20 @@ router.get(
   boardOnly,
   handler(async (_req, res, tenantId) => {
     res.json({ success: true, data: await sjabloonVersies(tenantId) });
+  })
+);
+
+/** GET /v1/rip/zaakmap-sjabloon/versies/:versie: one version with its structure. */
+router.get(
+  '/zaakmap-sjabloon/versies/:versie',
+  boardOnly,
+  handler(async (req, res, tenantId) => {
+    if (!/^[1-9]\d{0,8}$/.test(req.params.versie)) {
+      return ongeldig(req, res, 'versie is a version number.');
+    }
+    const sjabloon = await sjabloonVersie(tenantId, Number(req.params.versie));
+    if (!sjabloon) return geenSjabloon(req, res);
+    res.json({ success: true, data: sjabloon });
   })
 );
 

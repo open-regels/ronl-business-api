@@ -16,6 +16,7 @@ vi.mock('./ProjectDetail', () => ({
   },
 }));
 
+vi.mock('./ZaakmapSjabloonPagina', () => ({ default: () => <div>zaakmap-sjabloon</div> }));
 vi.mock('./FaseladderOverview', () => ({ default: () => <div>faseladder</div> }));
 
 const mockPhaseDetail = vi.hoisted(() => vi.fn());
@@ -138,4 +139,9 @@ describe('InfraSectionRouter', () => {
       expect.objectContaining({ state: 'closed' })
     );
   });
+});
+
+it('opens the case folder template in Beheer', () => {
+  render(<InfraSectionRouter {...baseProps} mode="beheer" section="zaakmap-sjabloon" />);
+  expect(screen.getByText('zaakmap-sjabloon')).toBeInTheDocument();
 });

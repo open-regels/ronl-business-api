@@ -21,6 +21,7 @@ import {
   initZaakmapDb,
   leesProject,
   legProjectResultaatVast,
+  sjabloonVersie,
   sjabloonVersies,
 } from './zaakmap.db';
 
@@ -87,6 +88,13 @@ describe('the template', () => {
   it('is null for a tenant without one', async () => {
     m.oneOrNone.mockResolvedValue(null);
     await expect(huidigSjabloon('utrecht')).resolves.toBeNull();
+  });
+
+  it('gives one version with its structure, or null', async () => {
+    m.oneOrNone.mockResolvedValueOnce(rij).mockResolvedValueOnce(null);
+    await expect(sjabloonVersie('flevoland', 3)).resolves.toMatchObject({ versie: 3, structuur });
+    expect(m.oneOrNone.mock.calls[0][1]).toEqual(['flevoland', 3]);
+    await expect(sjabloonVersie('flevoland', 9)).resolves.toBeNull();
   });
 
   it('lists its versions without the structures', async () => {

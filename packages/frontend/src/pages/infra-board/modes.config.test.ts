@@ -5,6 +5,7 @@ import {
   isRailItemVisible,
   phaseCodeFromSectionId,
   phaseSectionId,
+  ZAAKMAP_SECTION_ID,
   type InfraRailItem,
 } from './modes.config';
 import { RIP_PHASES } from './rip-phases.catalog';
@@ -23,6 +24,10 @@ describe('findModeForSection', () => {
     // resolve it from the static config anymore.
     expect(findModeForSection('faseladder')).toBeNull();
     expect(findModeForSection('profiel')).toBe('beheer');
+  });
+
+  it('places the case folder template in Beheer, so the palette can open it', () => {
+    expect(findModeForSection(ZAAKMAP_SECTION_ID)).toBe('beheer');
   });
 
   it('returns null for an unknown section id', () => {

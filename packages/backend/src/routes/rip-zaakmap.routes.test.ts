@@ -20,6 +20,7 @@ jest.mock('@utils/logger', () => ({
 }));
 jest.mock('@/infra-zaakmap/zaakmap.db', () => ({
   huidigSjabloon: jest.fn(),
+  sjabloonVersie: jest.fn(),
   sjabloonVersies: jest.fn(),
   bewaarSjabloon: jest.fn(),
   leesProject: jest.fn(),
@@ -104,12 +105,14 @@ beforeEach(() => {
 
 const SJABLOON = '/rip/zaakmap-sjabloon';
 const VERSIES = '/rip/zaakmap-sjabloon/versies';
+const VERSIE = '/rip/zaakmap-sjabloon/versies/{versie}';
 const PROJECT = '/rip/zaakmap/{projectNummer}';
 
 describe('who may use it', () => {
   it.each([
     ['get', '/v1/rip/zaakmap-sjabloon', SJABLOON],
     ['get', '/v1/rip/zaakmap-sjabloon/versies', VERSIES],
+    ['get', '/v1/rip/zaakmap-sjabloon/versies/1', VERSIE],
     ['post', '/v1/rip/zaakmap-sjabloon', SJABLOON],
     ['get', '/v1/rip/zaakmap/28103', PROJECT],
     ['put', '/v1/rip/zaakmap/28103', PROJECT],
@@ -161,6 +164,26 @@ describe('reading the template', () => {
     expect(res.status).toBe(200);
     expectToMatchOperation(res, 'get', VERSIES);
     expect(res.body.data).toEqual(versies);
+  });
+
+  it('gives one version with its structure', async () => {
+    db.sjabloonVersie.mockResolvedValue(sjabloon);
+    const res = await request(app).get('/v1/rip/zaakmap-sjabloon/versies/1');
+    expect(res.status).toBe(200);
+    expectToMatchOperation(res, 'get', VERSIE);
+    expect(res.body.data).toEqual(sjabloon);
+    expect(db.sjabloonVersie).toHaveBeenCalledWith('flevoland', 1);
+  });
+
+  it.each([
+    ['9', 404],
+    ['0', 400],
+    ['een', 400],
+  ])('answers version %s with %i', async (versie, status) => {
+    db.sjabloonVersie.mockResolvedValue(null);
+    const res = await request(app).get(`/v1/rip/zaakmap-sjabloon/versies/${versie}`);
+    expect(res.status).toBe(status);
+    expectToMatchOperation(res, 'get', VERSIE);
   });
 
   it.each([new Error('db down'), 'db down'])('is a 500 when the database fails (%p)', async (e) => {

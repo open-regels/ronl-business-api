@@ -135,4 +135,18 @@ test.describe('Accessibility — axe-core, one scan per page type', () => {
       await expectNoNewViolations(page, pageName, testInfo);
     });
   }
+
+  // Being edited, with a folder open: the most controls it can show. Changes
+  // nothing: only "Opslaan als" writes. Needs the infra-zaakmap-beheer role.
+  test('infra-board: Zaakmap-sjabloon while editing', async ({ page }, testInfo) => {
+    await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
+    await page.locator('.v2-tabs button', { hasText: 'Beheer' }).click();
+    await page.locator('.v2-rail button', { hasText: 'Zaakmap-sjabloon' }).click();
+    await page
+      .getByRole('button', { name: '✎ Structuur bewerken' })
+      .click({ timeout: FORM_TIMEOUT });
+    await page.getByRole('textbox', { name: 'Naam map 11' }).focus();
+    await expect(page.getByRole('combobox', { name: 'Sjabloon koppelen' })).toBeVisible();
+    await expectNoNewViolations(page, 'infra-board zaakmap-sjabloon', testInfo);
+  });
 });

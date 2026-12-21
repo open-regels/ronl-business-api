@@ -197,6 +197,19 @@ test.describe('Infra board', () => {
     await expect(page.locator('main')).not.toHaveText('');
   });
 
+  test('the case folder template opens from the rail with its live structure', async ({ page }) => {
+    await openMode(page, 'Beheer');
+    await railItem(page, 'Zaakmap-sjabloon').click();
+    await expect(page.getByRole('heading', { name: 'Zaakmap-sjabloon' })).toBeVisible();
+    // The root and at least one main folder: the names and the version can be edited.
+    await expect(page.getByRole('button', { name: '[projectnr] Zaakmap' })).toBeVisible();
+    await expect(page.locator('.zm-card')).not.toHaveCount(1);
+    await page.getByRole('button', { name: 'Bekijk als R2.1-start →' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('a full sweep produces no failed request and no console error', async ({ page }) => {
     test.slow();
 

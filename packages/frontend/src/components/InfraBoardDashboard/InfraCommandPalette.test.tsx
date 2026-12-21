@@ -35,6 +35,7 @@ describe('InfraCommandPalette', () => {
         open={false}
         onClose={vi.fn()}
         onSelectView={vi.fn()}
+        onSelectSection={vi.fn()}
         onSelectProject={vi.fn()}
       />
     );
@@ -47,6 +48,7 @@ describe('InfraCommandPalette', () => {
         open
         onClose={vi.fn()}
         onSelectView={vi.fn()}
+        onSelectSection={vi.fn()}
         onSelectProject={vi.fn()}
       />
     );
@@ -80,6 +82,7 @@ describe('InfraCommandPalette', () => {
         open
         onClose={vi.fn()}
         onSelectView={vi.fn()}
+        onSelectSection={vi.fn()}
         onSelectProject={vi.fn()}
       />
     );
@@ -111,6 +114,7 @@ describe('InfraCommandPalette', () => {
         open
         onClose={vi.fn()}
         onSelectView={vi.fn()}
+        onSelectSection={vi.fn()}
         onSelectProject={onSelectProject}
       />
     );
@@ -149,6 +153,7 @@ describe('InfraCommandPalette', () => {
         open
         onClose={vi.fn()}
         onSelectView={vi.fn()}
+        onSelectSection={vi.fn()}
         onSelectProject={vi.fn()}
       />
     );
@@ -163,6 +168,7 @@ describe('InfraCommandPalette', () => {
         open
         onClose={vi.fn()}
         onSelectView={vi.fn()}
+        onSelectSection={vi.fn()}
         onSelectProject={vi.fn()}
       />
     );
@@ -184,6 +190,7 @@ describe('InfraCommandPalette', () => {
         open
         onClose={onClose}
         onSelectView={onSelectView}
+        onSelectSection={vi.fn()}
         onSelectProject={vi.fn()}
       />
     );
@@ -203,6 +210,7 @@ describe('InfraCommandPalette', () => {
         open
         onClose={onClose}
         onSelectView={vi.fn()}
+        onSelectSection={vi.fn()}
         onSelectProject={onSelectProject}
       />
     );
@@ -222,6 +230,7 @@ describe('InfraCommandPalette', () => {
         open
         onClose={onClose}
         onSelectView={vi.fn()}
+        onSelectSection={vi.fn()}
         onSelectProject={vi.fn()}
       />
     );
@@ -239,6 +248,7 @@ describe('InfraCommandPalette', () => {
         open
         onClose={vi.fn()}
         onSelectView={onSelectView}
+        onSelectSection={vi.fn()}
         onSelectProject={vi.fn()}
       />
     );
@@ -247,4 +257,21 @@ describe('InfraCommandPalette', () => {
 
     expect(onSelectView).toHaveBeenCalledWith('portfolio');
   });
+});
+
+it('opens the case folder template as a section of its own', async () => {
+  const onSelectSection = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <InfraCommandPalette
+      open
+      onClose={onClose}
+      onSelectView={vi.fn()}
+      onSelectProject={vi.fn()}
+      onSelectSection={onSelectSection}
+    />
+  );
+  await userEvent.click(screen.getByText('Beheer · Zaakmap-sjabloon'));
+  expect(onSelectSection).toHaveBeenCalledWith('zaakmap-sjabloon');
+  expect(onClose).toHaveBeenCalled();
 });

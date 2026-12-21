@@ -5854,6 +5854,40 @@ paths:
           description: '`ZAAKMAP_FAILED`.'
           $ref: '#/components/responses/Error'
 
+  /rip/zaakmap-sjabloon/versies/{versie}:
+    get:
+      operationId: getZaakmapSjabloonVersie
+      tags: [RIP]
+      summary: One version of the case folder template
+      description: A saved version with its structure. Version 1 is the structure it started from.
+      parameters:
+        - name: versie
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ZaakmapSjabloonResponse' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: not in the Infra project team.'
+          $ref: '#/components/responses/Error'
+        '404':
+          description: '`ZAAKMAP_SJABLOON_ONBEKEND`: no such version.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`ZAAKMAP_FAILED`.'
+          $ref: '#/components/responses/Error'
+
   /rip/zaakmap/{projectNummer}:
     parameters:
       - name: projectNummer
