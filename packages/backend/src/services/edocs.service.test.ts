@@ -68,8 +68,15 @@ const connectResponse = {
   },
 };
 
+/** Answer to the case-folder search that follows when no workspace matches. */
+const noCaseFolder = { data: { data: { set: { total: 0 }, list: [] } } };
+
 beforeEach(() => {
   jest.clearAllMocks();
+  // clearAllMocks keeps queued answers; one a test leaves unused would reach the next.
+  mockClient.get.mockReset();
+  mockClient.post.mockReset();
+  mockClient.delete.mockReset();
   mockConfig.edocs.stubMode = true;
 });
 
@@ -301,7 +308,8 @@ describe('EdocsService — live mode', () => {
 
     it('creates a new workspace when the search is empty (created:true)', async () => {
       mockClient.post
-        .mockResolvedValueOnce(connectResponse) // connect
+        .mockResolvedValueOnce(connectResponse)
+        .mockResolvedValueOnce(noCaseFolder) // connect
         .mockResolvedValueOnce({ data: { data: { id: 'ws-new' } } }); // create
       mockClient.get.mockResolvedValueOnce({ data: { data: { list: [] } } }); // empty search
 
@@ -313,18 +321,21 @@ describe('EdocsService — live mode', () => {
         created: true,
       });
       // create posted the workspace DOCNAME
-      const createCall = mockClient.post.mock.calls[1];
+      const createCall = mockClient.post.mock.calls[2];
       expect(createCall[0]).toBe('workspaces');
       expect(createCall[1].data.DOCNAME).toBe('P-002 — Project Two');
     });
 
     it('a refused create is an EdocsWorkspaceCreateError carrying the HTTP status', async () => {
-      mockClient.post.mockResolvedValueOnce(connectResponse).mockRejectedValueOnce(
-        Object.assign(new Error('Request failed with status code 500'), {
-          isAxiosError: true,
-          response: { status: 500, data: {} },
-        })
-      );
+      mockClient.post
+        .mockResolvedValueOnce(connectResponse)
+        .mockResolvedValueOnce(noCaseFolder)
+        .mockRejectedValueOnce(
+          Object.assign(new Error('Request failed with status code 500'), {
+            isAxiosError: true,
+            response: { status: 500, data: {} },
+          })
+        );
       mockClient.get.mockResolvedValueOnce({ data: { data: { list: [] } } });
 
       const err = await svc.ensureWorkspace('P-005', 'Five').catch((e: unknown) => e);
@@ -355,6 +366,7 @@ describe('EdocsService — live mode', () => {
     it('reads the new id from the flat list shape when the server returns one', async () => {
       mockClient.post
         .mockResolvedValueOnce(connectResponse)
+        .mockResolvedValueOnce(noCaseFolder)
         .mockResolvedValueOnce({ data: { data: { list: [{ id: 'ws-flat' }] } } });
       mockClient.get.mockResolvedValueOnce({ data: { data: { list: [] } } });
 
@@ -366,6 +378,7 @@ describe('EdocsService — live mode', () => {
     it('treats a search response without a list as no match and reads a top-level new id', async () => {
       mockClient.post
         .mockResolvedValueOnce(connectResponse)
+        .mockResolvedValueOnce(noCaseFolder)
         .mockResolvedValueOnce({ data: { id: 'ws-top' } }); // create — id only at the top level
       mockClient.get.mockResolvedValueOnce({ data: {} }); // search — no data.list
 
@@ -380,25 +393,150 @@ describe('EdocsService — live mode', () => {
   });
 
   describe('addReference()', () => {
-    it('files a document into a workspace through POST /documents/{id}/references', async () => {
+    const profile = (ITEM_TYPE: string) => ({ data: { data: { ITEM_TYPE, APP_ID: 'FOLDER' } } });
+
+    it.each([
+      ['W', 'workspaces'],
+      ['F', 'folders'],
+    ])('files a document into a container of ITEM_TYPE %s as %s', async (itemType, type) => {
+      mockClient.get.mockResolvedValueOnce(profile(itemType));
       mockClient.post
         .mockResolvedValueOnce(connectResponse)
         .mockResolvedValueOnce({ status: 200, data: {} });
       await svc.addReference('3350335', '3350334', 'RIP21-TEST001');
+      expect(mockClient.get).toHaveBeenCalledWith('documents/3350334/profile', {
+        params: { library: 'DOCUVITT' },
+      });
       expect(mockClient.post).toHaveBeenLastCalledWith(
         'documents/3350335/references',
-        {
-          data: [{ id: '3350334', type: 'workspaces', lib: 'DOCUVITT', docname: 'RIP21-TEST001' }],
-        },
+        { data: [{ id: '3350334', type, lib: 'DOCUVITT', docname: 'RIP21-TEST001' }] },
         { params: { library: 'DOCUVITT' } }
       );
     });
 
     it('passes a refusal on to the caller', async () => {
+      mockClient.get.mockResolvedValueOnce(profile('W'));
       mockClient.post
         .mockResolvedValueOnce(connectResponse)
         .mockRejectedValueOnce(new Error('500'));
       await expect(svc.addReference('d', 'w', 'n')).rejects.toThrow('500');
+    });
+
+    // Seen live, 21 Dec 2026: an account that may read the folder but not add
+    // to it gets HTTP 206, which axios counts as a success.
+    it('fails on a 206 that carries an error list', async () => {
+      mockClient.get.mockResolvedValueOnce(profile('F'));
+      mockClient.post.mockResolvedValueOnce(connectResponse).mockResolvedValueOnce({
+        status: 206,
+        data: {
+          data: {
+            error_list: [
+              {
+                message: 'U bent niet gemachtigd de gevraagde bewerking uit te voeren.',
+                code: '0X8004013A',
+              },
+            ],
+          },
+        },
+      });
+      await expect(svc.addReference('d', 'f', 'n')).rejects.toThrow('U bent niet gemachtigd');
+    });
+  });
+
+  // An Infra case folder is an ordinary eDOCS folder, not a workspace. Shapes
+  // confirmed on the test library, 21 Dec 2026 (3317829 and 2389312).
+  describe('the Infra case folder of a project', () => {
+    const list = (items: unknown[]) => ({
+      data: { data: { set: { total: items.length }, list: items } },
+    });
+    const folder = (id: string, DOCNAME: string) => ({
+      id,
+      DOCNAME,
+      type: 'folders',
+      ITEM_TYPE: 'F',
+    });
+    const noWorkspaces = list([]);
+
+    it('is found by project number when there is no workspace', async () => {
+      mockClient.post
+        .mockResolvedValueOnce(connectResponse)
+        .mockResolvedValueOnce(list([folder('3317829', '28103 Houtribweg E-A6')]));
+      mockClient.get
+        .mockResolvedValueOnce(noWorkspaces)
+        .mockResolvedValueOnce(list([folder('3317832', '28103-00 Verkenningen')]));
+
+      await expect(svc.findWorkspace('28103')).resolves.toEqual({
+        workspaceId: '3317829',
+        workspaceName: '28103 Houtribweg E-A6',
+      });
+      expect(mockClient.post).toHaveBeenLastCalledWith(
+        'searches/evaluation',
+        {
+          data: {
+            FORM_NAME: 'D_INTERN_NIEUW',
+            criteria: { DOCNAME: '28103 *', APP_ID: 'FOLDER' },
+          },
+        },
+        { params: { library: 'DOCUVITT', max: 50 } }
+      );
+    });
+
+    it('is the match with numbered subfolders, not another folder of the project', async () => {
+      mockClient.post
+        .mockResolvedValueOnce(connectResponse)
+        .mockResolvedValueOnce(
+          list([
+            folder('2714819', '21104 Raming Eemmeerdijk'),
+            folder('2389312', '21104 EEMMEERDIJK'),
+            folder('1', '21104-10 Projectmanagement'),
+            { id: '2', DOCNAME: '21104 Projectraming', type: 'documents', ITEM_TYPE: 'D' },
+          ])
+        );
+      mockClient.get.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === 'folders/2389312'
+            ? list([folder('2288736', '21104-00 Verkenningen')])
+            : url === 'folders/2714819'
+              ? list([{ id: '9', DOCNAME: '21104-10 Gunning', type: 'documents', ITEM_TYPE: 'D' }])
+              : noWorkspaces
+        )
+      );
+
+      await expect(svc.findWorkspace('21104')).resolves.toMatchObject({ workspaceId: '2389312' });
+    });
+
+    it('is not guessed when two folders qualify', async () => {
+      mockClient.post
+        .mockResolvedValueOnce(connectResponse)
+        .mockResolvedValueOnce(list([folder('1', '5 A'), folder('2', '5 B')]));
+      mockClient.get.mockImplementation((url: string) =>
+        Promise.resolve(url === 'workspaces' ? noWorkspaces : list([folder('3', '5-00 X')]))
+      );
+      await expect(svc.findWorkspace('5')).rejects.toThrow(
+        'Meer dan één zaakmap gevonden voor 5: 1, 2.'
+      );
+    });
+
+    it('is not searched for with a number that holds search characters', async () => {
+      mockClient.post.mockResolvedValueOnce(connectResponse);
+      mockClient.get.mockResolvedValueOnce(noWorkspaces);
+      await expect(svc.findWorkspace('2*,3')).resolves.toBeNull();
+      expect(mockClient.post).toHaveBeenCalledTimes(1); // connect only
+    });
+
+    it('is used by ensureWorkspace instead of creating a workspace', async () => {
+      mockClient.post
+        .mockResolvedValueOnce(connectResponse)
+        .mockResolvedValueOnce(list([folder('3317829', '28103 Houtribweg E-A6')]));
+      mockClient.get
+        .mockResolvedValueOnce(noWorkspaces)
+        .mockResolvedValueOnce(list([folder('3317832', '28103-00 Verkenningen')]));
+      await expect(svc.ensureWorkspace('28103', 'Houtribweg')).resolves.toEqual({
+        workspaceId: '3317829',
+        workspaceName: '28103 Houtribweg E-A6',
+        created: false,
+      });
+      expect(mockClient.post).toHaveBeenCalledTimes(2); // connect and search, no create
     });
   });
 
@@ -438,7 +576,7 @@ describe('EdocsService — live mode', () => {
     });
 
     it('never matches a longer project number: RIP21-TEST is not RIP21-TEST001', async () => {
-      mockClient.post.mockResolvedValueOnce(connectResponse);
+      mockClient.post.mockResolvedValueOnce(connectResponse).mockResolvedValueOnce(noCaseFolder);
       mockClient.get.mockResolvedValueOnce(
         page([
           { id: 1, DOCNAME: 'RIP21-TEST001' },
@@ -449,7 +587,7 @@ describe('EdocsService — live mode', () => {
     });
 
     it('returns null when no workspace is named after the project', async () => {
-      mockClient.post.mockResolvedValueOnce(connectResponse);
+      mockClient.post.mockResolvedValueOnce(connectResponse).mockResolvedValueOnce(noCaseFolder);
       mockClient.get.mockResolvedValueOnce(page(ALL));
       await expect(svc.findWorkspace('ZZZ-NO-SUCH-PROJECT')).resolves.toBeNull();
     });
@@ -1061,10 +1199,11 @@ describe('EdocsService — per-user sessions', () => {
     it('names the person as author of a workspace they create', async () => {
       mockClient.post
         .mockResolvedValueOnce(userConnectResponse('GORTS01'))
+        .mockResolvedValueOnce(noCaseFolder)
         .mockResolvedValueOnce({ data: { data: { id: 'ws-p' } } });
       mockClient.get.mockResolvedValueOnce({ data: { data: { list: [] } } });
       await userClient('a').ensureWorkspace('P-1', 'Mine');
-      const createBody = mockClient.post.mock.calls[1][1].data;
+      const createBody = mockClient.post.mock.calls[2][1].data;
       expect(createBody).toMatchObject({ AUTHOR_ID: 'GORTS01', TYPIST_ID: 'GORTS01' });
     });
 
