@@ -7,6 +7,7 @@ export * from './types/api.types';
 export * from './types/auth.types';
 export * from './types/operaton.types';
 export * from './types/tenant.types';
+export * from './types/infra-zaakmap.types';
 export * from './types/pa.types';
 export * from './types/pa-scoring';
 export * from './types/pa-geo';
