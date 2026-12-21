@@ -97,7 +97,12 @@ export const INFRA_MODES: InfraModeConfig[] = [
   },
 ];
 
+/** Hand-rendered in Beheer's rail like Faseladder; also opened from the ⌘K palette. */
+export const ZAAKMAP_SECTION_ID = 'zaakmap-sjabloon';
+
 export function findModeForSection(sectionId: string): InfraModeId | null {
+  // Without this, opening it from another mode would fall back to Faseladder.
+  if (sectionId === ZAAKMAP_SECTION_ID) return 'beheer';
   for (const m of INFRA_MODES) {
     for (const g of m.groups) if (g.items.some((i) => i.id === sectionId)) return m.id;
   }

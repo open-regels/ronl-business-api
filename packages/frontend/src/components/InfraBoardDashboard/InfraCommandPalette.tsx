@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getMockPortfolio, liveProjectRows } from '../../pages/infra-board/infra-board.data';
 import { useRipActiveAcrossPhases, useRipCompletedAcrossPhases } from '../../services/infra.api';
-import type { InfraModeId } from '../../pages/infra-board/modes.config';
+import { ZAAKMAP_SECTION_ID, type InfraModeId } from '../../pages/infra-board/modes.config';
 import type { ProjectRef } from '../../pages/InfraBoardDashboard';
 
 interface Props {
@@ -9,10 +9,13 @@ interface Props {
   onClose: () => void;
   onSelectView: (mode: InfraModeId) => void;
   onSelectProject: (ref: ProjectRef) => void;
+  /** A section of Beheer that has its own entry. */
+  onSelectSection: (sectionId: string) => void;
 }
 
 type Hit =
   | { kind: 'view'; id: InfraModeId; label: string; tag: string }
+  | { kind: 'section'; id: string; label: string; tag: string }
   | { kind: 'project'; ref: ProjectRef; label: string; tag: string };
 
 export default function InfraCommandPalette({
@@ -20,6 +23,7 @@ export default function InfraCommandPalette({
   onClose,
   onSelectView,
   onSelectProject,
+  onSelectSection,
 }: Props) {
   const [q, setQ] = useState('');
   const [hi, setHi] = useState(0);
@@ -34,6 +38,12 @@ export default function InfraCommandPalette({
       { kind: 'view', id: 'mijn-dag', label: 'Mijn dag', tag: 'weergave' },
       { kind: 'view', id: 'portfolio', label: 'Portfolio', tag: 'weergave' },
       { kind: 'view', id: 'beheer', label: 'Beheer · Faseladder', tag: 'weergave' },
+      {
+        kind: 'section',
+        id: ZAAKMAP_SECTION_ID,
+        label: 'Beheer · Zaakmap-sjabloon',
+        tag: 'weergave',
+      },
     ];
     // The same rows the portfolio shows, running and waiting alike, opened the
     // same way: by number and instance.
@@ -72,6 +82,7 @@ export default function InfraCommandPalette({
 
   const choose = (h: Hit) => {
     if (h.kind === 'view') onSelectView(h.id);
+    else if (h.kind === 'section') onSelectSection(h.id);
     else onSelectProject(h.ref);
     onClose();
   };

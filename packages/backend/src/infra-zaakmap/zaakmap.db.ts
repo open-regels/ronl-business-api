@@ -102,6 +102,21 @@ export async function huidigSjabloon(tenantId: string): Promise<ZaakmapSjabloonH
   );
 }
 
+/** One saved version; version 1 is the structure the template started from. */
+export async function sjabloonVersie(
+  tenantId: string,
+  versie: number
+): Promise<ZaakmapSjabloonHuidig | null> {
+  return naarSjabloon(
+    await db.oneOrNone<SjabloonRij>(
+      `SELECT versie, structuur, door, opmerking, created_at
+         FROM infra_zaakmap_sjabloon_versies
+        WHERE tenant_id = $1 AND versie = $2`,
+      [tenantId, versie]
+    )
+  );
+}
+
 /** Newest first. */
 export async function sjabloonVersies(tenantId: string): Promise<ZaakmapSjabloonVersie[]> {
   const rijen = await db.any<VersieRij>(

@@ -666,6 +666,62 @@ describe('businessApi.rip', () => {
   });
 });
 
+describe('businessApi.rip case folder template', () => {
+  const structuur = { mappen: [], sjablonen: [] };
+
+  it('fetches the current version, or the one asked for', async () => {
+    server.use(
+      http.get('*/rip/zaakmap-sjabloon', () => HttpResponse.json({ success: true, data: 'nu' })),
+      http.get('*/rip/zaakmap-sjabloon/versies/1', () =>
+        HttpResponse.json({ success: true, data: 'v1' })
+      )
+    );
+    expect(await businessApi.rip.zaakmapSjabloon()).toEqual({ success: true, data: 'nu' });
+    expect(await businessApi.rip.zaakmapSjabloon(1)).toEqual({ success: true, data: 'v1' });
+  });
+
+  it('saves with the version it was based on, and keeps the item a refusal names', async () => {
+    let body: unknown;
+    server.use(
+      http.post('*/rip/zaakmap-sjabloon', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(
+          { status: 422, title: 'x', detail: 'Code 11 komt vaker voor.', code: 'C', item: 'f11' },
+          { status: 422 }
+        );
+      })
+    );
+    expect(await businessApi.rip.bewaarZaakmapSjabloon(structuur, 3)).toMatchObject({
+      success: false,
+      error: { code: 'C', message: 'Code 11 komt vaker voor.' },
+      item: 'f11',
+    });
+    expect(body).toEqual({ structuur, basisVersie: 3 });
+
+    server.use(
+      http.post('*/rip/zaakmap-sjabloon', () => HttpResponse.json({ success: true, data: 'v4' }))
+    );
+    expect(await businessApi.rip.bewaarZaakmapSjabloon(structuur, 3)).toMatchObject({
+      success: true,
+    });
+  });
+
+  it('returns a refusal to read, and throws without an answer', async () => {
+    server.use(
+      http.get('*/rip/zaakmap-sjabloon', () =>
+        HttpResponse.json({ status: 404, title: 'x', detail: 'y', code: 'Z' }, { status: 404 })
+      )
+    );
+    expect(await businessApi.rip.zaakmapSjabloon()).toMatchObject({ error: { code: 'Z' } });
+    server.use(
+      http.get('*/rip/zaakmap-sjabloon', () => HttpResponse.error()),
+      http.post('*/rip/zaakmap-sjabloon', () => HttpResponse.error())
+    );
+    await expect(businessApi.rip.zaakmapSjabloon()).rejects.toThrow();
+    await expect(businessApi.rip.bewaarZaakmapSjabloon(structuur, 1)).rejects.toThrow();
+  });
+});
+
 describe('businessApi.admin', () => {
   it('auditLogs defaults to limit=50 offset=0', async () => {
     let url = '';

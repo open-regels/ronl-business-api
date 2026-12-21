@@ -1,12 +1,13 @@
 import type { KeycloakUser } from '@ronl/shared';
 import type { InfraModeId } from '../../pages/infra-board/modes.config';
-import { phaseCodeFromSectionId } from '../../pages/infra-board/modes.config';
+import { phaseCodeFromSectionId, ZAAKMAP_SECTION_ID } from '../../pages/infra-board/modes.config';
 import type { ProjectRef } from '../../pages/InfraBoardDashboard';
 import type { TenantConfig } from '../../services/tenant';
 import MijnDag from './MijnDag';
 import Portfolio from './Portfolio';
 import ProjectDetail from './ProjectDetail';
 import PhaseDetail from './PhaseDetail';
+import ZaakmapSjabloonPagina from './ZaakmapSjabloonPagina';
 import { getMockUpdates } from '../../pages/infra-board/infra-board.data';
 import { INFRA_PROCESS_KEYS } from '../../services/infra.api';
 
@@ -58,6 +59,8 @@ interface Props {
   onGotoPortfolio: () => void;
   onOpenPhase: (phaseCode: string) => void;
   onBackToFaseladder: () => void;
+  /** The open section has changes that leaving it would lose. */
+  onUnsavedChange?: (unsaved: boolean) => void;
 }
 
 export default function InfraSectionRouter(p: Props) {
@@ -73,6 +76,9 @@ export default function InfraSectionRouter(p: Props) {
   }
   if (p.mode === 'portfolio') {
     return <Portfolio onOpenProject={p.onOpenProject} />;
+  }
+  if (section === ZAAKMAP_SECTION_ID) {
+    return <ZaakmapSjabloonPagina user={user} onUnsavedChange={p.onUnsavedChange} />;
   }
   // Beheer — reuse the existing V1 components verbatim, wrapped in the
   // same v2-main-pad padding that CaseworkerDashboardV2 applies.
