@@ -9,6 +9,7 @@ import type { ZaakmapKeuze, ZaakmapStructuur } from '@ronl/shared';
 import { jwtMiddleware } from '@auth/jwt.middleware';
 import { auditLog } from '@middleware/audit.middleware';
 import { tenantMiddleware } from '@middleware/tenant.middleware';
+import { config } from '@utils/config';
 import { createLogger } from '@utils/logger';
 import { sendProblem } from '@utils/problem';
 import { valideerStructuur } from '@/infra-zaakmap/structuur';
@@ -93,7 +94,7 @@ router.get(
   handler(async (req, res, tenantId) => {
     const sjabloon = await huidigSjabloon(tenantId);
     if (!sjabloon) return geenSjabloon(req, res);
-    res.json({ success: true, data: sjabloon });
+    res.json({ success: true, data: { ...sjabloon, gesimuleerd: config.edocs.stubMode } });
   })
 );
 

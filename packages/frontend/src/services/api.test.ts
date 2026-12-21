@@ -706,6 +706,39 @@ describe('businessApi.rip case folder template', () => {
     });
   });
 
+  it("records and reads a project's choice, with the number escaped", async () => {
+    const gezien: unknown[] = [];
+    server.use(
+      http.put('*/rip/zaakmap/:nr', async ({ request, params }) => {
+        gezien.push(params.nr, await request.json());
+        return HttpResponse.json({ success: true, data: 'p' });
+      }),
+      http.get('*/rip/zaakmap/:nr', ({ params }) => {
+        gezien.push(params.nr);
+        return HttpResponse.json({ success: true, data: 'p' });
+      })
+    );
+    const keuze = { keuze: 'bestaand', bestaandId: '77' } as const;
+    expect(await businessApi.rip.kiesZaakmap('24/1', keuze)).toEqual({ success: true, data: 'p' });
+    expect(await businessApi.rip.zaakmapProject('24/1')).toEqual({ success: true, data: 'p' });
+    expect(gezien).toEqual(['24/1', keuze, '24/1']);
+  });
+
+  it("returns a refusal about a project's choice, and throws without an answer", async () => {
+    const weigering = () =>
+      HttpResponse.json({ status: 409, title: 'x', detail: 'y', code: 'Z' }, { status: 409 });
+    server.use(http.put('*/rip/zaakmap/:nr', weigering), http.get('*/rip/zaakmap/:nr', weigering));
+    const keuze = { keuze: 'sjabloon' } as const;
+    expect(await businessApi.rip.kiesZaakmap('1', keuze)).toMatchObject({ error: { code: 'Z' } });
+    expect(await businessApi.rip.zaakmapProject('1')).toMatchObject({ error: { code: 'Z' } });
+    server.use(
+      http.put('*/rip/zaakmap/:nr', () => HttpResponse.error()),
+      http.get('*/rip/zaakmap/:nr', () => HttpResponse.error())
+    );
+    await expect(businessApi.rip.kiesZaakmap('1', keuze)).rejects.toThrow();
+    await expect(businessApi.rip.zaakmapProject('1')).rejects.toThrow();
+  });
+
   it('returns a refusal to read, and throws without an answer', async () => {
     server.use(
       http.get('*/rip/zaakmap-sjabloon', () =>

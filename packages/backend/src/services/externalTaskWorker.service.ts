@@ -4,6 +4,8 @@ import { createLogger } from '@utils/logger';
 import { getErrorMessage } from '@utils/errors';
 import { operatonBasicAuth } from '@utils/operaton-auth';
 import { edocsService } from '@services/edocs.service';
+import { leesProject, legProjectResultaatVast } from '@/infra-zaakmap/zaakmap.db';
+import type { ZaakmapProject, ZaakmapStatus } from '@ronl/shared';
 import { operatonService } from '@services/operaton.service';
 import { edocsAuthorFrom } from '@services/edocs-author';
 import { renderTemplate } from '@services/document/renderTemplate';
@@ -70,12 +72,14 @@ interface FetchAndLockRequest {
  *     Writes: edocsWorkspaceId, edocsWorkspaceName, edocsWorkspaceCreated
  *
  *   rip-edocs-projectmap (R2.1 "Aanmaken projectmap eDOCS")
- *     Reads:  projectNumber, projectName
+ *     Reads:  projectNumber, projectName, zaakmapKeuze, municipality
  *     Writes: edocsWorkspaceId ('' when there is none), edocsWorkspaceName,
  *             edocsWorkspaceCreated, edocsWorkspaceError (only on failure)
  *     Like rip-edocs-workspace, but never fails the task: creating a
  *     workspace still 500s on the DM server, and a project without one has
  *     to be able to go on. Linking then says there is no projectmap.
+ *     With zaakmapKeuze set, the case folder is the one chosen at the start
+ *     (infra_zaakmap_project), and the outcome is recorded there too.
  *
  *   rip-relatics-workspace (simulated — no real Relatics integration yet)
  *     Reads:  projectNumber, projectName
@@ -103,6 +107,13 @@ function projectmapFailureReason(error: unknown, projectNumber: string, message:
     return `Geen projectmap gevonden voor ${projectNumber}; eDOCS weigerde er een aan te maken${status}.`;
   }
   return `Projectmap zoeken in eDOCS mislukt: ${message}`;
+}
+
+interface ZaakmapUitkomst {
+  edocsMapId: string | null;
+  naam: string;
+  status: ZaakmapStatus;
+  melding: string | null;
 }
 
 export class ExternalTaskWorker {
@@ -186,7 +197,7 @@ export class ExternalTaskWorker {
         {
           topicName: 'rip-edocs-projectmap',
           lockDuration: this.lockDuration,
-          variables: ['projectNumber', 'projectName'],
+          variables: ['projectNumber', 'projectName', 'zaakmapKeuze', 'municipality'],
         },
         {
           topicName: 'rip-relatics-workspace',
@@ -329,6 +340,21 @@ export class ExternalTaskWorker {
     });
     if (!projectNumber) return none('Geen projectnummer bekend.');
     try {
+      const tenantId = String(task.variables['municipality']?.value ?? '');
+      const project =
+        task.variables['zaakmapKeuze']?.value && tenantId
+          ? await leesProject(tenantId, projectNumber)
+          : null;
+      if (project) {
+        const zaakmap = await this.zaakmapVan(project, projectName || projectNumber);
+        await this.legZaakmapVast(tenantId, projectNumber, zaakmap);
+        if (!zaakmap.edocsMapId) return none(zaakmap.melding ?? '');
+        return {
+          edocsWorkspaceId: { value: zaakmap.edocsMapId, type: 'String' },
+          edocsWorkspaceName: { value: zaakmap.naam, type: 'String' },
+          edocsWorkspaceCreated: { value: zaakmap.status === 'aangemaakt', type: 'Boolean' },
+        };
+      }
       const result = await edocsService.ensureWorkspace(
         projectNumber,
         projectName || projectNumber
@@ -347,6 +373,69 @@ export class ExternalTaskWorker {
         error: message,
       });
       return none(projectmapFailureReason(error, projectNumber, message).slice(0, 500));
+    }
+  }
+
+  /** The case folder the project chose at the start, or why it goes on without one. */
+  private async zaakmapVan(project: ZaakmapProject, projectName: string): Promise<ZaakmapUitkomst> {
+    const { projectNummer, structuur } = project;
+    const bekend = project.edocsMapId ?? project.bestaandId;
+    if (bekend) {
+      // Checked when it was chosen. The name is only shown, so eDOCS failing
+      // to give it, or the service account not seeing it, changes nothing.
+      const map = await edocsService.findFolder(bekend).catch(() => null);
+      return {
+        edocsMapId: bekend,
+        naam: map?.name ?? bekend,
+        status: project.edocsMapId ? project.status : 'gekoppeld',
+        melding: project.melding,
+      };
+    }
+    const zonder = (melding: string): ZaakmapUitkomst => ({
+      edocsMapId: null,
+      naam: '',
+      status: 'zonder-map',
+      melding: melding.slice(0, 500),
+    });
+    if (!structuur) return zonder('Bij dit project is geen mapstructuur bewaard.');
+    try {
+      const map = await edocsService.ensureCaseFolder(projectNummer, projectName, structuur);
+      if (!map) {
+        return zonder(
+          `Geen zaakmap gevonden voor ${projectNummer}; mappen aanmaken in eDOCS kan nog niet.`
+        );
+      }
+      return {
+        edocsMapId: map.workspaceId,
+        naam: map.workspaceName,
+        status: map.created ? 'aangemaakt' : 'gevonden',
+        melding: map.gesimuleerd
+          ? `Gesimuleerd: ${structuur.mappen.length - 1} mappen, niet in eDOCS aangemaakt.`
+          : null,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn('rip-edocs-projectmap: no case folder, continuing without', {
+        projectNumber: projectNummer,
+        error: message,
+      });
+      return zonder(`Zaakmap zoeken in eDOCS mislukt: ${message}`);
+    }
+  }
+
+  /** For the project's own record; the process already has what it needs. */
+  private async legZaakmapVast(
+    tenantId: string,
+    projectNumber: string,
+    { edocsMapId, status, melding }: ZaakmapUitkomst
+  ): Promise<void> {
+    try {
+      await legProjectResultaatVast(tenantId, projectNumber, { edocsMapId, status, melding });
+    } catch (error) {
+      logger.error('rip-edocs-projectmap: outcome not recorded on the project', {
+        projectNumber,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 

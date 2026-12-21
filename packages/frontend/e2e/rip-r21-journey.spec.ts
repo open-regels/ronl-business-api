@@ -638,7 +638,7 @@ test.describe('RIP fase 1 (R2.1)', () => {
     // branches ever converge, rather than turning into a strict-mode violation
     // in whichever run happens to hit that state.
     const startForm = page.locator('.pb-new-project');
-    const startButton = page.locator('.pb-new-project + button');
+    const startButton = page.locator('.zm-startblock + button');
     await expect(startForm).toBeVisible();
     // A structural locator, so assert what it found before clicking it: if the
     // markup ever moves the button out from beside the form, this fails naming
@@ -650,6 +650,8 @@ test.describe('RIP fase 1 (R2.1)', () => {
     // an unnamed instance renders an em dash and a generic state label.
     await startForm.getByLabel('Projectnummer').fill(PROJECT_NUMBER);
     await startForm.getByLabel('Projectnaam').fill(PROJECT_NAME);
+    // The case folder block: the template unless something else is chosen.
+    await expect(page.locator('.zm-startblock .zm-chip')).toBeVisible();
     await expect(startButton).toBeEnabled();
 
     const started = page.waitForResponse(

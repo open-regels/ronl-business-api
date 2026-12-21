@@ -17,6 +17,7 @@ export type PageName =
   | 'caseworker v2'
   | 'infra-board'
   | 'infra-board zaakmap-sjabloon'
+  | 'infra-board r2.1 starten'
   | 'woo'
   | 'pa-cockpit'
   | 'caseworker v2 heusden';
@@ -39,6 +40,7 @@ export const BASELINE: Record<PageName, KnownFinding[]> = {
   'caseworker v2': [{ rule: 'color-contrast', target: '.v2-key', reason: KEY_HINT }],
   'infra-board': [{ rule: 'color-contrast', target: '.v2-key', reason: KEY_HINT }],
   'infra-board zaakmap-sjabloon': [{ rule: 'color-contrast', target: '.v2-key', reason: KEY_HINT }],
+  'infra-board r2.1 starten': [{ rule: 'color-contrast', target: '.v2-key', reason: KEY_HINT }],
   woo: [{ rule: 'color-contrast', target: '.v2-key', reason: KEY_HINT }],
   'pa-cockpit': [{ rule: 'color-contrast', target: '.pac-key', reason: KEY_HINT }],
   'caseworker v2 heusden': [
