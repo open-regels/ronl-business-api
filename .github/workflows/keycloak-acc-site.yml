@@ -1,0 +1,136 @@
+name: Keycloak ACC site
+
+# Checks deployment/keycloak-acc/ (#578): the compose project, and the Caddy
+# site file with the admin gate (#551) as CPRMV's Caddy on vm-cprmv-acc loads
+# it. The site file is validated against CPRMV's acc Caddyfile and the Caddy
+# image CPRMV pins, fetched at run time, never copied: CPRMV's acc branch can
+# change underneath an unchanged file here, so this also runs daily, and a
+# failing daily run opens an issue.
+on:
+  schedule:
+    # 05:41 UTC, daily. Off the hour, like the other daily checks, because
+    # GitHub queues scheduled workflows at the top of it.
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/keycloak-acc-site.yml'
+      - 'deployment/keycloak-acc/**'
+      - 'config/keycloak/ronl-realm.json'
+  push:
+    branches: [acc, main]
+    paths:
+      - '.github/workflows/keycloak-acc-site.yml'
+      - 'deployment/keycloak-acc/**'
+      - 'config/keycloak/ronl-realm.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Not "audit": that is zizmor.yml's required check, and required checks
+  # match by name (see dependency-audit.yml).
+  keycloak-acc-site:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # To open, update and close the tracking issue below, on a scheduled run.
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out CPRMV's acc branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: open-regels/cprmv
+          ref: acc
+          path: cprmv
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # An exact literal, like upstream-certs.yml; Renovate maintains it.
+          node-version: '24.23.0'
+
+      - name: Validate the site file with CPRMV's Caddyfile and Caddy image
+        id: validate
+        run: |
+          {
+            echo "### Checked against CPRMV acc"
+            echo "Commit: \`$(git -C cprmv rev-parse HEAD)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          sh deployment/keycloak-acc/test/validate-with-cprmv.sh "$PWD/cprmv" | tee validate.log
+          grep '^caddy_image=' validate.log >> "$GITHUB_OUTPUT"
+          grep '^caddy_image=' validate.log | sed 's/^caddy_image=/Caddy image: `/; s/$/`/' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test the compose project
+        if: ${{ always() }}
+        run: node --test deployment/keycloak-acc/test/compose.test.mjs
+
+      - name: Start the harness
+        id: harness
+        if: ${{ always() && steps.validate.outputs.caddy_image != '' }}
+        env:
+          CADDY_IMAGE: ${{ steps.validate.outputs.caddy_image }}
+        run: docker compose -p kcacc -f deployment/keycloak-acc/test/docker-compose.yml up -d
+
+      - name: Check the admin gate, sign-in, static files and headers
+        if: ${{ always() && steps.harness.outcome == 'success' }}
+        run: sh deployment/keycloak-acc/test/check-site.sh
+
+      - name: Harness logs
+        if: ${{ failure() && steps.harness.outcome != 'skipped' }}
+        env:
+          CADDY_IMAGE: ${{ steps.validate.outputs.caddy_image }}
+        run: docker compose -p kcacc -f deployment/keycloak-acc/test/docker-compose.yml logs --tail 100
+
+      - name: Stop the harness
+        if: ${{ always() && steps.harness.outcome != 'skipped' }}
+        env:
+          CADDY_IMAGE: ${{ steps.validate.outputs.caddy_image }}
+        run: docker compose -p kcacc -f deployment/keycloak-acc/test/docker-compose.yml down -v
+
+      - name: Open, update or close the tracking issue
+        if: ${{ always() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+          TITLE: 'Keycloak ACC site file no longer fits CPRMV acc'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          existing=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq "[.[] | select(.title == \"$TITLE\")] | .[0].number // empty")
+          {
+            echo "Opened by the daily Keycloak ACC site check on $(date -u '+%Y-%m-%d %H:%M UTC')."
+            echo
+            echo "\`deployment/keycloak-acc/keycloak-acc.caddy\` failed against CPRMV's \`acc\` branch:"
+            echo "its Caddyfile, its Caddy image, or the gate harness. The VM loads this file into CPRMV's"
+            echo "Caddy, so a reload there may now fail. See the run, and"
+            echo "\`deployment/keycloak-acc/README.md\`."
+            echo
+            echo "Run: $RUN_URL"
+          } > body.md
+          if [ "$JOB_STATUS" = "success" ]; then
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "The site file fits CPRMV acc again as of $(date -u '+%Y-%m-%d'). Closing. Run: $RUN_URL"
+              gh issue close "$existing"
+              echo "Closed #$existing"
+            else
+              echo "Clean, and no open issue to close."
+            fi
+          else
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file body.md
+              echo "Updated #$existing"
+            else
+              gh issue create --title "$TITLE" --body-file body.md --label bug
+              echo "Opened a new issue"
+            fi
+          fi
