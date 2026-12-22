@@ -105,7 +105,7 @@ curl -s https://acc.keycloak.open-regels.nl/deploy-status.json | jq
 ```
 
 `.github/workflows/keycloak-acc-status.yml` reads it daily and opens an issue when something is
-off. On the VM: `journalctl -u keycloak-acc-reconcile.service -n 50`.
+off. On the VM: `sudo journalctl -u keycloak-acc-reconcile.service -n 50`.
 
 | `state`                        | Meaning                                                                                                        | What to do                                                                |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -241,7 +241,7 @@ curl -s https://acc.keycloak.open-regels.nl/deploy-status.json | jq '{state, hol
 # New VM
 sudo rm /opt/keycloak-acc/hold
 sudo systemctl start keycloak-acc-reconcile.service    # or wait for the timer
-journalctl -u keycloak-acc-reconcile.service -n 20
+sudo journalctl -u keycloak-acc-reconcile.service -n 20
 sudo ls -l /opt/keycloak-acc/backups                   # the dump of this first run
 ```
 

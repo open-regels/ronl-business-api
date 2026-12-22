@@ -48,4 +48,4 @@ install -D -m 0644 "$here/keycloak-acc-reconcile.timer" "$p/etc/systemd/system/k
 
 systemctl daemon-reload
 systemctl enable --now keycloak-acc-reconcile.timer
-echo "installed; the first run follows within about a minute: journalctl -u keycloak-acc-reconcile.service"
+echo "installed; the first run follows within about a minute: sudo journalctl -u keycloak-acc-reconcile.service"

@@ -273,7 +273,9 @@ verify() {
     say "compose does not report keycloak-acc and keycloak-acc-postgres healthy"
     return 1
   fi
-  if ! body=$(curl -fsS --max-time 10 "$health_url" 2>>"$work/out"); then
+  # As Caddy sends it: Keycloak (KC_PROXY edge) names an http:// issuer to a
+  # request without it, as one straight to 127.0.0.1:8081 is.
+  if ! body=$(curl -fsS --max-time 10 -H 'X-Forwarded-Proto: https' "$health_url" 2>>"$work/out"); then
     say "GET $health_url failed"
     return 1
   fi
@@ -421,7 +423,7 @@ attempt() {
     rc=0
     compose "$r" "$@" >>"$work/out" 2>&1 || rc=$?
     if [ "$rc" -ne 0 ]; then
-      say "compose up of $r failed (exit $rc); its output is in the journal (journalctl -u keycloak-acc-reconcile)"
+      say "compose up of $r failed (exit $rc); its output is in the journal (sudo journalctl -u keycloak-acc-reconcile)"
       return 1
     fi
     set -- "$r"
