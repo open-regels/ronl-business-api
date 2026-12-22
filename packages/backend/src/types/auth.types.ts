@@ -12,6 +12,8 @@ export interface JWTPayload {
   exp: number;
   iat: number;
   jti?: string;
+  /** Keycloak's token type: Bearer for an access token, ID for an ID token (#482). */
+  typ?: string;
   azp?: string;
   municipality: string;
   organisation_type: OrganisationType;
