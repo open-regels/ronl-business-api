@@ -52,7 +52,17 @@ compose)
   done
   rel=$(basename "$(dirname "$file")")
   case " $* " in
+  *" pull "*)
+    if [ -e "$STUB_DIR/pull_fails_$rel" ]; then
+      echo "Error response from daemon: Get https://quay.io/v2/: net/http: TLS handshake timeout" >&2
+      exit 1
+    fi
+    ;;
   *" up "*)
+    if [ -e "$STUB_DIR/up_prints_secret" ]; then
+      echo "failed to read .env: line 2: unterminated quoted value \"$(cat "$STUB_DIR/up_prints_secret")" >&2
+      exit 1
+    fi
     if [ -e "$STUB_DIR/up_fails_$rel" ]; then
       i=1
       while [ "$i" -le 25 ]; do

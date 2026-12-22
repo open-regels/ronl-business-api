@@ -5,6 +5,9 @@
 # call to $STUB_DIR/calls.log and are driven by files in $STUB_DIR:
 #   daemon_down              `docker info` fails (daemon not reachable)
 #   up_fails_<release>       `docker compose ... up` for <release> fails
+#   up_prints_secret         `docker compose ... up` fails, printing the file's
+#                            content as Compose prints a broken .env line
+#   pull_fails_<release>     `docker compose ... pull` for <release> fails
 #   ps_health                what `docker compose ps` reports (default: healthy
 #                            once something was brought up, else nothing)
 #   dump_fails, dump_empty   `docker exec ... pg_dump` fails, or writes nothing
@@ -81,6 +84,7 @@ release_of() {
 
 reconcile() { sh "$SCRIPT" "$@"; }
 st() { jq -r "$@" "$STATUS"; }
+state() { jq -r "$@" "$KCACC_ROOT/state.json"; }
 calls() { cat "$STUB_DIR/calls.log" 2>/dev/null || true; }
 ups() { calls | grep '^docker compose .* up ' || true; }
 dumps() { calls | grep '^docker exec .*pg_dump' || true; }
@@ -488,4 +492,133 @@ fail_next() {
   run reconcile adopt "$first"
   [ "$status" -eq 0 ]
   [ ! -e "$KCACC_ROOT/themes/ronl/login/new.ftl" ]
+}
+
+# --- Fixes from the final review (C1, C2, I1-I4, M1, M7) ---
+
+@test "a failed up that prints a secret does not publish it" {
+  deploy first
+  echo SECRET-MARKER-2 >"$STUB_DIR/up_prints_secret"
+  write_compose "" "" "" second
+  push second
+  run reconcile
+  [ "$status" -eq 0 ]
+  ! grep -q SECRET-MARKER "$STATUS"
+  ! grep -q SECRET-MARKER "$KCACC_ROOT/state.json"
+  case "$(st .last_attempt.error)" in *"compose up"*journal*) ;; *) false ;; esac
+  # The raw output goes to the journal (stderr) instead.
+  case "$output" in *SECRET-MARKER-2*) ;; *) false ;; esac
+}
+
+@test "a .env value that reaches a published string is redacted" {
+  deploy first
+  export KCACC_REPO_URL="$BATS_TEST_TMPDIR/SECRET-MARKER-1/missing.git"
+  run reconcile
+  [ "$status" -eq 0 ]
+  ! grep -q SECRET-MARKER-1 "$STATUS"
+  case "$(st .warning)" in *redacted*) ;; *) false ;; esac
+}
+
+@test "an unhealthy running release whose re-apply fails is neither rolled back nor held" {
+  write_compose "" "" "" first
+  deploy first
+  first=$REL
+  write_compose "$KC_REF2" "" "" second
+  deploy second
+  second=$REL
+  echo unhealthy >"$STUB_DIR/ps_health"
+  clear_calls
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ -z "$(ups | grep -v "releases/$second/")" ]
+  [ ! -e "$KCACC_ROOT/hold" ]
+  [ "$(st .running.release)" = "$second" ]
+  [ "$(state '.failed | length')" -eq 0 ]
+  [ "$(st .state)" = failed ]
+  [ "$(st .last_attempt.result)" = reapply-failed ]
+  rm "$STUB_DIR/ps_health"
+  run reconcile
+  [ "$(st .state)" = running ]
+  [ "$(st .running.release)" = "$second" ]
+}
+
+@test "a theme change while the running release is unhealthy waits, and is not marked failed" {
+  deploy first
+  first=$REL
+  echo unhealthy >"$STUB_DIR/ps_health"
+  echo x >"$WORK/keycloak-themes/ronl/login/new.ftl"
+  push theme
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ ! -e "$KCACC_ROOT/themes/ronl/login/new.ftl" ]
+  [ "$(state '.failed | length')" -eq 0 ]
+  [ "$(st .running.release)" = "$first" ]
+  [ "$(st .state)" != broken ]
+  rm "$STUB_DIR/ps_health"
+  run reconcile
+  [ "$(st .state)" = running ]
+  [ "$(st .running.release)" = "$REL" ]
+  [ -f "$KCACC_ROOT/themes/ronl/login/new.ftl" ]
+}
+
+@test "a theme change under start recreates Keycloak" {
+  write_compose "" "" start
+  deploy first
+  clear_calls
+  echo x >"$WORK/keycloak-themes/ronl/login/new.ftl"
+  push theme
+  run reconcile
+  [ "$(st .state)" = running ]
+  ups | grep -q -- '--force-recreate'
+}
+
+@test "a failed pull waits: no dump, no hold, not marked failed" {
+  deploy first
+  first=$REL
+  write_compose "$KC_REF2" "" "" second
+  push second
+  touch "$STUB_DIR/pull_fails_$REL"
+  clear_calls
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ -z "$(ups)" ]
+  [ -z "$(dumps)" ]
+  [ ! -e "$KCACC_ROOT/hold" ]
+  [ "$(state '.failed | length')" -eq 0 ]
+  [ "$(st .state)" = waiting ]
+  [ "$(st .running.release)" = "$first" ]
+  case "$(st .warning)" in "pull of"*) ;; *) false ;; esac
+  rm "$STUB_DIR/pull_fails_$REL"
+  run reconcile
+  [ "$(st .state)" = running ]
+  [ "$(st .running.release)" = "$REL" ]
+}
+
+@test "after a failure with an image change, a revert is refused until adopt" {
+  fail_next "$KC_REF2"
+  second=$REL
+  rm "$KCACC_ROOT/hold"
+  write_compose "" "" "" "revert"
+  push revert
+  clear_calls
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ -z "$(ups)" ]
+  [ -z "$(dumps)" ]
+  [ "$(st .state)" = failed ]
+  case "$(st .warning)" in *adopt*) ;; *) false ;; esac
+  # Forward, with the new Keycloak image, is allowed.
+  write_compose "$KC_REF2" "" "" "forward fix"
+  push "forward fix"
+  run reconcile
+  [ "$(st .state)" = running ]
+  [ "$(st .running.release)" = "$REL" ]
+}
+
+@test "adopt waits for a busy run, and says so when it gives up" {
+  deploy first
+  export KCACC_LOCK_WAIT=1
+  run sh -c "flock -n 9 && sh '$SCRIPT' adopt $REL" 9>"$KCACC_ROOT/reconcile.lock"
+  [ "$status" -eq 1 ]
+  case "$output" in *busy*) ;; *) false ;; esac
 }

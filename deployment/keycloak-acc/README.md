@@ -107,14 +107,16 @@ curl -s https://acc.keycloak.open-regels.nl/deploy-status.json | jq
 `.github/workflows/keycloak-acc-status.yml` reads it daily and opens an issue when something is
 off. On the VM: `journalctl -u keycloak-acc-reconcile.service -n 50`.
 
-| `state`                      | Meaning                                                            | What to do                                                                |
-| ---------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `running`                    | the release `acc` defines runs and is healthy                      | nothing                                                                   |
-| `waiting`                    | nothing deployed yet, or a fetch or the Docker daemon failed       | read `warning`                                                            |
-| `failed`                     | `acc`'s release failed; `last_attempt` says how; it is not retried | fix it in a new commit, or fix the VM and **retry** (below)               |
-| `failed`, with the hold file | it failed after an image change; nothing restored                  | **Recovering after an image change** (below)                              |
-| `broken`                     | the deploy failed and so did the restore; nothing is known to run  | look at `docker compose ps` and the logs; restore by hand, then **adopt** |
-| `held`                       | the hold file exists; the reconciler deploys and restores nothing  | finish the manual work, then remove the file                              |
+| `state`                        | Meaning                                                                                                        | What to do                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `running`                      | the release `acc` defines runs and is healthy                                                                  | nothing                                                                   |
+| `waiting`                      | nothing deployed yet, or a fetch, a pull or the Docker daemon failed; retried every run                        | read `warning`                                                            |
+| `failed`                       | `acc`'s release failed; `last_attempt` says how; it is not retried                                             | fix it in a new commit, or fix the VM and **retry** (below)               |
+| `failed`, `reapply-failed`     | the running release turned unhealthy and re-applying it failed; it is tried again every run, never rolled back | read the journal; the cause is usually on the VM (disk, Docker, `.env`)   |
+| `failed`, a theme change waits | the running release is unhealthy, so a theme change waits for it                                               | as `reapply-failed`                                                       |
+| `failed`, with the hold file   | it failed after an image change; nothing restored                                                              | **Recovering after an image change** (below)                              |
+| `broken`                       | the deploy failed and so did the restore; nothing is known to run                                              | look at `docker compose ps` and the logs; restore by hand, then **adopt** |
+| `held`                         | the hold file exists; the reconciler deploys and restores nothing                                              | finish the manual work, then remove the file                              |
 
 ### Hands off: the hold file
 
@@ -122,18 +124,21 @@ Before any manual work on Keycloak or its database (a restore, #566's upgrade st
 
 ```sh
 # New VM
-echo 'manual work: <what, who>' | sudo tee /opt/keycloak-acc/hold
+echo 'manual work: <what, with an issue number>' | sudo tee /opt/keycloak-acc/hold
 # ... the work ...
 sudo rm /opt/keycloak-acc/hold
 ```
 
 While the file exists a run only fetches and writes the status, with state `held` and the
-file's first line as `hold_reason`. A run already busy finishes first:
+file's first line as `hold_reason`. That line is **public** (it is in `deploy-status.json`):
+an issue number, no names or addresses. A run already busy finishes first:
 `systemctl is-active keycloak-acc-reconcile.service` says `inactive` when none is.
 
 ### Retry and adopt
 
-Both run as the reconciler's user, so its lock keeps them apart from the timer:
+Both run as the reconciler's user, so its lock keeps them apart from the timer. When a run is
+busy they wait up to five minutes for it, and otherwise stop with `a run is busy` and exit 1:
+nothing happened, run them again.
 
 ```sh
 # New VM
@@ -149,7 +154,9 @@ adopt, with the adopted release under `running`; a new commit, or a retry, ends 
 ### Recovering after an image change
 
 The status says `failed`, `running` is `null`, `previous` names the release that ran before,
-and the hold file names the dump taken just before the attempt:
+and the hold file names the dump taken just before the attempt. The new Keycloak may already
+have migrated the database, so the reconciler now refuses any release with other images than
+the failed one (its `warning` says so), until a release is adopted or deployed:
 
 ```sh
 # New VM
@@ -159,8 +166,11 @@ sudo ls -l /opt/keycloak-acc/backups /opt/keycloak-acc/releases
 
 Then either:
 
-- **Forward**: fix the cause in a new commit (for instance a setting), then
-  `sudo rm /opt/keycloak-acc/hold`. The next run deploys the new release, with a new dump.
+- **Forward**: fix the cause in a new commit that **keeps the new images** (for instance a
+  setting), then `sudo rm /opt/keycloak-acc/hold`. The next run deploys it, with a new dump.
+  **Never go back by reverting the image change in `acc`**: that would start the old Keycloak
+  on a database the new one may have migrated. The reconciler refuses it; going back is the
+  next procedure.
 - **Back**: restore the dump with the previous release. Keycloak stays stopped while the
   database is replaced:
 
@@ -180,7 +190,8 @@ sudo -u keycloak-acc /usr/local/lib/keycloak-acc/reconcile.sh adopt "$P"
 sudo rm /opt/keycloak-acc/hold
 ```
 
-Check sign-in, as under "Checks after the switch". Then revert or fix the failed change in `acc`.
+Check sign-in, as under "Checks after the switch". Then revert the failed change in `acc`: its
+release is the adopted one, so nothing more happens on the VM.
 
 ### Installing it
 

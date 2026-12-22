@@ -23,6 +23,7 @@
 #   KCACC_HEALTH_TIMEOUT        180  seconds `compose up --wait` may take
 #   KCACC_KEEP_DUMPS            5
 #   KCACC_INSTALLED_RECONCILER  /usr/local/lib/keycloak-acc/reconcile.sh
+#   KCACC_LOCK_WAIT             300  seconds retry and adopt wait for a busy run
 #
 # A release is the content of deployment/keycloak-acc/compose.yml and
 # keycloak-themes/ronl, not a commit: its id is the first 12 hex characters of
@@ -37,12 +38,20 @@
 # While $KCACC_ROOT/hold exists a run only fetches and writes the status: state
 # "held", the file's first line as the reason.
 #
+# The status is public. It carries only text this script writes; the output of
+# the commands it runs goes to stderr (the journal), and any .env value that
+# reaches a published string is replaced by [redacted].
+#
 # A failed deploy restores the release that ran before it, but only when that
 # cannot cross a schema migration: the Keycloak image reference is identical
 # and the PostgreSQL major version is the same. Otherwise nothing is restored,
 # and the run writes the hold file itself, naming the dump, so nothing starts
-# against a database that may be migrated until a person has looked. A failed
-# restore is "broken".
+# against a database that may be migrated until a person has looked; until a
+# release is adopted or deployed, a release with other images than the failed
+# one is refused. A failed restore is "broken". A running release that turns
+# unhealthy is re-applied, never rolled back: if that fails the state is
+# "failed" with last_attempt.result "reapply-failed", and the next run tries
+# again. A pull that fails leaves everything as it is ("waiting").
 #
 # Exit: 0, also when a deploy fails or the fetch fails (the status says so);
 #       non-zero only on its own errors; 2 on bad usage.
@@ -100,9 +109,11 @@ health_url=${KCACC_HEALTH_URL:-http://127.0.0.1:8081/realms/ronl/.well-known/ope
 issuer=${KCACC_ISSUER:-https://acc.keycloak.open-regels.nl/realms/ronl}
 health_timeout=${KCACC_HEALTH_TIMEOUT:-180}
 keep_dumps=${KCACC_KEEP_DUMPS:-5}
+lock_wait=${KCACC_LOCK_WAIT:-300}
 installed=${KCACC_INSTALLED_RECONCILER:-/usr/local/lib/keycloak-acc/reconcile.sh}
 case $health_timeout in '' | *[!0-9]*) usage ;; esac
 case $keep_dumps in '' | *[!0-9]*) usage ;; esac
+case $lock_wait in '' | *[!0-9]*) usage ;; esac
 
 dir=$root
 repo=$dir/repo
@@ -116,19 +127,42 @@ warning=""
 mkdir -p "$dir/releases" "$themes" "$backups" "${status_file%/*}"
 chmod 0700 "$backups"
 
-# Runs never overlap; a run that finds the lock held leaves quietly.
+# Runs never overlap; a run that finds the lock held leaves quietly. retry and
+# adopt, run by a person, wait for it instead, and say so when they give up.
 exec 9>"$dir/reconcile.lock"
-flock -n 9 || exit 0
+if [ "$cmd" = run ]; then
+  flock -n 9 || exit 0
+elif ! flock -w "$lock_wait" 9; then
+  echo "a run is busy and held the lock for ${lock_wait}s; $cmd did nothing, try again" >&2
+  exit 1
+fi
 
 rm -rf "$dir"/.run.* # left by a run that was killed; the lock is ours now
 work=$(mktemp -d "$dir/.run.XXXXXX")
-trap 'rm -rf "$work"' EXIT
+# $work/out collects the raw output of the commands run, for the journal only;
+# $work/msg the script's own messages, which may be published.
+: >"$work/out"
+: >"$work/msg"
+trap '[ -s "$work/out" ] && cat "$work/out" >&2; rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 
 [ -s "$state_file" ] ||
   echo '{"state":null,"target":null,"running":null,"previous":null,"failed":[],"last_attempt":null,"last_backup":null}' >"$state_file"
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# say <text>: a message of this script's own, which may be published.
+say() { printf '%s\n' "$*" >>"$work/msg"; }
+
+# secrets: the values in .env, as a JSON array, for redaction.
+secrets() {
+  if [ -r "$dir/.env" ]; then
+    sed -n 's/^[A-Za-z_][A-Za-z0-9_]*=//p' "$dir/.env" | sed "s/^[\"']//; s/[\"']\$//" |
+      jq -R -s 'split("\n") | map(select(length >= 4))'
+  else
+    echo '[]'
+  fi
+}
 
 # jget <filter>: a value from state.json, empty when null.
 jget() { jq -r "($1) // empty" "$state_file"; }
@@ -164,7 +198,8 @@ write_status() {
   fi
   reason=""
   [ -e "$hold" ] && reason=$(head -n 1 "$hold")
-  jq --arg at "$(now)" --arg w "$warning" --argjson m "$match" --arg h "$reason" '{
+  jq --arg at "$(now)" --arg w "$warning" --argjson m "$match" --arg h "$reason" \
+    --argjson secrets "$(secrets)" '{
     checked_at: $at,
     state: .state,
     hold_reason: (if .state == "held" then $h else null end),
@@ -175,7 +210,8 @@ write_status() {
     last_backup: .last_backup,
     reconciler: {commit: .target.commit, matches_repo: $m},
     warning: (if $w == "" then null else $w end)
-  }' "$state_file" >"$status_file.tmp"
+  } | walk(if type == "string" then reduce $secrets[] as $x (.; split($x) | join("[redacted]")) else . end)
+  ' "$state_file" >"$status_file.tmp"
   mv -f "$status_file.tmp" "$status_file"
 }
 
@@ -230,38 +266,41 @@ healthy() {
   done
 }
 
-# verify <release>: healthy, and the discovery document names the issuer.
-# Output goes to $work/out.
+# verify <release>: healthy, the discovery document names the issuer, and the
+# theme in place has login/theme.properties.
 verify() {
   if ! healthy "$1"; then
-    echo "compose does not report keycloak-acc and keycloak-acc-postgres healthy" >>"$work/out"
+    say "compose does not report keycloak-acc and keycloak-acc-postgres healthy"
     return 1
   fi
   if ! body=$(curl -fsS --max-time 10 "$health_url" 2>>"$work/out"); then
-    echo "GET $health_url failed" >>"$work/out"
+    say "GET $health_url failed"
     return 1
   fi
   got=$(printf '%s' "$body" | jq -r '.issuer // "null"' 2>/dev/null) || got=unreadable
   if [ "$got" != "$issuer" ]; then
-    echo "GET $health_url reports issuer $got, expected $issuer" >>"$work/out"
+    say "GET $health_url reports issuer $got, expected $issuer"
     return 1
   fi
   if [ ! -f "$themes/ronl/login/theme.properties" ]; then
-    echo "the theme has no login/theme.properties" >>"$work/out"
+    say "the theme has no login/theme.properties"
     return 1
   fi
 }
 
 # export_release <commit> <release>: compose.yml and themes/ronl of <commit>
-# into releases/<release>/. Output goes to $work/out.
+# into releases/<release>/.
 export_release() {
   rel=$dir/releases/$2
   rm -rf "$rel" "$work/x" && mkdir -p "$rel/themes" "$work/x" || return 1
-  git -C "$repo" archive -o "$work/release.tar" "$1" \
-    deployment/keycloak-acc/compose.yml keycloak-themes/ronl >>"$work/out" 2>&1 || return 1
-  tar -xf "$work/release.tar" -C "$work/x" >>"$work/out" 2>&1 || return 1
+  if ! git -C "$repo" archive -o "$work/release.tar" "$1" \
+    deployment/keycloak-acc/compose.yml keycloak-themes/ronl >>"$work/out" 2>&1 ||
+    ! tar -xf "$work/release.tar" -C "$work/x" >>"$work/out" 2>&1; then
+    say "export of $1 failed (output in the journal)"
+    return 1
+  fi
   if [ -L "$work/x/deployment/keycloak-acc/compose.yml" ] || [ -n "$(find "$work/x/keycloak-themes" -type l)" ]; then
-    echo "compose.yml or the theme in $1 holds a symlink" >>"$work/out"
+    say "compose.yml or the theme in $1 holds a symlink"
     return 1
   fi
   mv "$work/x/deployment/keycloak-acc/compose.yml" "$rel/compose.yml" &&
@@ -294,31 +333,31 @@ kc_command() {
 # restarts anything. Not when only the theme changed and Keycloak runs
 # start-dev, which does not cache themes.
 restart_needed() {
-  r=$(jget .running.release)
-  old=$dir/releases/$r/compose.yml
-  [ -n "$r" ] && [ -f "$old" ] || return 0
-  cmp -s "$old" "$dir/releases/$1/compose.yml" || return 0
-  [ "$(kc_command "$old")" != start-dev ]
+  rr=$(jget .running.release)
+  rf=$dir/releases/$rr/compose.yml
+  [ -n "$rr" ] && [ -f "$rf" ] || return 0
+  cmp -s "$rf" "$dir/releases/$1/compose.yml" || return 0
+  [ "$(kc_command "$rf")" != start-dev ]
 }
 
 # dump <release>: a dump of the database into backups/, before applying
 # <release>; refused when pg_dump fails or writes nothing. The newest
-# $keep_dumps are kept. Output goes to $work/out.
+# $keep_dumps are kept.
 dump() {
   f=$backups/$(date -u +%Y%m%dT%H%M%SZ)-before-$1.dump
   if ! (umask 077 && docker exec keycloak-acc-postgres pg_dump -U keycloak -Fc keycloak >"$f" 2>>"$work/out"); then
     rm -f "$f"
-    echo "database dump failed, nothing deployed" >>"$work/out"
+    say "database dump failed, nothing deployed (output in the journal)"
     return 1
   fi
   if [ ! -s "$f" ]; then
     rm -f "$f"
-    echo "database dump is empty, nothing deployed" >>"$work/out"
+    say "database dump is empty, nothing deployed"
     return 1
   fi
   jset --arg f "${f##*/}" --arg at "$(now)" '.last_backup = {file: $f, at: $at}'
   # shellcheck disable=SC2012 # names are ours: digits, letters, dashes
-  ls -1t "$backups"/*.dump | tail -n +"$((keep_dumps + 1))" | while read -r old; do rm -f "$old"; done
+  ls -1t "$backups"/*.dump | tail -n +"$((keep_dumps + 1))" | while read -r stale; do rm -f "$stale"; done
 }
 
 # pg_major <image ref>: the leading digits of the tag (16 in postgres:16-alpine@...).
@@ -361,19 +400,31 @@ link_current() {
 
 # attempt <release> <how>: put its theme in place and verify. <how> is `theme`
 # (nothing else), `restart` (dump the database first, then bring the release
-# up) or `reapply` (bring the same release up again: no dump, as nothing can
-# migrate, and the database may be what is down). Output goes to $work/out
-# (emptied first).
+# up), `recreate` (as restart, and recreate Keycloak even though compose.yml
+# did not change: under `start` Keycloak caches its theme) or `reapply` (bring
+# the same release up again: no dump, as nothing can migrate, and the database
+# may be what is down). Messages go to $work/msg (emptied first).
 attempt() {
-  : >"$work/out" || return 1
+  : >"$work/msg" || return 1
   touched=no
-  if [ "$2" = restart ]; then
-    dump "$1" || return 1
-  fi
+  case $2 in restart | recreate) dump "$1" || return 1 ;; esac
   touched=yes
-  install_theme "$1" >>"$work/out" 2>&1 || return 1
+  if ! install_theme "$1" >>"$work/out" 2>&1; then
+    say "putting the theme of $1 in place failed (output in the journal)"
+    return 1
+  fi
   if [ "$2" != theme ]; then
-    compose "$1" up -d --wait --wait-timeout "$health_timeout" --remove-orphans >>"$work/out" 2>&1 || return 1
+    set -- "$1" "$2" up -d --wait --wait-timeout "$health_timeout" --remove-orphans
+    [ "$2" = recreate ] && set -- "$@" --force-recreate keycloak-acc
+    r=$1
+    shift 2
+    rc=0
+    compose "$r" "$@" >>"$work/out" 2>&1 || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      say "compose up of $r failed (exit $rc); its output is in the journal (journalctl -u keycloak-acc-reconcile)"
+      return 1
+    fi
+    set -- "$r"
   fi
   verify "$1"
 }
@@ -389,44 +440,74 @@ record_running() {
       .previous = .running
       | .running = {release: $r, commit: $c, since: $at, images: $im}'
   fi
-  jset --arg r "$1" --arg at "$at" '.last_attempt = {release: $r, result: "deployed", at: $at, error: null}'
+  jset --arg r "$1" --arg at "$at" '.last_attempt = {release: $r, result: "deployed", at: $at, error: null} | del(.migration_risk)'
   link_current "$1"
   prune
 }
 
-# record_failure <release>: on the failed list, with the tail of $work/out.
+# record_failure <release>: on the failed list, with the script's messages.
 record_failure() {
-  jset --arg r "$1" --arg at "$(now)" --arg e "$(tail -n 20 "$work/out")" '
+  jset --arg r "$1" --arg at "$(now)" --arg e "$(tail -n 20 "$work/msg")" '
     .failed = (((.failed // []) - [$r]) + [$r])[-50:]
     | .last_attempt = {release: $r, result: "failed", at: $at, error: $e}'
 }
 
-# keep_running: while the target is not deployed, re-apply the running release
-# when it is unhealthy. Only a warning either way.
+# keep_running: re-apply the running release when it is unhealthy; never roll
+# back. A warning either way; fails when it is still not healthy.
 keep_running() {
-  r=$(jget .running.release)
-  [ -n "$r" ] || return 0
-  : >"$work/out"
-  verify "$r" && return 0
-  if attempt "$r" reapply; then
-    link_current "$r"
-    note="running release $r was unhealthy; re-applied it"
-  else
-    note="running release $r was unhealthy; re-applying it failed: $(tail -n 1 "$work/out")"
+  kr=$(jget .running.release)
+  [ -n "$kr" ] || return 0
+  : >"$work/msg"
+  verify "$kr" && return 0
+  if attempt "$kr" reapply; then
+    link_current "$kr"
+    warning="${warning:+$warning; }running release $kr was unhealthy; re-applied it"
+    return 0
   fi
-  warning="${warning:+$warning; }$note"
+  warning="${warning:+$warning; }running release $kr was unhealthy; re-applying it failed: $(tail -n 1 "$work/msg")"
+  return 1
 }
 
-# deploy <release> <commit> [reapply]: apply it.
+# same_risk <release>: whether <release> uses the images of the release whose
+# failure may have migrated the database (.migration_risk), or there is none.
+same_risk() {
+  k=$(jget .migration_risk.keycloak)
+  [ -n "$k" ] || return 0
+  f=$dir/releases/$1/compose.yml
+  [ "$(image_ref "$f" keycloak-acc)" = "$k" ] &&
+    [ "$(pg_major "$(image_ref "$f" keycloak-acc-postgres)")" = "$(jget .migration_risk.postgres_major)" ]
+}
+
+# deploy <release> <commit>: apply a release other than the running one.
 deploy() {
-  : >"$work/out"
-  if [ "${3:-}" = reapply ] && [ -f "$dir/releases/$1/compose.yml" ]; then
-    how=reapply
-  elif export_release "$2" "$1"; then
-    how=$(restart_needed "$1" && echo restart || echo theme)
-  else
+  : >"$work/msg"
+  if ! export_release "$2" "$1"; then
     record_failure "$1"
     finish failed
+  fi
+  old=$(jget .running.release)
+  if ! restart_needed "$1"; then
+    how=theme
+  elif [ -n "$old" ] && cmp -s "$dir/releases/$old/compose.yml" "$dir/releases/$1/compose.yml"; then
+    how=recreate
+  else
+    how=restart
+  fi
+  # After a failure that may have migrated the database, only the same images.
+  if ! same_risk "$1"; then
+    warning="release $1 would start other images than release $(jget .migration_risk.release), whose failed deploy may have migrated the database: restore the dump with the previous release and adopt it first (README, \"Recovering after an image change\")"
+    finish failed
+  fi
+  # A theme change waits until what runs is healthy: no failed entry.
+  if [ "$how" = theme ] && ! verify "$old"; then
+    keep_running || true
+    warning="${warning:+$warning; }the change to release $1 waits until release $old is healthy"
+    finish failed
+  fi
+  # Pull first: a registry that does not answer changes nothing.
+  if [ "$how" != theme ] && ! compose "$1" pull -q >>"$work/out" 2>&1; then
+    warning="pull of the images of release $1 failed, retried next run (output in the journal)"
+    finish waiting
   fi
   if attempt "$1" "$how"; then
     record_running "$1" "$2"
@@ -435,25 +516,18 @@ deploy() {
   record_failure "$1"
   # A failed dump stops the deploy before anything changed: nothing to restore.
   [ "$touched" = no ] && finish failed
-  old=$(jget .running.release)
   # A theme-only change: put the running release's theme back.
   if [ "$how" = theme ]; then
     if attempt "$old" theme; then
       jset '.last_attempt.result = "restored"'
       finish failed
     fi
-    warning="restore of the theme of $old failed: $(tail -n 1 "$work/out")"
+    warning="restore of the theme of $old failed: $(tail -n 1 "$work/msg")"
     jset '.previous = .running | .running = null'
     finish broken
   fi
-  # What to restore: the release that ran before this attempt, or, when the
-  # attempt was a re-apply of the running release, the one before that.
-  if [ -n "$old" ] && [ "$old" != "$1" ]; then
-    cand=$old
-  else
-    cand=$(jget .previous.release)
-    [ "$cand" != "$1" ] || cand=""
-  fi
+  # What to restore: the release that ran before this attempt.
+  cand=$old
   if [ -z "$cand" ]; then
     jset '.running = null'
     finish failed
@@ -461,30 +535,22 @@ deploy() {
   if ! safe_restore "$1" "$cand"; then
     b=$(jget .last_backup.file)
     printf 'deploy of release %s failed after an image change; nothing restored\ndump: %s\n' "$1" "${b:-none}" >"$hold"
+    f=$dir/releases/$1/compose.yml
+    jset --arg r "$1" --arg k "$(image_ref "$f" keycloak-acc)" \
+      --arg p "$(pg_major "$(image_ref "$f" keycloak-acc-postgres)")" \
+      '.migration_risk = {release: $r, keycloak: $k, postgres_major: $p}'
     warning="deploy of $1 failed after an image change: nothing restored, hold file written (dump ${b:-none}); see the runbook"
-    if [ "$cand" = "$old" ]; then
-      jset '.previous = .running | .running = null'
-    else
-      jset '.running = null'
-    fi
+    jset '.previous = .running | .running = null'
     finish failed
   fi
   if attempt "$cand" reapply; then
-    if [ "$cand" != "$old" ]; then
-      jset --arg at "$(now)" --argjson im "$(images "$cand")" '
-        .running = (.previous + {since: $at, images: $im}) | .previous = null'
-    fi
     jset '.last_attempt.result = "restored"'
     link_current "$cand"
     prune
     finish failed
   fi
-  warning="restore of $cand failed: $(tail -n 1 "$work/out")"
-  if [ "$cand" = "$old" ]; then
-    jset '.previous = .running | .running = null'
-  else
-    jset '.running = null'
-  fi
+  warning="restore of $cand failed: $(tail -n 1 "$work/msg")"
+  jset '.previous = .running | .running = null'
   finish broken
 }
 
@@ -505,11 +571,10 @@ if [ "$cmd" = adopt ]; then
     echo "release $arg is not in $dir/releases" >&2
     exit 2
   fi
-  : >"$work/out"
   # Its theme, not the one of a failed release that may still be in place.
   if ! install_theme "$arg" >>"$work/out" 2>&1 || ! verify "$arg"; then
     echo "release $arg is not healthy, not adopted:" >&2
-    cat "$work/out" >&2
+    cat "$work/msg" >&2
     exit 1
   fi
   jset --arg r "$arg" --arg at "$(now)" --argjson im "$(images "$arg")" '
@@ -519,7 +584,7 @@ if [ "$cmd" = adopt ]; then
     | .previous = (if .running and .running.release != $r then .running
                    elif .previous.release == $r then null else .previous end)
     | .running = {release: $r, commit: $c, since: $at, images: $im}
-    | .failed -= [$r]'
+    | .failed -= [$r] | del(.migration_risk)'
   link_current "$arg"
   prune
   finish running
@@ -554,20 +619,21 @@ if ! bounded 60 docker info >/dev/null 2>&1; then
   finish "${st:-waiting}"
 fi
 
-# 3. Nothing to do when the target runs and is healthy; re-apply it when not.
+# 3. Nothing to do when the target runs and is healthy. When it is not,
+# re-apply it; never roll back, mark it failed or hold for that: the next run
+# tries again.
 if [ "$target" = "$(jget .running.release)" ]; then
-  : >"$work/out"
-  if verify "$target"; then
-    jset --arg c "$commit" '.running.commit = $c'
-    finish running
-  fi
-  deploy "$target" "$commit" reapply
+  jset --arg c "$commit" '.running.commit = $c'
+  keep_running && finish running
+  jset --arg r "$target" --arg at "$(now)" --arg e "$(tail -n 20 "$work/msg")" '
+    .last_attempt = {release: $r, result: "reapply-failed", at: $at, error: $e}'
+  finish failed
 fi
 
 # 4. A failed release is not retried; the fix is a new commit. What runs is
 # still kept healthy.
 if jq -e --arg r "$target" 'any(.failed[]?; . == $r)' "$state_file" >/dev/null; then
-  keep_running
+  keep_running || true
   [ "$(jget .state)" = broken ] && finish broken
   finish failed
 fi
