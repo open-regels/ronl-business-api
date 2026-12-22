@@ -1,0 +1,11 @@
+# Harness for ../keycloak-acc.caddy (#578, #551): Caddy loads the site file the
+# way CPRMV's acc Caddyfile does, through the sites.d glob, unmodified. The one
+# difference is the certificate: Caddy's internal CA instead of Let's Encrypt,
+# so the site is served over HTTPS under its real name without DNS.
+{
+	admin off
+	local_certs
+	skip_install_trust
+}
+
+import /etc/caddy/sites.d/*.caddy
