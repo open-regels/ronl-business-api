@@ -48,6 +48,8 @@ function makeRes() {
 }
 
 const basePayload = {
+  // Keycloak's access tokens carry typ Bearer; its ID tokens carry typ ID (#482).
+  typ: 'Bearer',
   sub: 'user-1',
   municipality: 'flevoland',
   organisation_type: 'province',
@@ -119,6 +121,30 @@ describe('jwtMiddleware', () => {
     // Kept for calls made on the person's behalf (Keycloak broker endpoint).
     expect(req.auth?.token).toBe('good.token');
     expect(res.status).not.toHaveBeenCalled();
+  });
+
+  // #482: an ID token issued to the frontend has the same issuer and audience as
+  // its access token, so only the token type tells them apart.
+  it.each([
+    ['an ID token (typ ID)', { ...basePayload, typ: 'ID' }],
+    ['a token without typ', { ...basePayload, typ: undefined }],
+    ['a refresh token (typ Refresh)', { ...basePayload, typ: 'Refresh' }],
+  ])('401 INVALID_TOKEN for %s, and does not call next', async (_label, payload) => {
+    mockVerify.mockImplementation((_t, _k, _o, cb) => cb(null, payload));
+    const req = {
+      headers: { authorization: 'Bearer id.token' },
+      path: '/x',
+      originalUrl: '/x',
+    } as unknown as Request;
+    const res = makeRes();
+    const next = jest.fn();
+
+    await jwtMiddleware(req, res, next as NextFunction);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(req.user).toBeUndefined();
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'INVALID_TOKEN' }));
   });
 
   // #326 item 5: readable where it is used, but invisible to a log line or a
@@ -385,6 +411,23 @@ describe('optionalJwtMiddleware', () => {
     await optionalJwtMiddleware(req, res, next as NextFunction);
     expect(req.user?.userId).toBe('user-1');
     expect(next).toHaveBeenCalled();
+  });
+
+  // #482: a token that is present is checked in full, so an ID token is refused
+  // here too rather than let through as anonymous.
+  it('refuses an ID token rather than continuing without auth', async () => {
+    mockVerify.mockImplementation((_t, _k, _o, cb) => cb(null, { ...basePayload, typ: 'ID' }));
+    const req = {
+      headers: { authorization: 'Bearer id.token' },
+      path: '/x',
+      originalUrl: '/x',
+    } as unknown as Request;
+    const res = makeRes();
+    const next = jest.fn();
+    await optionalJwtMiddleware(req, res, next as NextFunction);
+    expect(next).not.toHaveBeenCalled();
+    expect(req.user).toBeUndefined();
+    expect(res.status).toHaveBeenCalledWith(401);
   });
 });
 

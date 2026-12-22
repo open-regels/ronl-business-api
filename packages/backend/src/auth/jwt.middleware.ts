@@ -53,7 +53,17 @@ function validateToken(token: string): Promise<JWTPayload> {
           logger.error('Token validation failed', { error: err.message });
           return reject(err);
         }
-        resolve(decoded as JWTPayload);
+        const payload = decoded as JWTPayload;
+        // The audience is also the frontend's own client ID, so an ID token issued
+        // to it has the same issuer and audience as its access token. Only the
+        // token type tells them apart: Keycloak's access tokens carry typ Bearer,
+        // its ID tokens typ ID (#482).
+        if (payload.typ !== 'Bearer') {
+          const message = `token of type '${payload.typ ?? ''}', not Bearer`;
+          logger.error('Token validation failed', { error: message });
+          return reject(new Error(message));
+        }
+        resolve(payload);
       }
     );
   });
