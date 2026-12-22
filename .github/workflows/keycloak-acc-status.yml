@@ -115,9 +115,12 @@ jobs:
           fi
 
       # The expression goes through env rather than into the run block, the
-      # shape zizmor asks for.
+      # shape zizmor asks for. Not on a pull request: there the live status
+      # says nothing about the change (and is missing until the reconciler is
+      # installed); the tests above are what a pull request is judged on, and
+      # the live result is still in the step summary.
       - name: Fail on a finding, or when the status could not be read
-        if: ${{ always() }}
+        if: ${{ always() && github.event_name != 'pull_request' }}
         env:
           STATUS: ${{ steps.check.outputs.status }}
         run: exit "${STATUS:-2}"
