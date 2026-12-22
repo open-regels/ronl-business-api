@@ -1,0 +1,10 @@
+[Unit]
+Description=Reconcile ACC Keycloak every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+Unit=keycloak-acc-reconcile.service
+
+[Install]
+WantedBy=timers.target

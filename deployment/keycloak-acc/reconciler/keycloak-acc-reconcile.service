@@ -1,0 +1,11 @@
+[Unit]
+Description=Reconcile ACC Keycloak with the acc branch
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=keycloak-acc
+ExecStart=/usr/local/lib/keycloak-acc/reconcile.sh
+# A deploy waits up to 180 s for compose; a dump and a restore come on top.
+TimeoutStartSec=15min

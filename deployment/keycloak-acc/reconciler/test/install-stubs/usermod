@@ -1,0 +1,3 @@
+#!/bin/sh
+# Test stub for `usermod`, used by install.bats: logs the call to $STUB_DIR/calls.log.
+printf 'usermod %s\n' "$*" >>"$STUB_DIR/calls.log"
