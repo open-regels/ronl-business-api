@@ -2,7 +2,8 @@
 # Test stub for `curl`, used by reconcile.bats: answers any URL as Keycloak's
 # OpenID discovery document would. The issuer is $STUB_DIR/health_issuer if
 # present, else $KCACC_ISSUER; with no release brought up, the connection is
-# refused.
+# refused. As Keycloak behind an edge proxy (KC_PROXY edge) does, a request
+# without `X-Forwarded-Proto: https` gets the issuer with http:// instead.
 printf 'curl %s\n' "$*" >>"$STUB_DIR/calls.log"
 
 if [ ! -f "$STUB_DIR/last_up" ]; then
@@ -14,4 +15,8 @@ if [ -f "$STUB_DIR/health_issuer" ]; then
 else
   issuer=$KCACC_ISSUER
 fi
+case " $* " in
+*"X-Forwarded-Proto: https"*) ;;
+*) issuer="http://${issuer#https://}" ;;
+esac
 printf '{"issuer":"%s","authorization_endpoint":"%s/protocol/openid-connect/auth"}\n' "$issuer" "$issuer"
