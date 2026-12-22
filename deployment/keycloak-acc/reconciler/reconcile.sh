@@ -506,7 +506,8 @@ if [ "$cmd" = adopt ]; then
     exit 2
   fi
   : >"$work/out"
-  if ! verify "$arg"; then
+  # Its theme, not the one of a failed release that may still be in place.
+  if ! install_theme "$arg" >>"$work/out" 2>&1 || ! verify "$arg"; then
     echo "release $arg is not healthy, not adopted:" >&2
     cat "$work/out" >&2
     exit 1

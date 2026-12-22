@@ -475,3 +475,17 @@ fail_next() {
   [ -d "$KCACC_ROOT/releases/$second" ]
   [ -d "$KCACC_ROOT/releases/$REL" ]
 }
+
+@test "adopt puts the adopted release's theme in place" {
+  deploy first
+  first=$REL
+  write_compose "$KC_REF2" "" "" second
+  echo new >"$WORK/keycloak-themes/ronl/login/new.ftl"
+  push second
+  touch "$STUB_DIR/up_fails_$REL"
+  run reconcile
+  [ -f "$KCACC_ROOT/themes/ronl/login/new.ftl" ]
+  run reconcile adopt "$first"
+  [ "$status" -eq 0 ]
+  [ ! -e "$KCACC_ROOT/themes/ronl/login/new.ftl" ]
+}
