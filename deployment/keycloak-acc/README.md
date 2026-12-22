@@ -369,15 +369,16 @@ switch is lost.
 
 ### Cleanup
 
-After an agreed period without problems, in a separate pull request:
+Done on 22 December 2026, the day of the move; rollback to the old VM is no longer possible:
 
-- On the old VM: `cd ~/keycloak/acc && docker compose down` (the volumes stay until the VM is
-  removed, a separate task).
-- In this repository: remove the `acc.keycloak.open-regels.nl` block from
-  `deployment/vm/caddy/Caddyfile`, `deployment/vm/keycloak/acc/`, the theme tarball
-  `deployment/vm/keycloak/themes/ronl-theme.tar.gz` and `scripts/deploy-theme-to-acc.sh` (it
-  targets the old VM); update `deployment/vm/README.md`.
-- Close #567 as superseded, and #551, whose PROD part goes with PROD.
+- On the old VM: `cd ~/keycloak/acc && docker compose down`. The volumes stay until the VM is
+  removed, a separate task.
+- In this repository: the `acc.keycloak.open-regels.nl` block left
+  `deployment/vm/caddy/Caddyfile`, `deployment/vm/keycloak/acc/` went, and
+  `deployment/vm/README.md` now covers PROD only. The theme tarball and
+  `scripts/deploy-theme-to-acc.sh` were never in the repository (the script is gitignored); a
+  local copy of the script targets the old VM and can be deleted.
+- #567 closed as superseded, and #551, whose PROD part goes with PROD.
 
 ## Changing things later
 
