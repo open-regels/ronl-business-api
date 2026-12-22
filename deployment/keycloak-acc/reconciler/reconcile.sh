@@ -90,11 +90,13 @@ dir=$root
 repo=$dir/repo
 state_file=$dir/state.json
 themes=$dir/themes
+backups=$dir/backups
 hold=$dir/hold
 project=keycloak-acc
 warning=""
 
-mkdir -p "$dir/releases" "$themes" "${status_file%/*}"
+mkdir -p "$dir/releases" "$themes" "$backups" "${status_file%/*}"
+chmod 0700 "$backups"
 
 # Runs never overlap; a run that finds the lock held leaves quietly.
 exec 9>"$dir/reconcile.lock"
@@ -255,6 +257,47 @@ install_theme() {
   rm -rf "$themes/.ronl.old"
 }
 
+# kc_command <compose file>: start-dev when the keycloak-acc service runs
+# `start-dev`, else what it runs (empty when it names no command).
+kc_command() {
+  sed 's/#.*//' "$1" | awk '
+    /^  [a-z0-9-]+:[ ]*$/ { s = $1; sub(":", "", s); next }
+    s == "keycloak-acc" && /^    command:/ { c = 1; v = $0; sub(/^    command:[ ]*/, "", v); if (v != "") { print v; exit }; next }
+    s == "keycloak-acc" && c && /^      - / { v = $0; sub(/^      - /, "", v); print v; exit }
+    /^    [a-z]/ { c = 0 }' | tr -d "\"',[]" | awk '{ print $1 }'
+}
+
+# restart_needed <release>: whether applying <release> over the running one
+# restarts anything. Not when only the theme changed and Keycloak runs
+# start-dev, which does not cache themes.
+restart_needed() {
+  r=$(jget .running.release)
+  old=$dir/releases/$r/compose.yml
+  [ -n "$r" ] && [ -f "$old" ] || return 0
+  cmp -s "$old" "$dir/releases/$1/compose.yml" || return 0
+  [ "$(kc_command "$old")" != start-dev ]
+}
+
+# dump <release>: a dump of the database into backups/, before applying
+# <release>; refused when pg_dump fails or writes nothing. The newest
+# $keep_dumps are kept. Output goes to $work/out.
+dump() {
+  f=$backups/$(date -u +%Y%m%dT%H%M%SZ)-before-$1.dump
+  if ! (umask 077 && docker exec keycloak-acc-postgres pg_dump -U keycloak -Fc keycloak >"$f" 2>>"$work/out"); then
+    rm -f "$f"
+    echo "database dump failed, nothing deployed" >>"$work/out"
+    return 1
+  fi
+  if [ ! -s "$f" ]; then
+    rm -f "$f"
+    echo "database dump is empty, nothing deployed" >>"$work/out"
+    return 1
+  fi
+  jset --arg f "${f##*/}" --arg at "$(now)" '.last_backup = {file: $f, at: $at}'
+  # shellcheck disable=SC2012 # names are ours: digits, letters, dashes
+  ls -1t "$backups"/*.dump | tail -n +"$((keep_dumps + 1))" | while read -r old; do rm -f "$old"; done
+}
+
 # link_current <release>: repoint `current` in one rename (GNU mv -T).
 link_current() {
   rm -f "$dir/.current.tmp"
@@ -262,12 +305,20 @@ link_current() {
   mv -fT "$dir/.current.tmp" "$dir/current"
 }
 
-# attempt <release>: put its theme in place, bring it up, verify. Output goes
-# to $work/out (emptied first).
+# attempt <release> <how>: put its theme in place and verify. <how> is `theme`
+# (nothing else), `restart` (dump the database first, then bring the release
+# up) or `reapply` (bring the same release up again: no dump, as nothing can
+# migrate, and the database may be what is down). Output goes to $work/out
+# (emptied first).
 attempt() {
   : >"$work/out" || return 1
+  if [ "${2:-}" = restart ]; then
+    dump "$1" || return 1
+  fi
   install_theme "$1" >>"$work/out" 2>&1 || return 1
-  compose "$1" up -d --wait --wait-timeout "$health_timeout" --remove-orphans >>"$work/out" 2>&1 || return 1
+  if [ "$2" != theme ]; then
+    compose "$1" up -d --wait --wait-timeout "$health_timeout" --remove-orphans >>"$work/out" 2>&1 || return 1
+  fi
   verify "$1"
 }
 
@@ -286,16 +337,20 @@ record_running() {
   link_current "$1"
 }
 
-# deploy <release> <commit>: apply it.
+# deploy <release> <commit> [reapply]: apply it.
 deploy() {
   : >"$work/out"
-  export_release "$2" "$1" || {
+  if [ "${3:-}" = reapply ] && [ -f "$dir/releases/$1/compose.yml" ]; then
+    how=reapply
+  elif export_release "$2" "$1"; then
+    how=$(restart_needed "$1" && echo restart || echo theme)
+  else
     jset --arg r "$1" --arg at "$(now)" --arg e "$(tail -n 20 "$work/out")" '
       .failed = (((.failed // []) - [$r]) + [$r])[-50:]
       | .last_attempt = {release: $r, result: "failed", at: $at, error: $e}'
     finish failed
-  }
-  if attempt "$1"; then
+  fi
+  if attempt "$1" "$how"; then
     record_running "$1" "$2"
     finish running
   fi
@@ -341,7 +396,7 @@ if [ "$target" = "$(jget .running.release)" ]; then
     jset --arg c "$commit" '.running.commit = $c'
     finish running
   fi
-  deploy "$target" "$commit"
+  deploy "$target" "$commit" reapply
 fi
 
 # 4. A failed release is not retried; the fix is a new commit.

@@ -210,3 +210,101 @@ deploy() {
   run reconcile nonsense
   [ "$status" -eq 2 ]
 }
+
+@test "a theme-only change under start-dev swaps the theme and restarts nothing" {
+  deploy first
+  clear_calls
+  printf 'parent=keycloak\nnew=1\n' >"$WORK/keycloak-themes/ronl/login/theme.properties"
+  echo x >"$WORK/keycloak-themes/ronl/login/new.ftl"
+  push theme
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ -z "$(ups)" ]
+  [ -z "$(dumps)" ]
+  [ -f "$KCACC_ROOT/themes/ronl/login/new.ftl" ]
+  grep -q new=1 "$KCACC_ROOT/themes/ronl/login/theme.properties"
+  [ "$(st .state)" = running ]
+  [ "$(st .running.release)" = "$REL" ]
+  [ "$(st .last_attempt.result)" = deployed ]
+}
+
+@test "a compose change dumps first, then brings the release up" {
+  deploy first
+  clear_calls
+  write_compose "" "" "" second
+  push second
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ "$(st .running.release)" = "$REL" ]
+  dump_line=$(calls | grep -n 'pg_dump' | cut -d: -f1)
+  up_line=$(calls | grep -n ' up ' | cut -d: -f1)
+  [ -n "$dump_line" ] && [ -n "$up_line" ] && [ "$dump_line" -lt "$up_line" ]
+  f="$KCACC_ROOT/backups/$(st .last_backup.file)"
+  [ -s "$f" ]
+  [ "$(stat -c %a "$f")" = 600 ]
+  [ "$(stat -c %a "$KCACC_ROOT/backups")" = 700 ]
+}
+
+@test "a theme change under start is handled as a restart" {
+  write_compose "" "" start
+  deploy first
+  clear_calls
+  echo x >"$WORK/keycloak-themes/ronl/login/new.ftl"
+  push theme
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ -n "$(dumps)" ]
+  [ "$(ups | wc -l)" -eq 1 ]
+  [ "$(st .running.release)" = "$REL" ]
+}
+
+@test "a failed dump stops the deploy" {
+  deploy first
+  first=$REL
+  touch "$STUB_DIR/dump_fails"
+  clear_calls
+  write_compose "" "" "" second
+  push second
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ -z "$(ups)" ]
+  [ "$(st .state)" = failed ]
+  [ "$(st .running.release)" = "$first" ]
+  case "$(st .last_attempt.error)" in *dump*) ;; *) false ;; esac
+}
+
+@test "an empty dump stops the deploy" {
+  deploy first
+  first=$REL
+  touch "$STUB_DIR/dump_empty"
+  clear_calls
+  write_compose "" "" "" second
+  push second
+  run reconcile
+  [ -z "$(ups)" ]
+  [ "$(st .state)" = failed ]
+  [ "$(st .running.release)" = "$first" ]
+  case "$(st .last_attempt.error)" in *dump*) ;; *) false ;; esac
+  [ -z "$(find "$KCACC_ROOT/backups" -type f -size 0)" ]
+}
+
+@test "only the newest five dumps are kept" {
+  deploy first
+  for n in 2 3 4 5 6 7; do
+    write_compose "" "" "" "change $n"
+    deploy "change $n"
+  done
+  [ "$(find "$KCACC_ROOT/backups" -type f | wc -l)" -eq 5 ]
+  [ -f "$KCACC_ROOT/backups/$(st .last_backup.file)" ]
+}
+
+@test "a wrong issuer fails verification" {
+  deploy first
+  echo https://elsewhere.example.invalid/realms/ronl >"$STUB_DIR/health_issuer"
+  write_compose "" "" "" second
+  push second
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ "$(st .last_attempt.result)" != deployed ]
+  case "$(st .last_attempt.error)" in *issuer*) ;; *) false ;; esac
+}
