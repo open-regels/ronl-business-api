@@ -1,0 +1,384 @@
+# ACC Keycloak on vm-cprmv-acc
+
+ACC Keycloak (`acc.keycloak.open-regels.nl`, Keycloak 23, realm `ronl`) runs on `vm-cprmv-acc`,
+next to ACC CPRMV, behind CPRMV's Caddy. This directory holds what goes on the VM, and this
+README is the runbook for moving it there from the old VM `RONL-Operaton` (#434, tracking #578).
+Design: `docs/superpowers/specs/2026-12-22-keycloak-acc-move-design.md`.
+
+| In this directory    | On the VM                                     | What                                 |
+| -------------------- | --------------------------------------------- | ------------------------------------ |
+| `compose.yml`        | `/opt/keycloak-acc/compose.yml`               | Keycloak and its PostgreSQL          |
+| `.env.example`       | `/opt/keycloak-acc/.env` (mode 0600)          | the two passwords                    |
+| `keycloak-acc.caddy` | `/etc/caddy/sites.d/keycloak-acc.caddy`       | the site, with the admin gate (#551) |
+| `test/`              | (not on the VM)                               | the harness and the CI check         |
+| (VM only)            | `/opt/keycloak-acc/themes/ronl/`              | a copy of `keycloak-themes/ronl`     |
+| (VM only)            | `/etc/caddy/sites.d/keycloak-acc/admin-allow` | the admin allowlist                  |
+| (VM only)            | `/etc/caddy/sites.d/keycloak-acc/static/`     | `security.txt` and `gpg.asc`         |
+
+CPRMV's Caddy (container `cprmv-acc-caddy-1`) imports `/etc/caddy/sites.d/*.caddy` and reaches
+Keycloak as `keycloak-acc:8080` on the Docker network `edge` (cprmv#106). Keycloak also listens
+on `127.0.0.1:8081` on the VM, for checks over an SSH tunnel.
+
+## The admin gate
+
+The admin console, the admin API and the `master` realm answer only to the addresses in
+`/etc/caddy/sites.d/keycloak-acc/admin-allow`, a file of one line:
+
+```
+remote_ip 198.51.100.7 203.0.113.0/24
+```
+
+Everyone else gets 403; paths with a `;` get 400 from everyone. With the file missing or empty,
+nobody gets in: the gate fails closed. Sign-in to `ronl` is never gated.
+
+**Validate before every reload.** An invalid entry passes `caddy adapt` but fails
+`caddy validate`, and a reload with it would fail. On the new VM:
+
+```sh
+sudo docker exec cprmv-acc-caddy-1 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo docker exec cprmv-acc-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+Scripts that use the admin API through `https://acc.keycloak.open-regels.nl` (for instance
+`scripts/keycloak-add-entra-idp.sh`) only work from an address on the list.
+
+## Getting onto the VMs
+
+**New VM**, with your Entra account (the role "Virtual Machine Administrator Login" gives sudo):
+
+```sh
+# Owner's machine
+az ssh vm --resource-group RG-CPRMV-ACC --name vm-cprmv-acc
+```
+
+For `scp` and tunnels, write an SSH config once per hour (the certificate in it expires):
+
+```sh
+# Owner's machine
+az ssh config --file ~/.ssh/az-cprmv-acc --resource-group RG-CPRMV-ACC --name vm-cprmv-acc --overwrite
+grep '^Host ' ~/.ssh/az-cprmv-acc     # the host names it defines; NEW below is the first one
+NEW=<host name from that line>
+```
+
+**Old VM**, as before: `ssh <you>@<old VM>`. Its address, if needed:
+`az vm list -d --subscription "PDR - C1380" --query "[?name=='RONL-Operaton'].publicIps" -o tsv`.
+
+On the old VM the ACC project is in `~/keycloak/acc`, with containers `keycloak-acc` and
+`keycloak-postgres-acc`. On the new VM the containers are `keycloak-acc` and
+`keycloak-acc-postgres`.
+
+## The move
+
+ACC does not have to stay available (owner, 22 December 2026): the cut-over can happen at any
+time. What matters is the order: the database is copied and compared **before** DNS moves, and
+Caddy loads the site **after** DNS moves, so its first certificate request does not fail.
+
+### What runs on the old VM now
+
+Read on 22 December 2026 (#578):
+
+- image `quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8`,
+  the digest `compose.yml` pins;
+- environment and mounts as in `deployment/vm/keycloak/acc/docker-compose.yml`;
+- **dropped**: the mounted `ronl-realm.json` and `--import-realm` (the realm comes from the dump),
+  and the network `npm-network` (old VM only).
+
+### Preparation
+
+Nothing here touches the running ACC. It can be done days ahead.
+
+**P1. Compare the theme.** The VM gets a copy of `keycloak-themes/ronl`; check whether the old VM
+runs the same one (#497 changed `login.ftl`):
+
+```sh
+# Old VM
+cd /opt/keycloak/themes && find ronl -type f | sort | xargs sha256sum
+# Owner's machine, in this repository on an up-to-date acc
+cd keycloak-themes && find ronl -type f | sort | xargs sha256sum
+```
+
+The repository's copy is the one that goes on the new VM; a difference only means the old VM ran
+an older theme.
+
+**P2. Copy the files to the new VM.**
+
+```sh
+# Owner's machine, in this repository
+tar -C keycloak-themes -czf /tmp/ronl-theme.tgz ronl
+scp -F ~/.ssh/az-cprmv-acc \
+  deployment/keycloak-acc/compose.yml deployment/keycloak-acc/keycloak-acc.caddy \
+  deployment/vm/caddy/static/keycloak/acc/.well-known/security.txt \
+  deployment/vm/caddy/static/gpg.asc /tmp/ronl-theme.tgz "$NEW":/tmp/
+```
+
+**P3. Place them.** `sites.d` must hold nothing yet (cprmv#106 created it empty). The site file
+goes in **under a name the glob does not match**, so Caddy does not load it yet.
+
+```sh
+# New VM
+sudo ls -A /etc/caddy/sites.d                     # expect no output
+sudo install -d -m 0755 /opt/keycloak-acc /opt/keycloak-acc/themes
+sudo install -m 0644 /tmp/compose.yml /opt/keycloak-acc/compose.yml
+sudo tar -C /opt/keycloak-acc/themes -xzf /tmp/ronl-theme.tgz
+sudo install -d -m 0755 /etc/caddy/sites.d/keycloak-acc/static/.well-known
+sudo install -m 0644 /tmp/security.txt /etc/caddy/sites.d/keycloak-acc/static/.well-known/security.txt
+sudo install -m 0644 /tmp/gpg.asc /etc/caddy/sites.d/keycloak-acc/static/gpg.asc
+sudo install -m 0644 /tmp/keycloak-acc.caddy /etc/caddy/sites.d/keycloak-acc/keycloak-acc.caddy.pending
+rm /tmp/compose.yml /tmp/ronl-theme.tgz /tmp/security.txt /tmp/gpg.asc /tmp/keycloak-acc.caddy
+```
+
+**P4. The allowlist**, with the address you administer from (`curl -s https://ifconfig.me` shows
+it):
+
+```sh
+# New VM
+echo 'remote_ip <your address>' | sudo tee /etc/caddy/sites.d/keycloak-acc/admin-allow
+```
+
+**P5. The `.env`.** `KEYCLOAK_ADMIN_PASSWORD` is the old VM's value (`~/keycloak/acc/.env`
+there); `KC_DB_PASSWORD` is new (`openssl rand -base64 32`).
+
+```sh
+# New VM
+sudo install -m 0600 /dev/null /opt/keycloak-acc/.env
+sudo nano /opt/keycloak-acc/.env      # the two lines of .env.example, filled in
+```
+
+**P6. Validate the pending site together with CPRMV's Caddyfile**, in CPRMV's Caddy, without
+loading it. The throwaway config lives only in the container's `/tmp`.
+
+```sh
+# New VM
+sudo docker exec cprmv-acc-caddy-1 sh -c 'printf "import /etc/caddy/Caddyfile\nimport /etc/caddy/sites.d/keycloak-acc/keycloak-acc.caddy.pending\n" > /tmp/kc-validate && caddy validate --config /tmp/kc-validate --adapter caddyfile; rc=$?; rm -f /tmp/kc-validate; exit $rc'
+```
+
+Expect `Valid configuration`. Do not reload Caddy.
+
+**P7. Start PostgreSQL only**, and confirm the network `edge` exists:
+
+```sh
+# New VM
+sudo docker network inspect edge --format '{{.Name}}'    # expect: edge
+cd /opt/keycloak-acc
+sudo docker compose -p keycloak-acc up -d keycloak-acc-postgres
+sudo docker compose -p keycloak-acc ps                   # keycloak-acc-postgres healthy
+```
+
+**P8. Record the signing keys** the clients know, to compare after the switch:
+
+```sh
+# Owner's machine
+curl -s https://acc.keycloak.open-regels.nl/realms/ronl/protocol/openid-connect/certs |
+  jq -r '.keys[].kid' | sort > /tmp/kids-before.txt; cat /tmp/kids-before.txt
+```
+
+### Cut-over
+
+From C1, ACC sign-in is down until C9, and everyone signs in again afterwards (sessions live in
+memory).
+
+**C1. Stop Keycloak on the old VM**, leaving its PostgreSQL running:
+
+```sh
+# Old VM
+docker stop keycloak-acc
+```
+
+**C2. Dump the database** and bring it to the new VM through the owner's machine. The dump holds
+password hashes and client secrets: keep it out of shared places and delete it at the end (C6).
+
+```sh
+# Old VM
+docker exec keycloak-postgres-acc pg_dump -U keycloak -Fc keycloak > ~/keycloak-acc.dump
+ls -l ~/keycloak-acc.dump
+# Owner's machine
+scp <you>@<old VM>:keycloak-acc.dump /tmp/keycloak-acc.dump
+scp -F ~/.ssh/az-cprmv-acc /tmp/keycloak-acc.dump "$NEW":/tmp/keycloak-acc.dump
+```
+
+**C3. Restore it** into the new, still empty database, and start Keycloak:
+
+```sh
+# New VM
+cd /opt/keycloak-acc
+sudo docker exec keycloak-acc-postgres psql -U keycloak -d keycloak -c '\dt'   # expect: Did not find any relations.
+sudo docker exec -i keycloak-acc-postgres pg_restore -U keycloak -d keycloak --no-owner --role=keycloak --exit-on-error < /tmp/keycloak-acc.dump
+sudo docker compose -p keycloak-acc up -d
+sudo docker compose -p keycloak-acc ps        # wait until keycloak-acc is healthy
+sudo docker logs --tail 20 keycloak-acc       # "Keycloak 23.0... started"
+```
+
+If the restore stops with an error, nothing has been switched: drop the volume
+(`sudo docker compose -p keycloak-acc down -v`), find the cause, and start again at P7.
+
+**C4. Start the old Keycloak again, only for the comparison.** The script reads both instances
+live. Anything that changed on the old one since the dump (a first Entra sign-in creates a user)
+shows as a difference, never as a pass.
+
+```sh
+# Old VM
+docker start keycloak-acc
+```
+
+**C5. Compare.** The new instance through a tunnel; leave the tunnel open in its own terminal.
+
+```sh
+# Owner's machine, terminal 1
+ssh -F ~/.ssh/az-cprmv-acc -N -L 18081:127.0.0.1:8081 "$NEW"
+# Owner's machine, terminal 2, in this repository
+OLD_URL=https://acc.keycloak.open-regels.nl NEW_URL=http://127.0.0.1:18081 \
+  bash scripts/keycloak-compare-realms.sh
+```
+
+Both passwords are asked for; both are the old admin password. Expect
+`realm ronl: no differences ... (keys, realm, users)` and exit 0. Exit 1 prints the differences;
+exit 2 means a side could not be read. If a user was added on the old side after the dump, stop
+the old Keycloak (C1) and repeat C2 to C5 with a fresh dump (drop the new volume first, as in C3).
+Any other difference: find the cause before going on; the old database is untouched.
+
+**C6. Stop the old Keycloak again**, and remove the dump copies:
+
+```sh
+# Old VM
+docker stop keycloak-acc
+shred -u ~/keycloak-acc.dump
+# New VM
+sudo shred -u /tmp/keycloak-acc.dump
+# Owner's machine
+shred -u /tmp/keycloak-acc.dump
+```
+
+**C7. Point DNS at the new VM** (owner; zone `open-regels.nl` in resource group
+`RG_PlatformRegelbeheer2025`, subscription "Platform Regelbeheer 2025 - C1427"). Old record first
+removed, keeping the empty record set, then the new address added:
+
+```sh
+# Owner's machine
+SUB="Platform Regelbeheer 2025 - C1427"
+OLD_IP=$(az network dns record-set a show --subscription "$SUB" -g RG_PlatformRegelbeheer2025 \
+  -z open-regels.nl -n acc.keycloak --query 'ARecords[0].ipv4Address' -o tsv)
+NEW_IP=$(az vm show -d --subscription "$SUB" -g RG-CPRMV-ACC -n vm-cprmv-acc --query publicIps -o tsv)
+echo "$OLD_IP -> $NEW_IP"
+az network dns record-set a remove-record --subscription "$SUB" -g RG_PlatformRegelbeheer2025 \
+  -z open-regels.nl -n acc.keycloak --ipv4-address "$OLD_IP" --keep-empty-record-set
+az network dns record-set a add-record --subscription "$SUB" -g RG_PlatformRegelbeheer2025 \
+  -z open-regels.nl -n acc.keycloak --ipv4-address "$NEW_IP"
+```
+
+Wait until public resolvers return the new address. The TTL is 3600, so this can take an hour:
+
+```sh
+# Owner's machine
+dig +short acc.keycloak.open-regels.nl @1.1.1.1; dig +short acc.keycloak.open-regels.nl @8.8.8.8
+```
+
+**C8. Load the site**: move the file into the glob, validate, reload. Caddy asks for the
+certificate at once.
+
+```sh
+# New VM
+sudo mv /etc/caddy/sites.d/keycloak-acc/keycloak-acc.caddy.pending /etc/caddy/sites.d/keycloak-acc.caddy
+sudo docker exec cprmv-acc-caddy-1 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo docker exec cprmv-acc-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+**C9. Wait for the certificate**:
+
+```sh
+# Owner's machine
+curl -sS -o /dev/null -w '%{http_code}\n' https://acc.keycloak.open-regels.nl/realms/ronl    # expect 200
+```
+
+If it does not come within a few minutes, read Caddy's log on the new VM
+(`sudo docker logs --since 10m cprmv-acc-caddy-1 2>&1 | grep -i -E 'acc.keycloak|error'`); roll
+back only if the cause cannot be fixed.
+
+### Checks after the switch
+
+```sh
+# Owner's machine
+K=https://acc.keycloak.open-regels.nl
+curl -s $K/realms/ronl/.well-known/openid-configuration | jq -r .issuer     # $K/realms/ronl
+curl -s $K/realms/ronl/protocol/openid-connect/certs | jq -r '.keys[].kid' | sort |
+  diff /tmp/kids-before.txt - && echo 'same kids'
+# The login form shows no provider (#497): expect 0
+curl -s "$K/realms/ronl/protocol/openid-connect/auth?client_id=account&response_type=code&scope=openid&redirect_uri=$K/realms/ronl/account/" |
+  grep -c 'broker/entra-flevoland'
+# The gate: 200 from an address on the list; run the same on the old VM for a 403
+curl -s -o /dev/null -w '%{http_code}\n' $K/admin/master/console/
+# A client-credentials token for each M2M client; the secret is asked for, not typed on the line
+for c in operaton-mcp-client edocs-mcp-client copilot-studio-edocs; do
+  read -rs -p "secret for $c: " s; echo
+  printf '%s' "$s" | curl -s -d grant_type=client_credentials -d client_id=$c \
+    --data-urlencode client_secret@- $K/realms/ronl/protocol/openid-connect/token |
+    jq -r 'if .access_token then "'$c': token" else "'$c': \(.error)" end'
+done
+```
+
+In a browser:
+
+- sign in on RBA ACC (`https://acc.mijn.open-regels.nl`) with a password, and as Flevoland
+  (`kc_idp_hint=entra-flevoland`); on LDE ACC and ttl-editor ACC; reload (silent sign-in) and
+  sign out;
+
+And:
+
+- the ACC e2e suite, including the accessibility scans:
+  ```sh
+  FRONTEND_URL=https://acc.mijn.open-regels.nl BACKEND_URL=https://acc.api.open-regels.nl \
+    KEYCLOAK_URL=https://acc.keycloak.open-regels.nl OPERATON_URL=https://operaton.open-regels.nl/engine-rest \
+    npm run test:e2e --workspace=@ronl/frontend
+  ```
+- the `security.txt` workflow against the live host: `gh workflow run security-txt.yml`, then
+  `gh run list --workflow security-txt.yml --limit 1`.
+
+### Rollback
+
+At any point before the cleanup:
+
+```sh
+# Owner's machine: DNS back to the old VM (C7 with the two addresses swapped)
+# Old VM: its Caddy still has the site and its certificate
+docker start keycloak-acc
+# New VM: take the site out of the glob, reload, stop Keycloak
+sudo mv /etc/caddy/sites.d/keycloak-acc.caddy /etc/caddy/sites.d/keycloak-acc/keycloak-acc.caddy.pending
+sudo docker exec cprmv-acc-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo docker compose -p keycloak-acc -f /opt/keycloak-acc/compose.yml stop keycloak-acc
+```
+
+The old database is the one stopped at C6; anything changed on the new instance after the
+switch is lost.
+
+### Cleanup
+
+After an agreed period without problems, in a separate pull request:
+
+- On the old VM: `cd ~/keycloak/acc && docker compose down` (the volumes stay until the VM is
+  removed, a separate task).
+- In this repository: remove the `acc.keycloak.open-regels.nl` block from
+  `deployment/vm/caddy/Caddyfile`, `deployment/vm/keycloak/acc/`, the theme tarball
+  `deployment/vm/keycloak/themes/ronl-theme.tar.gz` and `scripts/deploy-theme-to-acc.sh` (it
+  targets the old VM); update `deployment/vm/README.md`.
+- Close #567 as superseded, and #551, whose PROD part goes with PROD.
+
+## Changing things later
+
+- **The allowlist**: edit `/etc/caddy/sites.d/keycloak-acc/admin-allow`, then validate and reload
+  (above).
+- **The site file**: change it here, let CI pass (`.github/workflows/keycloak-acc-site.yml`),
+  copy it to `/etc/caddy/sites.d/keycloak-acc.caddy`, validate, reload.
+- **The theme**: copy `keycloak-themes/ronl` to `/opt/keycloak-acc/themes/ronl` as in P2/P3,
+  then `sudo docker compose -p keycloak-acc -f /opt/keycloak-acc/compose.yml restart keycloak-acc`.
+  Automating this is #196.
+- **Keycloak itself** (version, settings): #566.
+
+## Tests
+
+```sh
+node --test deployment/keycloak-acc/test/compose.test.mjs
+sh deployment/keycloak-acc/test/validate-with-cprmv.sh ../cprmv     # a checkout of open-regels/cprmv, acc
+export CADDY_IMAGE=<the caddy_image line the previous command prints>
+docker compose -p kcacc -f deployment/keycloak-acc/test/docker-compose.yml up -d
+sh deployment/keycloak-acc/test/check-site.sh
+docker compose -p kcacc -f deployment/keycloak-acc/test/docker-compose.yml down -v
+```
