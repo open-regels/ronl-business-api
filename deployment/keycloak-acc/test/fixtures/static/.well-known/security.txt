@@ -1,0 +1,3 @@
+Contact: mailto:test@example.invalid
+Expires: 2099-12-31T23:00:00.000Z
+# Harness fixture for check-site.sh; not the published file.

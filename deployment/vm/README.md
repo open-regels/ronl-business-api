@@ -69,6 +69,7 @@ deployment/vm/
 ### Keycloak (IAM)
 
 - **ACC:** https://acc.keycloak.open-regels.nl
+  — moves to `vm-cprmv-acc` (#578); runbook: [`deployment/keycloak-acc/README.md`](../keycloak-acc/README.md)
 - **PROD:** https://keycloak.open-regels.nl
 - **Purpose:** Authentication and authorization
 - **Tech:** Keycloak 23.0 + PostgreSQL 16
