@@ -308,3 +308,170 @@ deploy() {
   [ "$(st .last_attempt.result)" != deployed ]
   case "$(st .last_attempt.error)" in *issuer*) ;; *) false ;; esac
 }
+
+KC_REF2=quay.io/keycloak/keycloak:23.0@sha256:3333333333333333333333333333333333333333333333333333333333333333
+PG_MINOR=postgres:16-alpine@sha256:4444444444444444444444444444444444444444444444444444444444444444
+PG_MAJOR=postgres:17-alpine@sha256:5555555555555555555555555555555555555555555555555555555555555555
+
+# fail_next <kc ref> <pg ref>: push a change with these images whose `up` fails;
+# sets $FIRST to the release that ran before.
+fail_next() {
+  deploy first
+  FIRST=$REL
+  write_compose "${1:-}" "${2:-}" "" second
+  push second
+  touch "$STUB_DIR/up_fails_$REL"
+  clear_calls
+  run reconcile
+  [ "$status" -eq 0 ]
+}
+
+@test "a failed deploy with unchanged images restores the previous release" {
+  fail_next
+  [ "$(ups | wc -l)" -eq 2 ]
+  ups | tail -n 1 | grep -q "releases/$FIRST/compose.yml"
+  [ "$(st .state)" = failed ]
+  [ "$(st .running.release)" = "$FIRST" ]
+  [ "$(st .last_attempt.release)" = "$REL" ]
+  [ "$(st .last_attempt.result)" = restored ]
+  [ ! -e "$KCACC_ROOT/hold" ]
+  [ "$(readlink "$KCACC_ROOT/current")" = "releases/$FIRST" ]
+}
+
+@test "a failed deploy after a Keycloak digest change restores nothing and holds" {
+  fail_next "$KC_REF2"
+  [ "$(ups | wc -l)" -eq 1 ]
+  [ "$(st .state)" = failed ]
+  [ "$(st .running)" = null ]
+  [ "$(st .previous.release)" = "$FIRST" ]
+  [ -e "$KCACC_ROOT/hold" ]
+  grep -q "$(st .last_backup.file)" "$KCACC_ROOT/hold"
+  case "$(st .warning)" in *hold*) ;; *) false ;; esac
+}
+
+@test "while held, an unhealthy Keycloak is not re-applied" {
+  fail_next "$KC_REF2"
+  echo unhealthy >"$STUB_DIR/ps_health"
+  clear_calls
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ -z "$(ups)" ]
+  [ "$(st .state)" = held ]
+}
+
+@test "a PostgreSQL minor digest change still restores" {
+  fail_next "" "$PG_MINOR"
+  [ "$(ups | wc -l)" -eq 2 ]
+  [ "$(st .running.release)" = "$FIRST" ]
+  [ ! -e "$KCACC_ROOT/hold" ]
+}
+
+@test "a PostgreSQL major change restores nothing and holds" {
+  fail_next "" "$PG_MAJOR"
+  [ "$(ups | wc -l)" -eq 1 ]
+  [ -e "$KCACC_ROOT/hold" ]
+  [ "$(st .state)" = failed ]
+}
+
+@test "a failed release is not retried until retry" {
+  fail_next
+  second=$REL
+  clear_calls
+  run reconcile
+  [ -z "$(ups)" ]
+  [ "$(st .state)" = failed ]
+  rm "$STUB_DIR/up_fails_$second"
+  run reconcile retry "$second"
+  [ "$status" -eq 0 ]
+  run reconcile
+  [ "$(st .state)" = running ]
+  [ "$(st .running.release)" = "$second" ]
+}
+
+@test "retry and adopt refuse an unknown release" {
+  deploy first
+  run reconcile retry 0123456789ab
+  [ "$status" -eq 2 ]
+  run reconcile adopt 0123456789ab
+  [ "$status" -eq 2 ]
+  run reconcile adopt "not-an-id"
+  [ "$status" -eq 2 ]
+}
+
+@test "adopt records a release brought up by hand" {
+  fail_next "$KC_REF2"
+  second=$REL
+  run reconcile adopt "$FIRST"
+  [ "$status" -eq 0 ]
+  [ "$(st .running.release)" = "$FIRST" ]
+  [ "$(st .state)" = running ]
+  [ "$(readlink "$KCACC_ROOT/current")" = "releases/$FIRST" ]
+  rm "$KCACC_ROOT/hold"
+  clear_calls
+  run reconcile
+  # acc still defines the failed release: it is not retried, and what runs is kept.
+  [ -z "$(ups)" ]
+  [ "$(st .state)" = failed ]
+  [ "$(st .running.release)" = "$FIRST" ]
+  [ "$(st .target.release)" = "$second" ]
+}
+
+@test "adopt refuses a release that is not healthy" {
+  fail_next "$KC_REF2"
+  echo unhealthy >"$STUB_DIR/ps_health"
+  run reconcile adopt "$FIRST"
+  [ "$status" -ne 0 ]
+  [ "$(st .running)" = null ]
+}
+
+@test "a failed restore is broken" {
+  deploy first
+  touch "$STUB_DIR/up_fails_$REL"
+  write_compose "" "" "" second
+  push second
+  touch "$STUB_DIR/up_fails_$REL"
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ "$(st .state)" = broken ]
+  [ "$(st .running)" = null ]
+  case "$(st .warning)" in "restore of"*) ;; *) false ;; esac
+}
+
+@test "a failed target keeps an unhealthy running release re-applied" {
+  fail_next
+  echo unhealthy >"$STUB_DIR/ps_health"
+  clear_calls
+  run reconcile
+  [ "$status" -eq 0 ]
+  ups | grep -q "releases/$FIRST/compose.yml"
+  [ -z "$(dumps)" ]
+  case "$(st .warning)" in *"re-appl"*) ;; *) false ;; esac
+}
+
+@test "a theme-only change that fails verification puts the old theme back" {
+  deploy first
+  first=$REL
+  echo x >"$WORK/keycloak-themes/ronl/login/other.ftl"
+  git -C "$WORK" rm -q keycloak-themes/ronl/login/theme.properties
+  push "broken theme"
+  clear_calls
+  run reconcile
+  [ "$status" -eq 0 ]
+  [ -z "$(ups)" ]
+  [ "$(st .state)" = failed ]
+  [ "$(st .running.release)" = "$first" ]
+  [ -f "$KCACC_ROOT/themes/ronl/login/theme.properties" ]
+  [ ! -e "$KCACC_ROOT/themes/ronl/login/other.ftl" ]
+}
+
+@test "releases are pruned to running and previous" {
+  deploy first
+  write_compose "" "" "" second
+  deploy second
+  second=$REL
+  write_compose "" "" "" third
+  deploy third
+  [ "$(find "$KCACC_ROOT/releases" -mindepth 1 -maxdepth 1 | wc -l)" -eq 2 ]
+  [ -d "$KCACC_ROOT/releases/$second" ]
+  [ -d "$KCACC_ROOT/releases/$REL" ]
+}
