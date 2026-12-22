@@ -17,6 +17,14 @@ acc.keycloak.open-regels.nl {
 		file_server
 	}
 
+	# The reconciler's status (#578, #196), which it writes into status/ after
+	# every run. Public by design, as CPRMV's: no secret goes in.
+	handle /deploy-status.json {
+		root * /etc/caddy/sites.d/keycloak-acc/status
+		header Cache-Control "no-store"
+		file_server
+	}
+
 	# The admin gate (#551): the admin console, the admin API and the master
 	# realm only for the addresses in admin-allow, one line
 	# `remote_ip <address or CIDR> ...`. It fails closed: 192.0.2.255 is a

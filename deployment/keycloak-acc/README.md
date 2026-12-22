@@ -2,18 +2,23 @@
 
 ACC Keycloak (`acc.keycloak.open-regels.nl`, Keycloak 23, realm `ronl`) runs on `vm-cprmv-acc`,
 next to ACC CPRMV, behind CPRMV's Caddy. This directory holds what goes on the VM, and this
-README is the runbook for moving it there from the old VM `RONL-Operaton` (#434, tracking #578).
-Design: `docs/superpowers/specs/2026-12-22-keycloak-acc-move-design.md`.
+README is its runbook: the reconciler that deploys it (#578 Phase 2, #196), and the record of
+the move from the old VM `RONL-Operaton` (#434, tracking #578). Designs:
+`docs/superpowers/specs/2026-12-22-keycloak-acc-move-design.md` and
+`docs/superpowers/specs/2026-12-22-keycloak-acc-reconciler-design.md`.
 
-| In this directory    | On the VM                                     | What                                 |
-| -------------------- | --------------------------------------------- | ------------------------------------ |
-| `compose.yml`        | `/opt/keycloak-acc/compose.yml`               | Keycloak and its PostgreSQL          |
-| `.env.example`       | `/opt/keycloak-acc/.env` (mode 0600)          | the two passwords                    |
-| `keycloak-acc.caddy` | `/etc/caddy/sites.d/keycloak-acc.caddy`       | the site, with the admin gate (#551) |
-| `test/`              | (not on the VM)                               | the harness and the CI check         |
-| (VM only)            | `/opt/keycloak-acc/themes/ronl/`              | a copy of `keycloak-themes/ronl`     |
-| (VM only)            | `/etc/caddy/sites.d/keycloak-acc/admin-allow` | the admin allowlist                  |
-| (VM only)            | `/etc/caddy/sites.d/keycloak-acc/static/`     | `security.txt` and `gpg.asc`         |
+| In this repository          | On the VM                                                   | Placed by      | What                                 |
+| --------------------------- | ----------------------------------------------------------- | -------------- | ------------------------------------ |
+| `compose.yml`               | `/opt/keycloak-acc/releases/<release>/compose.yml`          | the reconciler | Keycloak and its PostgreSQL          |
+| `keycloak-themes/ronl/`     | `/opt/keycloak-acc/themes/ronl/`                            | the reconciler | the login theme                      |
+| `.env.example`              | `/opt/keycloak-acc/.env` (mode 0600)                        | hand           | the two passwords                    |
+| `keycloak-acc.caddy`        | `/etc/caddy/sites.d/keycloak-acc.caddy`                     | hand           | the site, with the admin gate (#551) |
+| `reconciler/`               | `/usr/local/lib/keycloak-acc/`, `/etc/systemd/system/`      | `install.sh`   | the reconciler and its timer         |
+| `test/`, `reconciler/test/` | (not on the VM)                                             |                | the harness, the tests, the CI check |
+| (VM only)                   | `/etc/caddy/sites.d/keycloak-acc/admin-allow`               | hand           | the admin allowlist                  |
+| (VM only)                   | `/etc/caddy/sites.d/keycloak-acc/static/`                   | hand           | `security.txt` and `gpg.asc`         |
+| (VM only)                   | `/etc/caddy/sites.d/keycloak-acc/status/deploy-status.json` | the reconciler | the public status                    |
+| (VM only)                   | `/opt/keycloak-acc/backups/`                                | the reconciler | dumps, the newest five               |
 
 CPRMV's Caddy (container `cprmv-acc-caddy-1`) imports `/etc/caddy/sites.d/*.caddy` and reaches
 Keycloak as `keycloak-acc:8080` on the Docker network `edge` (cprmv#106). Keycloak also listens
@@ -70,6 +75,202 @@ NEW=<host name from that line>
 On the old VM the ACC project is in `~/keycloak/acc`, with containers `keycloak-acc` and
 `keycloak-postgres-acc`. On the new VM the containers are `keycloak-acc` and
 `keycloak-acc-postgres`.
+
+## The reconciler
+
+A merge into `acc` that changes `deployment/keycloak-acc/compose.yml` or `keycloak-themes/ronl/`
+runs on the VM within a few minutes, without anyone logging in. A systemd timer runs
+`/usr/local/lib/keycloak-acc/reconcile.sh` every 2 minutes as the system user `keycloak-acc`. It
+fetches `acc` from GitHub (nothing connects in), and deploys when the **release** changed: the
+content of those two, not the commit. Any other merge changes nothing on the VM.
+
+- **Theme only**, while Keycloak runs `start-dev`: the theme is swapped in place. No restart,
+  nobody signed out.
+- **`compose.yml` changed** (or the theme, once Keycloak runs `start`): a dump of the database
+  into `/opt/keycloak-acc/backups/` first, then `docker compose up -d --wait`. If Keycloak is
+  recreated, **everyone is signed out of ACC**. If the dump fails, nothing is deployed.
+- **Verification**: both services healthy, the discovery document names issuer
+  `https://acc.keycloak.open-regels.nl/realms/ronl`, and the theme has `login/theme.properties`.
+- **A failed deploy** puts back the release that ran before, but only when the Keycloak image
+  is identical and PostgreSQL stays on the same major version. After any other image change,
+  Keycloak may have migrated the database, so it restores nothing and writes the hold file
+  itself (below).
+- **It never touches CPRMV**, the site file or the allowlist. Those stay manual.
+
+### The status
+
+```sh
+# Owner's machine
+curl -s https://acc.keycloak.open-regels.nl/deploy-status.json | jq
+```
+
+`.github/workflows/keycloak-acc-status.yml` reads it daily and opens an issue when something is
+off. On the VM: `journalctl -u keycloak-acc-reconcile.service -n 50`.
+
+| `state`                        | Meaning                                                                                                        | What to do                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `running`                      | the release `acc` defines runs and is healthy                                                                  | nothing                                                                   |
+| `waiting`                      | nothing deployed yet, or a fetch, a pull or the Docker daemon failed; retried every run                        | read `warning`                                                            |
+| `failed`                       | `acc`'s release failed; `last_attempt` says how; it is not retried                                             | fix it in a new commit, or fix the VM and **retry** (below)               |
+| `failed`, `reapply-failed`     | the running release turned unhealthy and re-applying it failed; it is tried again every run, never rolled back | read the journal; the cause is usually on the VM (disk, Docker, `.env`)   |
+| `failed`, a theme change waits | the running release is unhealthy, so a theme change waits for it                                               | as `reapply-failed`                                                       |
+| `failed`, with the hold file   | it failed after an image change; nothing restored                                                              | **Recovering after an image change** (below)                              |
+| `broken`                       | the deploy failed and so did the restore; nothing is known to run                                              | look at `docker compose ps` and the logs; restore by hand, then **adopt** |
+| `held`                         | the hold file exists; the reconciler deploys and restores nothing                                              | finish the manual work, then remove the file                              |
+
+### Hands off: the hold file
+
+Before any manual work on Keycloak or its database (a restore, #566's upgrade steps):
+
+```sh
+# New VM
+echo 'manual work: <what, with an issue number>' | sudo tee /opt/keycloak-acc/hold
+# ... the work ...
+sudo rm /opt/keycloak-acc/hold
+```
+
+While the file exists a run only fetches and writes the status, with state `held` and the
+file's first line as `hold_reason`. That line is **public** (it is in `deploy-status.json`):
+an issue number, no names or addresses. A run already busy finishes first:
+`systemctl is-active keycloak-acc-reconcile.service` says `inactive` when none is.
+
+### Retry and adopt
+
+Both run as the reconciler's user, so its lock keeps them apart from the timer. When a run is
+busy they wait up to five minutes for it, and otherwise stop with `a run is busy` and exit 1:
+nothing happened, run them again.
+
+```sh
+# New VM
+R=/usr/local/lib/keycloak-acc/reconcile.sh
+sudo -u keycloak-acc $R retry <release>   # take it off the failed list; the next run tries it again
+sudo -u keycloak-acc $R adopt <release>   # record that <release>, brought up by hand, runs
+```
+
+`adopt` checks the release is healthy first, and refuses otherwise. Both take a release id from
+the status. As long as `acc` still defines a failed release, the status says `failed` after an
+adopt, with the adopted release under `running`; a new commit, or a retry, ends that.
+
+### Recovering after an image change
+
+The status says `failed`, `running` is `null`, `previous` names the release that ran before,
+and the hold file names the dump taken just before the attempt. The new Keycloak may already
+have migrated the database, so the reconciler now refuses any release with other images than
+the failed one (its `warning` says so), until a release is adopted or deployed:
+
+```sh
+# New VM
+sudo cat /opt/keycloak-acc/hold
+sudo ls -l /opt/keycloak-acc/backups /opt/keycloak-acc/releases
+```
+
+Then either:
+
+- **Forward**: fix the cause in a new commit that **keeps the new images** (for instance a
+  setting), then `sudo rm /opt/keycloak-acc/hold`. The next run deploys it, with a new dump.
+  **Never go back by reverting the image change in `acc`**: that would start the old Keycloak
+  on a database the new one may have migrated. The reconciler refuses it; going back is the
+  next procedure.
+- **Back**: restore the dump with the previous release. Keycloak stays stopped while the
+  database is replaced:
+
+```sh
+# New VM
+P=<previous release>
+D=<the dump the hold file names>
+C="sudo docker compose -p keycloak-acc -f /opt/keycloak-acc/releases/$P/compose.yml --env-file /opt/keycloak-acc/.env"
+$C stop keycloak-acc
+$C up -d --wait keycloak-acc-postgres
+sudo docker exec keycloak-acc-postgres dropdb -U keycloak --force keycloak
+sudo docker exec keycloak-acc-postgres createdb -U keycloak keycloak
+sudo cat "/opt/keycloak-acc/backups/$D" | sudo docker exec -i keycloak-acc-postgres \
+  pg_restore -U keycloak -d keycloak --no-owner --role=keycloak --no-privileges --single-transaction --exit-on-error
+$C up -d --wait
+sudo -u keycloak-acc /usr/local/lib/keycloak-acc/reconcile.sh adopt "$P"
+sudo rm /opt/keycloak-acc/hold
+```
+
+Check sign-in, as under "Checks after the switch". Then revert the failed change in `acc`: its
+release is the adopted one, so nothing more happens on the VM.
+
+### Installing it
+
+Done once; running `install.sh` again later updates the reconciler (the status's
+`reconciler.matches_repo` is `false` when the installed copy is behind `acc`'s). On the first
+run the reconciler takes over the Keycloak that runs now: same `compose.yml` content, same
+compose project, so compose should recreate nothing; if it does, everyone is signed out once.
+
+**R1. The site file**, which now serves `/deploy-status.json`. As under "Changing things later":
+
+```sh
+# Owner's machine, in this repository on an up-to-date acc
+scp -F ~/.ssh/az-cprmv-acc deployment/keycloak-acc/keycloak-acc.caddy "$NEW":/tmp/
+# New VM
+sudo install -m 0644 /tmp/keycloak-acc.caddy /etc/caddy/sites.d/keycloak-acc.caddy && rm /tmp/keycloak-acc.caddy
+sudo docker exec cprmv-acc-caddy-1 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo docker exec cprmv-acc-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+**R2. Hold**, so the first run only reports what it would do:
+
+```sh
+# New VM
+echo 'install: first look' | sudo tee /opt/keycloak-acc/hold
+```
+
+**R3. Install** from a fresh clone of `acc`:
+
+```sh
+# New VM
+git clone -q --depth 1 -b acc https://github.com/open-regels/ronl-business-api.git /tmp/rba
+sudo sh /tmp/rba/deployment/keycloak-acc/reconciler/install.sh
+rm -rf /tmp/rba
+```
+
+**R4. Read the status** after a minute or two: `state` `held`, `target.release` and
+`target.commit` filled in, `reconciler.matches_repo` `true`.
+
+```sh
+# Owner's machine
+curl -s https://acc.keycloak.open-regels.nl/deploy-status.json | jq '{state, hold_reason, target, reconciler}'
+```
+
+**R5. Let it take over**: remove the hold file and follow the next run.
+
+```sh
+# New VM
+sudo rm /opt/keycloak-acc/hold
+sudo systemctl start keycloak-acc-reconcile.service    # or wait for the timer
+journalctl -u keycloak-acc-reconcile.service -n 20
+sudo ls -l /opt/keycloak-acc/backups                   # the dump of this first run
+```
+
+The status should then say `running`, with the image digests under `running.images`. Check
+sign-in, as under "Checks after the switch".
+
+**R6. One source**: the compose file placed by hand in P3 is no longer used.
+
+```sh
+# New VM
+sudo rm /opt/keycloak-acc/compose.yml
+```
+
+**R7. The repository secrets** `KEYCLOAK_VM_HOST`, `KEYCLOAK_VM_USER` and `KEYCLOAK_VM_SSH_KEY`
+are not used by any workflow (#196). Delete them:
+
+```sh
+# Owner's machine
+gh secret list | grep KEYCLOAK_VM_
+gh secret delete KEYCLOAK_VM_HOST && gh secret delete KEYCLOAK_VM_USER && gh secret delete KEYCLOAK_VM_SSH_KEY
+```
+
+**R8. Run the daily check** once by hand; it closes the issue it may have opened before the
+install:
+
+```sh
+# Owner's machine
+gh workflow run keycloak-acc-status.yml
+```
 
 ## The move
 
@@ -385,15 +586,20 @@ Done on 22 December 2026, the day of the move; rollback to the old VM is no long
 - **The allowlist**: edit `/etc/caddy/sites.d/keycloak-acc/admin-allow`, then validate and reload
   (above).
 - **The site file**: change it here, let CI pass (`.github/workflows/keycloak-acc-site.yml`),
-  copy it to `/etc/caddy/sites.d/keycloak-acc.caddy`, validate, reload.
-- **The theme**: copy `keycloak-themes/ronl` to `/opt/keycloak-acc/themes/ronl` as in P2/P3,
-  then `sudo docker compose -p keycloak-acc -f /opt/keycloak-acc/compose.yml restart keycloak-acc`.
-  Automating this is #196.
-- **Keycloak itself** (version, settings): #566.
+  copy it to `/etc/caddy/sites.d/keycloak-acc.caddy`, validate, reload (R1 above).
+- **The theme, `compose.yml`**: merge into `acc`. The reconciler deploys it (above).
+- **The secrets in `.env`**: create the hold file, edit `/opt/keycloak-acc/.env`, then bring the
+  running release up again with it and remove the hold file:
+  `sudo docker compose -p keycloak-acc -f /opt/keycloak-acc/current/compose.yml --env-file /opt/keycloak-acc/.env up -d --wait`.
+- **The reconciler**: merge into `acc`, then rerun `install.sh` from a fresh clone (R3).
+- **Keycloak itself** (version, settings): #566, through the reconciler, with the hold file for
+  any step done by hand.
 
 ## Tests
 
 ```sh
+bats deployment/keycloak-acc/reconciler/test          # bats-core v1.14.0, as CI pins it
+node --test scripts/check-keycloak-acc-status.test.mjs
 node --test deployment/keycloak-acc/test/compose.test.mjs
 sh deployment/keycloak-acc/test/validate-with-cprmv.sh ../cprmv     # a checkout of open-regels/cprmv, acc
 export CADDY_IMAGE=<the caddy_image line the previous command prints>

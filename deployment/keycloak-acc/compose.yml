@@ -1,8 +1,8 @@
-# ACC Keycloak on vm-cprmv-acc (#578). Lives at /opt/keycloak-acc/compose.yml,
-# next to its .env (mode 0600, from .env.example) and themes/ (a copy of the
-# repository's keycloak-themes/). Runbook: README.md in this directory.
-#
-#   sudo docker compose -p keycloak-acc -f /opt/keycloak-acc/compose.yml up -d
+# ACC Keycloak on vm-cprmv-acc (#578). Deployed by the reconciler
+# (reconciler/ in this directory): a merge into acc that changes this file or
+# keycloak-themes/ronl runs on the VM within minutes, from
+# /opt/keycloak-acc/releases/<release>/compose.yml, with /opt/keycloak-acc/.env
+# (mode 0600, from .env.example). Runbook: README.md in this directory.
 #
 # Behaviourally the same as deployment/vm/keycloak/acc/docker-compose.yml on the
 # old VM, which this replaces. Differences: images pinned by digest, the edge
@@ -68,8 +68,7 @@ services:
       - start-dev
     volumes:
       - keycloak-acc-data:/opt/keycloak/data
-      # A copy of the repository's keycloak-themes/ronl, placed by hand from the
-      # runbook. Automating that copy is #196.
+      # The repository's keycloak-themes/ronl, put in place by the reconciler.
       - /opt/keycloak-acc/themes:/opt/keycloak/themes:ro
     ports:
       - '127.0.0.1:8081:8080'

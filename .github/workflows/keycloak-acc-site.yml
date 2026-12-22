@@ -32,6 +32,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The reconciler that deploys compose.yml and the theme on the VM
+  # (deployment/keycloak-acc/reconciler/, #578). Not on the daily run: that one
+  # watches CPRMV's acc, which cannot change these tests' outcome, and its
+  # tracking issue is about the site file.
+  keycloak-acc-reconciler:
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out bats-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bats-core/bats-core
+          ref: eb7f42f8d608ac693d7a4b67474f6714ea68cfc5 # v1.14.0
+          # The action only accepts a path inside the workspace.
+          path: bats-core
+          persist-credentials: false
+
+      - name: Shellcheck the reconciler, the install script and the stubs
+        working-directory: deployment/keycloak-acc/reconciler
+        run: shellcheck reconcile.sh install.sh test/stubs/* test/install-stubs/*
+
+      - name: Reconciler tests
+        # jq, git, flock (util-linux) and coreutils are on the runner image. The
+        # tests commit in temporary repositories, so git needs an identity.
+        run: |
+          git config --global user.email ci@example.invalid
+          git config --global user.name ci
+          ./bats-core/install.sh "$RUNNER_TEMP/bats"
+          "$RUNNER_TEMP/bats/bin/bats" deployment/keycloak-acc/reconciler/test
+
   # Not "audit": that is zizmor.yml's required check, and required checks
   # match by name (see dependency-audit.yml).
   keycloak-acc-site:
