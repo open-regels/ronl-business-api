@@ -331,6 +331,14 @@ input[name="login"]:disabled {
   margin-bottom: 1.25rem;
 }
 
+/* Each provider is an <li> (#497: an <a> straight in the <ul> fails axe's list
+   rule), without the list's bullets and indent. */
+#kc-social-providers ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 #kc-social-providers h2 {
   font-size: 0.875rem;
   font-weight: 600;
