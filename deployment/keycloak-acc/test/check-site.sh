@@ -95,6 +95,19 @@ for gate in "listed $IN" "not-listed $OUT" "no-list-file $MISSING" "empty-list $
   else fail "$name security.txt is not the static file: $(printf '%s' "$body" | head -c 120)"; fi
   check "$name gpg.asc" 200 "$base/gpg.asc"
 
+  # The reconciler's status (#578), a static file it writes; never Keycloak's.
+  body=$(req "$base/deploy-status.json")
+  if [ "$body" = "$(cat "$FIXTURES/status/deploy-status.json")" ]; then
+    pass "$name deploy-status.json is the status file"
+  else fail "$name deploy-status.json is not the status file: $(printf '%s' "$body" | head -c 120)"; fi
+  cc=$(header "$base/deploy-status.json" Cache-Control)
+  if [ "$cc" = no-store ]; then pass "$name deploy-status.json Cache-Control no-store"; else
+    fail "$name deploy-status.json Cache-Control is '$cc', not no-store"
+  fi
+  ct=$(header "$base/deploy-status.json" Content-Type)
+  case $ct in application/json*) pass "$name deploy-status.json is JSON" ;;
+  *) fail "$name deploy-status.json Content-Type is '$ct'" ;; esac
+
   xfo=$(header "$base/realms/ronl/$OIDC" X-Frame-Options)
   if [ "$xfo" = SAMEORIGIN ]; then pass "$name X-Frame-Options SAMEORIGIN"; else
     fail "$name X-Frame-Options is '$xfo', not SAMEORIGIN"

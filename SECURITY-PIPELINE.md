@@ -39,15 +39,16 @@ carries commits that already passed every check on `acc`.
 
 ## Pinned
 
-**69 `uses:` references across 19 workflows, all 69 digest-pinned.** Verified on
-22 December 2026, when `keycloak-acc-site.yml` (#578) added two `checkout` and one
+**71 `uses:` references across 19 workflows, all 71 digest-pinned.** Verified on
+22 December 2026, when the reconciler job in `keycloak-acc-site.yml` (#578) added two
+more `checkout`, after the same workflow's site job added two `checkout` and one
 `setup-node`, after `e2e.yml` (the E2E gate, #265) and `images.yml` (#553) — by `npm run check-supply-chain`, which
 blocks the `audit` job, so this headline cannot drift from the workflows without
 failing a merge.
 
 | Dependency                          | Pin                                                 | Version           | Maintained by                                                                                 |
 | ----------------------------------- | --------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `actions/checkout` (×24)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
+| `actions/checkout` (×26)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
 | `actions/setup-node` (×19)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
 | `Azure/static-web-apps-deploy` (×9) | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | **manual** — Renovate updates are disabled for it, see below                                  |
 | `actions/upload-artifact` (×4)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
@@ -310,6 +311,13 @@ and on a change to `deployment/keycloak-acc/`.
 | Reads at run time   | `open-regels/cprmv` at `acc`: `deployment/vm/acc/Caddyfile`, and the Caddy image (tag and digest) from its `compose.yml`                 |
 | Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes on a scheduled run                                           |
 | Node                | an exact literal, like the daily audit                                                                                                   |
+
+The same workflow's job `keycloak-acc-reconciler` runs the reconciler's tests
+(`deployment/keycloak-acc/reconciler/`): shellcheck, then bats, on a pull request and a push
+that change `deployment/keycloak-acc/`, not on the daily run. bats-core is checked out from
+`bats-core/bats-core` at `eb7f42f8d608ac693d7a4b67474f6714ea68cfc5` (v1.14.0), the ref CPRMV
+pins for its own reconciler's tests. That `ref:` is not a `uses:` reference, so
+`check-supply-chain` does not see it; it is updated by hand, together with CPRMV's.
 
 ## Semgrep findings we accept, and why
 

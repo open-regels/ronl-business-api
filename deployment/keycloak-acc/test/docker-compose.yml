@@ -21,6 +21,7 @@ x-volumes:
   - &caddyfile ./Caddyfile:/etc/caddy/Caddyfile:ro
   - &site ../keycloak-acc.caddy:/etc/caddy/sites.d/keycloak-acc.caddy:ro
   - &static ./fixtures/static:/etc/caddy/sites.d/keycloak-acc/static:ro
+  - &status ./fixtures/status:/etc/caddy/sites.d/keycloak-acc/status:ro
 
 services:
   # Named as on the VM: the site file proxies to keycloak-acc:8080.
@@ -42,6 +43,7 @@ services:
         *caddyfile,
         *site,
         *static,
+        *status,
         './fixtures/inside.allow:/etc/caddy/sites.d/keycloak-acc/admin-allow:ro',
       ]
     ports:
@@ -55,6 +57,7 @@ services:
         *caddyfile,
         *site,
         *static,
+        *status,
         './fixtures/outside.allow:/etc/caddy/sites.d/keycloak-acc/admin-allow:ro',
       ]
     ports:
@@ -63,7 +66,7 @@ services:
   # No list file at all: the glob matches nothing.
   caddy-missing:
     <<: *caddy
-    volumes: [*caddyfile, *site, *static]
+    volumes: [*caddyfile, *site, *static, *status]
     ports:
       - '127.0.0.1:8563:443'
 
@@ -75,6 +78,7 @@ services:
         *caddyfile,
         *site,
         *static,
+        *status,
         './fixtures/empty.allow:/etc/caddy/sites.d/keycloak-acc/admin-allow:ro',
       ]
     ports:
