@@ -1,0 +1,75 @@
+#!/bin/sh
+# Test stub for `docker`, used by reconcile.bats. Logs every call to
+# $STUB_DIR/calls.log and behaves as the files in $STUB_DIR say (see the
+# comment at the top of reconcile.bats).
+printf 'docker %s\n' "$*" >>"$STUB_DIR/calls.log"
+
+case $1 in
+info)
+  if [ -e "$STUB_DIR/daemon_down" ]; then
+    echo "Cannot connect to the Docker daemon" >&2
+    exit 1
+  fi
+  ;;
+exec)
+  # docker exec <container> pg_dump ...: the dump goes to stdout.
+  case " $* " in
+  *" pg_dump "*)
+    if [ -e "$STUB_DIR/dump_fails" ]; then
+      echo "pg_dump: error: connection to server failed" >&2
+      exit 1
+    fi
+    [ -e "$STUB_DIR/dump_empty" ] || printf 'PGDMP fake dump\n'
+    ;;
+  esac
+  ;;
+inspect)
+  # docker inspect --format '{{.Image}}' <container>: an image id.
+  for a in "$@"; do last=$a; done
+  printf 'sha256:image-of-%s\n' "$last"
+  ;;
+image)
+  # docker image inspect --format ... sha256:image-of-<container>: the repo
+  # digest. From image_digest_<container> if present, else the image pinned
+  # for that service in the compose.yml last brought up.
+  for a in "$@"; do last=$a; done
+  c=${last#sha256:image-of-}
+  if [ -f "$STUB_DIR/image_digest_$c" ]; then
+    cat "$STUB_DIR/image_digest_$c"
+  elif [ -f "$STUB_DIR/last_compose" ]; then
+    awk -v svc="$c" '
+      /^  [a-z0-9-]+:$/ { s = $1; sub(":", "", s) }
+      s == svc && /^    image:/ { print $2 }' "$(cat "$STUB_DIR/last_compose")" |
+      sed 's/^\([^:@]*\)[^@]*@/\1@/'
+  fi
+  ;;
+compose)
+  file=""
+  prev=""
+  for a in "$@"; do
+    [ "$prev" = -f ] && file=$a
+    prev=$a
+  done
+  rel=$(basename "$(dirname "$file")")
+  case " $* " in
+  *" up "*)
+    if [ -e "$STUB_DIR/up_fails_$rel" ]; then
+      i=1
+      while [ "$i" -le 25 ]; do
+        echo "compose error line $i for $rel"
+        i=$((i + 1))
+      done
+      exit 1
+    fi
+    printf '%s\n' "$rel" >"$STUB_DIR/last_up"
+    cp "$file" "$STUB_DIR/up_compose" # the release directory may be pruned
+    printf '%s\n' "$STUB_DIR/up_compose" >"$STUB_DIR/last_compose"
+    ;;
+  *" ps "*)
+    [ -f "$STUB_DIR/last_up" ] || exit 0
+    cat "$STUB_DIR/ps_health" 2>/dev/null || echo healthy
+    ;;
+  esac
+  ;;
+esac
+exit 0

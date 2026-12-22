@@ -1,0 +1,17 @@
+#!/bin/sh
+# Test stub for `curl`, used by reconcile.bats: answers any URL as Keycloak's
+# OpenID discovery document would. The issuer is $STUB_DIR/health_issuer if
+# present, else $KCACC_ISSUER; with no release brought up, the connection is
+# refused.
+printf 'curl %s\n' "$*" >>"$STUB_DIR/calls.log"
+
+if [ ! -f "$STUB_DIR/last_up" ]; then
+  echo "curl: (7) Failed to connect to 127.0.0.1 port 8081" >&2
+  exit 7
+fi
+if [ -f "$STUB_DIR/health_issuer" ]; then
+  issuer=$(cat "$STUB_DIR/health_issuer")
+else
+  issuer=$KCACC_ISSUER
+fi
+printf '{"issuer":"%s","authorization_endpoint":"%s/protocol/openid-connect/auth"}\n' "$issuer" "$issuer"
