@@ -1,0 +1,122 @@
+name: Keycloak ACC status
+
+# Checks, daily, the public status of ACC Keycloak's reconciler
+# (scripts/check-keycloak-acc-status.mjs, #578, #196 stage 2): that the VM
+# runs the release acc defines, with the image digests compose.yml pins, that
+# the reconciler's timer runs, and that the installed reconciler is acc's.
+# The release acc defines is computed from a checkout of acc, not from the
+# branch this runs on: a scheduled run runs on the default branch.
+on:
+  schedule:
+    # 06:17 UTC, daily. Off the hour, like the other daily checks, because
+    # GitHub queues scheduled workflows at the top of it.
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+  # So a change to the check is exercised before it is merged. The issue step
+  # is skipped on a pull request; see its `if:`.
+  pull_request:
+    paths:
+      - '.github/workflows/keycloak-acc-status.yml'
+      - 'scripts/check-keycloak-acc-status.mjs'
+      - 'scripts/check-keycloak-acc-status.test.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Not "audit": that is zizmor.yml's required check, and required checks
+  # match by name (see dependency-audit.yml).
+  keycloak-acc-status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # To open, update and close the tracking issue below.
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out acc, with the history of the Keycloak deployment
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: acc
+          path: acc
+          # The grace period counts from when acc last changed compose.yml or
+          # the theme, which needs the history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # An exact literal, like upstream-certs.yml; Renovate maintains it.
+          node-version: '24.23.0'
+
+      - name: Test the check script
+        run: node --test scripts/check-keycloak-acc-status.test.mjs
+
+      - name: Check the reconciler's status
+        id: check
+        env:
+          KCACC_GIT_DIR: acc
+          KCACC_REPORT_FILE: ${{ runner.temp }}/keycloak-acc-status.md
+        run: |
+          rc=0
+          node scripts/check-keycloak-acc-status.mjs || rc=$?
+          # 0 healthy, 1 a finding, 2 could not check. Anything else is not a
+          # clean result either.
+          if [ "$rc" -gt 1 ]; then rc=2; fi
+          echo "status=$rc" >> "$GITHUB_OUTPUT"
+
+      - name: Open, update or close the tracking issue
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ steps.check.outputs.status }}
+          TITLE: 'ACC Keycloak is not running what acc defines'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT: ${{ runner.temp }}/keycloak-acc-status.md
+        run: |
+          existing=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq "[.[] | select(.title == \"$TITLE\")] | .[0].number // empty")
+          {
+            echo "Opened by the daily Keycloak ACC status check on $(date -u '+%Y-%m-%d %H:%M UTC')."
+            echo
+            echo "It reads https://acc.keycloak.open-regels.nl/deploy-status.json, which the reconciler on"
+            echo "\`vm-cprmv-acc\` writes after every run. What to do per state: \`deployment/keycloak-acc/README.md\`."
+            echo
+            cat "$REPORT" 2>/dev/null || echo '_The check produced no report: the status could not be read. See the run._'
+            echo
+            echo "Run: $RUN_URL"
+          } > body.md
+          if [ "${STATUS:-2}" = "0" ]; then
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "ACC Keycloak runs what acc defines as of $(date -u '+%Y-%m-%d'). Closing. Run: $RUN_URL"
+              gh issue close "$existing"
+              echo "Closed #$existing"
+            else
+              echo "Clean, and no open issue to close."
+            fi
+          else
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file body.md
+              echo "Updated #$existing"
+            else
+              gh issue create --title "$TITLE" --body-file body.md --label bug
+              echo "Opened a new issue"
+            fi
+          fi
+
+      # The expression goes through env rather than into the run block, the
+      # shape zizmor asks for.
+      - name: Fail on a finding, or when the status could not be read
+        if: ${{ always() }}
+        env:
+          STATUS: ${{ steps.check.outputs.status }}
+        run: exit "${STATUS:-2}"

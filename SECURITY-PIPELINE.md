@@ -39,17 +39,18 @@ carries commits that already passed every check on `acc`.
 
 ## Pinned
 
-**71 `uses:` references across 19 workflows, all 71 digest-pinned.** Verified on
-22 December 2026, when the reconciler job in `keycloak-acc-site.yml` (#578) added two
-more `checkout`, after the same workflow's site job added two `checkout` and one
-`setup-node`, after `e2e.yml` (the E2E gate, #265) and `images.yml` (#553) — by `npm run check-supply-chain`, which
+**74 `uses:` references across 20 workflows, all 74 digest-pinned.** Verified on
+22 December 2026, when `keycloak-acc-status.yml` (#578) added two `checkout` and one
+`setup-node`, after the reconciler job in `keycloak-acc-site.yml` added two more `checkout`,
+after that workflow's site job added two `checkout` and one `setup-node`, after `e2e.yml`
+(the E2E gate, #265) and `images.yml` (#553) — by `npm run check-supply-chain`, which
 blocks the `audit` job, so this headline cannot drift from the workflows without
 failing a merge.
 
 | Dependency                          | Pin                                                 | Version           | Maintained by                                                                                 |
 | ----------------------------------- | --------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `actions/checkout` (×26)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
-| `actions/setup-node` (×19)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
+| `actions/checkout` (×28)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
+| `actions/setup-node` (×20)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
 | `Azure/static-web-apps-deploy` (×9) | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | **manual** — Renovate updates are disabled for it, see below                                  |
 | `actions/upload-artifact` (×4)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
 | `azure/login` (×2)                  | `a641126d1b8aa4d1fa005f4f92df94a3a4c4c906`          | v3.1.0            | Renovate                                                                                      |
@@ -318,6 +319,22 @@ that change `deployment/keycloak-acc/`, not on the daily run. bats-core is check
 `bats-core/bats-core` at `eb7f42f8d608ac693d7a4b67474f6714ea68cfc5` (v1.14.0), the ref CPRMV
 pins for its own reconciler's tests. That `ref:` is not a `uses:` reference, so
 `check-supply-chain` does not see it; it is updated by hand, together with CPRMV's.
+
+## Keycloak ACC status, daily
+
+The reconciler on `vm-cprmv-acc` (#578) writes its status to
+`https://acc.keycloak.open-regels.nl/deploy-status.json` after every run.
+`.github/workflows/keycloak-acc-status.yml` reads it at 06:17 UTC daily and on demand, and
+compares it with a checkout of `acc`. This is #196 stage 2 for Keycloak: the digest that runs
+is read from the VM, not assumed from the pin.
+
+|                     |                                                                                                                                                                                                                             |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Job / check context | `keycloak-acc-status` — not `audit`, for the same reason as the daily audit                                                                                                                                                 |
+| Fails on            | a state other than `running`; a status older than 30 minutes; a running release other than acc's, 30 minutes after acc changed it; a running digest missing or not the pinned one; an installed reconciler other than acc's |
+| Reads at run time   | the status URL, and `acc` (full history, for when the release last changed)                                                                                                                                                 |
+| Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes                                                                                                                                                 |
+| Node                | an exact literal, like the daily audit                                                                                                                                                                                      |
 
 ## Semgrep findings we accept, and why
 
