@@ -31,6 +31,10 @@ remote_ip 198.51.100.7 203.0.113.0/24
 Everyone else gets 403; paths with a `;` get 400 from everyone. With the file missing or empty,
 nobody gets in: the gate fails closed. Sign-in to `ronl` is never gated.
 
+`acc.keycloak` has only an A record, so clients reach it over **IPv4**, and the list must hold
+your IPv4 address. A tool that answers over IPv6 shows another address: on 22 December 2026 the
+list held the owner's IPv6 address and the admin console answered 403.
+
 **Validate before every reload.** An invalid entry passes `caddy adapt` but fails
 `caddy validate`, and a reload with it would fail. On the new VM:
 
@@ -127,12 +131,14 @@ sudo install -m 0644 /tmp/keycloak-acc.caddy /etc/caddy/sites.d/keycloak-acc/key
 rm /tmp/compose.yml /tmp/ronl-theme.tgz /tmp/security.txt /tmp/gpg.asc /tmp/keycloak-acc.caddy
 ```
 
-**P4. The allowlist**, with the address you administer from (`curl -s https://ifconfig.me` shows
-it):
+**P4. The allowlist**, with the IPv4 address you administer from (the site has no IPv6
+address, see "The admin gate"). An IPv6 address may be added after it, for the day it gets one:
 
 ```sh
+# Owner's machine
+curl -s -4 https://ifconfig.me; echo
 # New VM
-echo 'remote_ip <your address>' | sudo tee /etc/caddy/sites.d/keycloak-acc/admin-allow
+echo 'remote_ip <your IPv4 address>' | sudo tee /etc/caddy/sites.d/keycloak-acc/admin-allow
 ```
 
 **P5. The `.env`.** `KEYCLOAK_ADMIN_PASSWORD` is the old VM's value (`~/keycloak/acc/.env`
@@ -205,11 +211,18 @@ chmod 600 ~/keycloak-acc.dump && ls -l ~/keycloak-acc.dump   # -rw-------
 # New VM
 cd /opt/keycloak-acc
 sudo docker exec keycloak-acc-postgres psql -U keycloak -d keycloak -c '\dt'   # expect: Did not find any relations.
-sudo docker exec -i keycloak-acc-postgres pg_restore -U keycloak -d keycloak --no-owner --role=keycloak --exit-on-error < ~/keycloak-acc.dump
+sudo docker exec -i keycloak-acc-postgres pg_restore -U keycloak -d keycloak --no-owner --role=keycloak --no-privileges --single-transaction --exit-on-error < ~/keycloak-acc.dump
+sudo docker exec keycloak-acc-postgres psql -U keycloak -d keycloak -c 'select count(*) from realm'   # at least 2: master and ronl
 sudo docker compose -p keycloak-acc up -d
 sudo docker compose -p keycloak-acc ps        # wait until keycloak-acc is healthy
 sudo docker logs --tail 20 keycloak-acc       # "Keycloak 23.0... started"
 ```
+
+Everything in the restored database belongs to `keycloak` (`--no-owner --role=keycloak`), so the
+dump's grants are not needed, and `--no-privileges` leaves them out: the old database carried a
+default-privileges entry for a role `postgres`, which this PostgreSQL does not have, and on
+22 December 2026 the restore stopped on it. `--single-transaction` makes a failed restore leave
+nothing behind.
 
 If the restore stops with an error, nothing has been switched: drop the volume
 (`sudo docker compose -p keycloak-acc down -v`), find the cause, and start again at P7.
@@ -224,6 +237,8 @@ docker start keycloak-acc
 ```
 
 **C5. Compare.** The new instance through a tunnel; leave the tunnel open in its own terminal.
+`ssh -N` runs no command, so terminal 1 shows nothing while the tunnel is open; close it with
+Ctrl+C after the comparison.
 
 ```sh
 # Owner's machine, terminal 1

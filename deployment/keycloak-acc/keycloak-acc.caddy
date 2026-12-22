@@ -39,7 +39,10 @@ acc.keycloak.open-regels.nl {
 	@kc_matrix path_regexp kc_matrix ;
 	respond @kc_matrix 400
 
-	# Security headers, less strict than elsewhere for OAuth and OIDC.
+	# Security headers, less strict than elsewhere for OAuth and OIDC. Caddy
+	# alone sets them: Keycloak sends its own too, which reverse_proxy strips
+	# below, because a header sent twice is read differently per header (the
+	# first HSTS counts, the last Referrer-Policy).
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 	header X-Content-Type-Options "nosniff"
 	header X-Frame-Options "SAMEORIGIN"
@@ -52,13 +55,21 @@ acc.keycloak.open-regels.nl {
 	@kc_3p_cookies path /realms/*/protocol/openid-connect/3p-cookies/*
 	header @kc_3p_cookies -X-Frame-Options
 	header X-XSS-Protection "1; mode=block"
-	header Referrer-Policy "strict-origin-when-cross-origin"
+	# no-referrer is Keycloak's own value, and the one browsers applied while
+	# both were sent (Keycloak's came last); strict-origin-when-cross-origin
+	# never took effect.
+	header Referrer-Policy "no-referrer"
 	header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
 
 	# Caddy sets X-Forwarded-For, -Proto and -Host; Keycloak trusts them
 	# (KC_PROXY edge).
 	reverse_proxy keycloak-acc:8080 {
 		flush_interval -1
+		header_down -Strict-Transport-Security
+		header_down -X-Content-Type-Options
+		header_down -X-Frame-Options
+		header_down -X-XSS-Protection
+		header_down -Referrer-Policy
 	}
 
 	encode gzip

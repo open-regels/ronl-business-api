@@ -108,6 +108,23 @@ for gate in "listed $IN" "not-listed $OUT" "no-list-file $MISSING" "empty-list $
     *max-age=31536000*preload*) pass "$name Strict-Transport-Security" ;;
     *) fail "$name Strict-Transport-Security is '$hsts'" ;;
   esac
+
+  # Caddy alone sets the security headers. Keycloak sends its own too, and a
+  # header sent twice is read differently per header: the first HSTS counts,
+  # the last Referrer-Policy. Seen live on 22 December 2026 (#578).
+  for page in "/realms/ronl/$OIDC" \
+    "/realms/ronl/protocol/openid-connect/auth?client_id=account&response_type=code&scope=openid&redirect_uri=$base/realms/ronl/account/"; do
+    for h in Strict-Transport-Security X-Content-Type-Options X-Frame-Options X-XSS-Protection Referrer-Policy; do
+      n=$(req -D - -o /dev/null "$base$page" | tr -d '\r' | grep -c -i "^$h:")
+      if [ "$n" = 1 ]; then pass "$name $h once on ${page%%\?*}"; else
+        fail "$name $h sent $n times on ${page%%\?*}"
+      fi
+    done
+  done
+  rp=$(header "$base/realms/ronl/$OIDC" Referrer-Policy)
+  if [ "$rp" = no-referrer ]; then pass "$name Referrer-Policy no-referrer"; else
+    fail "$name Referrer-Policy is '$rp', not no-referrer (the value browsers applied before #578)"
+  fi
 done
 
 # Control: without the ; rule this is the way round the allowlist. Keycloak
