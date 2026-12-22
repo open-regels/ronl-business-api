@@ -39,18 +39,16 @@ carries commits that already passed every check on `acc`.
 
 ## Pinned
 
-**66 `uses:` references across 18 workflows, all 66 digest-pinned.** Verified on
-17 December 2026, when `e2e.yml` (the E2E gate, #265) added three `checkout`, one
-`setup-node`, one `docker/setup-buildx-action`, two `docker/build-push-action`,
-one `upload-artifact` and linked-data-explorer's stack action, after
-`images.yml` (#553) — by `npm run check-supply-chain`, which
+**69 `uses:` references across 19 workflows, all 69 digest-pinned.** Verified on
+22 December 2026, when `keycloak-acc-site.yml` (#578) added two `checkout` and one
+`setup-node`, after `e2e.yml` (the E2E gate, #265) and `images.yml` (#553) — by `npm run check-supply-chain`, which
 blocks the `audit` job, so this headline cannot drift from the workflows without
 failing a merge.
 
 | Dependency                          | Pin                                                 | Version           | Maintained by                                                                                 |
 | ----------------------------------- | --------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `actions/checkout` (×22)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
-| `actions/setup-node` (×18)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
+| `actions/checkout` (×24)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
+| `actions/setup-node` (×19)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
 | `Azure/static-web-apps-deploy` (×9) | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | **manual** — Renovate updates are disabled for it, see below                                  |
 | `actions/upload-artifact` (×4)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
 | `azure/login` (×2)                  | `a641126d1b8aa4d1fa005f4f92df94a3a4c4c906`          | v3.1.0            | Renovate                                                                                      |
@@ -296,6 +294,22 @@ the one at its `Canonical` URL.
 | Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes                                            |
 | Sites               | every `<dir>/.well-known/security.txt` under `deployment/vm/caddy/static/`                                             |
 | Node                | an exact literal, like the daily audit                                                                                 |
+
+## Keycloak ACC site, daily
+
+ACC Keycloak's Caddy site file, `deployment/keycloak-acc/keycloak-acc.caddy` (#578), is
+loaded on `vm-cprmv-acc` by **CPRMV's** Caddy, through `/etc/caddy/sites.d`. It carries the
+admin gate (#551). CPRMV's `acc` branch can change that Caddy underneath an unchanged file
+here, so `.github/workflows/keycloak-acc-site.yml` checks it at 05:41 UTC daily, on demand,
+and on a change to `deployment/keycloak-acc/`.
+
+|                     |                                                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Job / check context | `keycloak-acc-site` — not `audit`, for the same reason as the daily audit                                                                |
+| Fails on            | the site file failing `caddy validate` with CPRMV's Caddyfile and pinned Caddy image; an invalid allowlist entry passing it; the harness |
+| Reads at run time   | `open-regels/cprmv` at `acc`: `deployment/vm/acc/Caddyfile`, and the Caddy image (tag and digest) from its `compose.yml`                 |
+| Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes on a scheduled run                                           |
+| Node                | an exact literal, like the daily audit                                                                                                   |
 
 ## Semgrep findings we accept, and why
 
