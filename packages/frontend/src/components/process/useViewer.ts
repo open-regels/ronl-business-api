@@ -4,8 +4,7 @@ import type { Viewer } from './processMarks';
 
 /**
  * Who is looking at a process view: the Keycloak `sub` (the form a task's
- * `assignee` takes) and the realm roles. Read from the token directly rather
- * than through getUser(), which logs the whole token to the console.
+ * `assignee` takes) and the realm roles, read from the token directly.
  */
 export function readViewer(): Viewer {
   const token = keycloak.tokenParsed as

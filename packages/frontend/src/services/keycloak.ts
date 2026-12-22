@@ -92,17 +92,12 @@ export function logoutTo(
 export const getUser = (): KeycloakUser | null => {
   if (!keycloak.tokenParsed) return null;
 
-  console.log('🔍 Full token as JSON:', JSON.stringify(keycloak.tokenParsed, null, 2));
-
+  // Nothing from the token is logged: it carries a citizen's bsn (#477), and the
+  // production build keeps console calls.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const token = keycloak.tokenParsed as any;
 
-  console.log('🔍 realm_access:', token.realm_access);
-  console.log('🔍 resource_access:', token.resource_access);
-
   const realmRoles = token.realm_access?.roles || [];
-
-  console.log('🔍 Extracted roles:', realmRoles);
 
   return {
     sub: keycloak.tokenParsed.sub as string,
