@@ -185,15 +185,18 @@ docker stop keycloak-acc
 ```
 
 **C2. Dump the database** and bring it to the new VM through the owner's machine. The dump holds
-password hashes and client secrets: keep it out of shared places and delete it at the end (C6).
+password hashes and client secrets: it stays in home directories, readable by you alone
+(`umask 077`, `chmod 600`), never in a shared `/tmp`, and is deleted at the end (C6).
 
 ```sh
 # Old VM
-docker exec keycloak-postgres-acc pg_dump -U keycloak -Fc keycloak > ~/keycloak-acc.dump
-ls -l ~/keycloak-acc.dump
+(umask 077 && docker exec keycloak-postgres-acc pg_dump -U keycloak -Fc keycloak > ~/keycloak-acc.dump)
+ls -l ~/keycloak-acc.dump                      # -rw------- and not empty
 # Owner's machine
-scp <you>@<old VM>:keycloak-acc.dump /tmp/keycloak-acc.dump
-scp -F ~/.ssh/az-cprmv-acc /tmp/keycloak-acc.dump "$NEW":/tmp/keycloak-acc.dump
+scp <you>@<old VM>:keycloak-acc.dump ~/keycloak-acc.dump && chmod 600 ~/keycloak-acc.dump
+scp -F ~/.ssh/az-cprmv-acc ~/keycloak-acc.dump "$NEW":keycloak-acc.dump
+# New VM
+chmod 600 ~/keycloak-acc.dump && ls -l ~/keycloak-acc.dump   # -rw-------
 ```
 
 **C3. Restore it** into the new, still empty database, and start Keycloak:
@@ -202,7 +205,7 @@ scp -F ~/.ssh/az-cprmv-acc /tmp/keycloak-acc.dump "$NEW":/tmp/keycloak-acc.dump
 # New VM
 cd /opt/keycloak-acc
 sudo docker exec keycloak-acc-postgres psql -U keycloak -d keycloak -c '\dt'   # expect: Did not find any relations.
-sudo docker exec -i keycloak-acc-postgres pg_restore -U keycloak -d keycloak --no-owner --role=keycloak --exit-on-error < /tmp/keycloak-acc.dump
+sudo docker exec -i keycloak-acc-postgres pg_restore -U keycloak -d keycloak --no-owner --role=keycloak --exit-on-error < ~/keycloak-acc.dump
 sudo docker compose -p keycloak-acc up -d
 sudo docker compose -p keycloak-acc ps        # wait until keycloak-acc is healthy
 sudo docker logs --tail 20 keycloak-acc       # "Keycloak 23.0... started"
@@ -243,9 +246,9 @@ Any other difference: find the cause before going on; the old database is untouc
 docker stop keycloak-acc
 shred -u ~/keycloak-acc.dump
 # New VM
-sudo shred -u /tmp/keycloak-acc.dump
+shred -u ~/keycloak-acc.dump
 # Owner's machine
-shred -u /tmp/keycloak-acc.dump
+shred -u ~/keycloak-acc.dump
 ```
 
 **C7. Point DNS at the new VM** (owner; zone `open-regels.nl` in resource group

@@ -53,13 +53,36 @@ unreadable() { # unreadable SIDE URL REASON
   exit 2
 }
 
-# fetch SIDE BASE METHOD PATH OUT: one admin API call, refused unless 2xx.
-fetch() {
-  local side=$1 base=$2 method=$3 path=$4 out=$5 code
-  if ! code=$(curl -sS -m 30 -o "$out" -w '%{http_code}' -X "$method" \
-    -H @"$TMP/$side.auth" "$base$path" 2>"$TMP/curl.err"); then
-    unreadable "$side" "$base$path" "curl: $(tr -d '\r' <"$TMP/curl.err")"
+# login SIDE BASE: a master realm admin token for SIDE, written to
+# $TMP/SIDE.auth as a header line. The token goes to curl from that file and the
+# password on stdin, so neither is in curl's arguments.
+login() {
+  local side=$1 base=$2 code token password_var="${1}_ADMIN_PASSWORD"
+  if ! code=$(printf '%s' "${!password_var}" | curl -sS -m 30 -o "$TMP/$side.token" \
+    -w '%{http_code}' -d grant_type=password -d client_id=admin-cli \
+    --data-urlencode "username=$ADMIN_USER" --data-urlencode password@- \
+    "$base/realms/master/protocol/openid-connect/token" 2>"$TMP/curl.err"); then
+    unreadable "$side" "$base" "curl: $(tr -d '\r' <"$TMP/curl.err")"
   fi
+  [[ $code == 2?? ]] || unreadable "$side" "$base" "token request answered HTTP $code"
+  token=$(jqr -r '.access_token // empty' "$TMP/$side.token")
+  [[ -n $token ]] || unreadable "$side" "$base" "no access token in the token response"
+  printf 'Authorization: Bearer %s\n' "$token" >"$TMP/$side.auth"
+}
+
+# fetch SIDE BASE METHOD PATH OUT: one admin API call, refused unless 2xx. A
+# master realm token lives 60 seconds by default, shorter than a comparison of
+# a few hundred users: on a 401 it signs in again and retries once.
+fetch() {
+  local side=$1 base=$2 method=$3 path=$4 out=$5 code attempt
+  for attempt in 1 2; do
+    if ! code=$(curl -sS -m 30 -o "$out" -w '%{http_code}' -X "$method" \
+      -H @"$TMP/$side.auth" "$base$path" 2>"$TMP/curl.err"); then
+      unreadable "$side" "$base$path" "curl: $(tr -d '\r' <"$TMP/curl.err")"
+    fi
+    [[ $code == 401 && $attempt == 1 ]] || break
+    login "$side" "$base"
+  done
   [[ $code == 2?? ]] || unreadable "$side" "$base$path" "HTTP $code"
 }
 
@@ -68,23 +91,11 @@ NORM='walk(if type == "array" and length > 0 and all(.[]; type == "object")
   then sort_by((.clientId // .alias // .name // .username // .kid // .id // "") | tostring)
   else . end)'
 
-# collect SIDE BASE PASSWORD: write keys.json, realm.json, users.json in $TMP/SIDE.
+# collect SIDE BASE: write keys.json, realm.json, users.json in $TMP/SIDE.
 collect() {
-  local side=$1 base=$2 password=$3 code dir="$TMP/$1"
+  local side=$1 base=$2 dir="$TMP/$1"
   mkdir -p "$dir"
-
-  if ! code=$(printf '%s' "$password" | curl -sS -m 30 -o "$dir/token.json" -w '%{http_code}' \
-    -d grant_type=password -d client_id=admin-cli --data-urlencode "username=$ADMIN_USER" \
-    --data-urlencode password@- "$base/realms/master/protocol/openid-connect/token" \
-    2>"$TMP/curl.err"); then
-    unreadable "$side" "$base" "curl: $(tr -d '\r' <"$TMP/curl.err")"
-  fi
-  [[ $code == 2?? ]] || unreadable "$side" "$base" "token request answered HTTP $code"
-  local token
-  token=$(jqr -r '.access_token // empty' "$dir/token.json")
-  [[ -n $token ]] || unreadable "$side" "$base" "no access token in the token response"
-  # The token goes to curl from a file, not in its arguments.
-  printf 'Authorization: Bearer %s\n' "$token" >"$TMP/$side.auth"
+  login "$side" "$base"
 
   local api="/admin/realms/$REALM"
 
@@ -128,8 +139,8 @@ collect() {
   jq -S -s 'sort_by(.username)' "$dir/users.ndjson" >"$dir/users.json"
 }
 
-collect OLD "$OLD_URL" "$OLD_ADMIN_PASSWORD"
-collect NEW "$NEW_URL" "$NEW_ADMIN_PASSWORD"
+collect OLD "$OLD_URL"
+collect NEW "$NEW_URL"
 
 differ=0
 for section in keys realm users; do

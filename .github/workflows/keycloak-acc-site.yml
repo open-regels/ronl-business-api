@@ -61,6 +61,10 @@ jobs:
 
       - name: Validate the site file with CPRMV's Caddyfile and Caddy image
         id: validate
+        # bash, not the default: GitHub runs a step without `shell:` as
+        # `bash -e`, without pipefail, and `| tee` then hid every failure of
+        # the script, so a broken CPRMV reported green (test/workflow.test.mjs).
+        shell: bash
         run: |
           {
             echo "### Checked against CPRMV acc"
@@ -70,9 +74,9 @@ jobs:
           grep '^caddy_image=' validate.log >> "$GITHUB_OUTPUT"
           grep '^caddy_image=' validate.log | sed 's/^caddy_image=/Caddy image: `/; s/$/`/' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Test the compose project
+      - name: Test the compose project and this workflow's validation step
         if: ${{ always() }}
-        run: node --test deployment/keycloak-acc/test/compose.test.mjs
+        run: node --test deployment/keycloak-acc/test/compose.test.mjs deployment/keycloak-acc/test/workflow.test.mjs
 
       - name: Start the harness
         id: harness

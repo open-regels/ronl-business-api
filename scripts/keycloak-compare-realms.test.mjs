@@ -31,20 +31,34 @@ function expect(name, ok, detail) {
 const STUB = `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2);
-let out = null, method = 'GET', fmt = null, url = null;
+let out = null, method = 'GET', fmt = null, url = null, auth = '';
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '-o') out = args[++i];
   else if (a === '-X') method = args[++i];
   else if (a === '-w') fmt = args[++i];
-  else if (['-H', '-d', '--data-urlencode', '--max-time', '-m'].includes(a)) i++;
+  else if (a === '-H') {
+    const h = args[++i];
+    auth = h.startsWith('@') ? fs.readFileSync(h.slice(1), 'utf8') : h;
+  }
+  else if (['-d', '--data-urlencode', '--max-time', '-m'].includes(a)) i++;
   else if (/^https?:\\/\\//.test(a)) url = a;
 }
 if (args.some((a) => a.startsWith('--data-urlencode') || a === '-d')) method = method === 'GET' ? 'POST' : method;
 const u = new URL(url);
 const routes = JSON.parse(fs.readFileSync(process.env.STUB_ROUTES, 'utf8'))[u.host] || {};
 if (routes.__exit) process.exit(routes.__exit);
-const r = routes[method + ' ' + u.pathname + u.search] || { status: 404, body: { error: 'no route' } };
+// Tokens are numbered per host. With __expireAfter N, the first token is
+// refused (401) once N admin calls have been made: a 60-second token running
+// out partway through a long comparison.
+const state = process.env.STUB_ROUTES + '.' + u.host;
+const count = (k) => { const f = state + '.' + k; const n = (fs.existsSync(f) ? +fs.readFileSync(f, 'utf8') : 0) + 1; fs.writeFileSync(f, String(n)); return n; };
+let r = routes[method + ' ' + u.pathname + u.search] || { status: 404, body: { error: 'no route' } };
+if (u.pathname.endsWith('/openid-connect/token') && r.status === 200) {
+  r = { status: 200, body: { access_token: 'tok' + count('tokens') } };
+} else if (u.pathname.startsWith('/admin/') && routes.__expireAfter) {
+  if (count('calls') > routes.__expireAfter && /Bearer tok1\\b/.test(auth)) r = { status: 401, body: '' };
+}
 const body = typeof r.body === 'string' ? r.body : JSON.stringify(r.body);
 if (out) fs.writeFileSync(out, body); else process.stdout.write(body);
 if (fmt) process.stdout.write(fmt.replace('%{http_code}', String(r.status)));
@@ -173,6 +187,7 @@ const [
   gate,
   down,
   argv,
+  expires,
 ] = await Promise.all([
   run('identical'),
   run('key differs', (r) => {
@@ -205,6 +220,9 @@ const [
     r['new.test'] = { __exit: 7 };
   }),
   run('passwords stay out of argv'),
+  run('token expires partway', (r) => {
+    r['old.test'].__expireAfter = 50;
+  }),
 ]);
 
 check(identical, 0, /no differences/);
@@ -217,6 +235,10 @@ check(gate, 2, /cannot read OLD/);
 expect('gate: never says no differences', !/no differences/.test(gate.out), gate.out);
 check(down, 2, /cannot read NEW/);
 expect('unreachable: never says no differences', !/no differences/.test(down.out), down.out);
+
+// A 60-second admin token runs out during a long comparison: the script gets
+// a new one and goes on, rather than stopping with exit 2 mid cut-over.
+check(expires, 0, /no differences/);
 
 // The passwords reach curl on stdin, never in its arguments.
 expect('passwords stay out of argv: run succeeds', argv.status === 0, argv.out);
