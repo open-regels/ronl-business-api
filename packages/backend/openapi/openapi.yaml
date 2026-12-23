@@ -8216,6 +8216,11 @@ components:
                   description: >-
                     Only on the current template. True when eDOCS runs in stub
                     mode: no folder is created and no number is checked.
+                aanmaken:
+                  type: boolean
+                  description: >-
+                    Only on the current template. True when R2.1 creates a case
+                    folder that eDOCS does not have yet (simulated in stub mode).
 
     ZaakmapProjectResponse:
       type: object
@@ -8247,7 +8252,7 @@ components:
             edocsMapId: { type: [string, 'null'] }
             status:
               type: string
-              enum: [gekozen, gekoppeld, gevonden, aangemaakt, zonder-map]
+              enum: [gekozen, gekoppeld, gevonden, aanmaken, aangemaakt, zonder-map]
             melding: { type: [string, 'null'] }
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }

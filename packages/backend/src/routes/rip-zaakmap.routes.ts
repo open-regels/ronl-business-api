@@ -94,7 +94,14 @@ router.get(
   handler(async (req, res, tenantId) => {
     const sjabloon = await huidigSjabloon(tenantId);
     if (!sjabloon) return geenSjabloon(req, res);
-    res.json({ success: true, data: { ...sjabloon, gesimuleerd: config.edocs.stubMode } });
+    res.json({
+      success: true,
+      data: {
+        ...sjabloon,
+        gesimuleerd: config.edocs.stubMode,
+        aanmaken: config.edocs.stubMode || config.edocs.caseFolderCreateEnabled,
+      },
+    });
   })
 );
 

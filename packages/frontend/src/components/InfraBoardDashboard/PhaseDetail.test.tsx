@@ -389,9 +389,18 @@ describe('PhaseDetail — Starten tab, Zaakmap in eDOCS', () => {
       data: { versie: 1, structuur: structuur28103, gesimuleerd: false },
     });
     const user = await open();
-    expect(await screen.findByText(/mappen aanmaken in eDOCS kan nog niet/)).toBeInTheDocument();
+    expect(await screen.findByText(/mappen aanmaken in eDOCS staat uit/)).toBeInTheDocument();
     await kiesBestaand(user, '');
     expect(screen.getByText(/controleert bij de start/)).toBeInTheDocument();
+  });
+
+  it('says a missing case folder is made when creating is on', async () => {
+    mockSjabloon.mockResolvedValue({
+      success: true,
+      data: { versie: 1, structuur: structuur28103, gesimuleerd: false, aanmaken: true },
+    });
+    await open();
+    expect(await screen.findByText(/dan maakt IOU hem aan/)).toBeInTheDocument();
   });
 
   it.each([

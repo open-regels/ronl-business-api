@@ -99,6 +99,8 @@ const ALL_OVERRIDES: Record<string, string> = {
   EDOCS_ALLOW_SERVICE_FALLBACK: 'true',
   EDOCS_ALLOWED_CLIENTS: 'client-a,client-b',
   EDOCS_WORKSPACE_UPLOAD_ENABLED: 'true',
+  EDOCS_CASE_FOLDER_CREATE_ENABLED: 'true',
+  EDOCS_CASE_FOLDER_DEPARTMENT: 'OTHER PROJ',
   EDOCS_LINKED_UPLOAD_FORM: 'D_RIP_PROJECT',
   EDOCS_LINKED_UPLOAD_MAX_MB: '5',
   // Live eDOCS (EDOCS_STUB_MODE=false above) requires the Entra settings.
@@ -237,6 +239,8 @@ describe('config defaults (empty environment)', () => {
       allowedClients: ['edocs-mcp-client', 'copilot-studio-edocs', 'operaton-mcp-client'],
       workspaceUploadEnabled: false,
       linkedUploadForm: '',
+      caseFolderCreateEnabled: false,
+      caseFolderDepartment: 'B29 INFRA PROJ',
       linkedUploadMaxBytes: 20 * 1024 * 1024,
     });
     expect(config.entra).toEqual({
@@ -405,6 +409,8 @@ describe('config overrides (every variable set)', () => {
       allowedClients: ['client-a', 'client-b'],
       workspaceUploadEnabled: true,
       linkedUploadForm: 'D_RIP_PROJECT',
+      caseFolderCreateEnabled: true,
+      caseFolderDepartment: 'OTHER PROJ',
       linkedUploadMaxBytes: 5 * 1024 * 1024,
     });
     expect(config.entra).toEqual({

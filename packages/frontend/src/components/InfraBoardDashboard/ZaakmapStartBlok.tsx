@@ -99,9 +99,11 @@ export default function ZaakmapStartBlok({
             <p className="zm-muted">
               {sjabloon.gesimuleerd
                 ? 'eDOCS is hier gesimuleerd: er worden geen echte mappen aangemaakt en een eDOCS-nummer wordt niet gecontroleerd.'
-                : soort === 'nieuw'
-                  ? 'IOU zoekt bij de start de zaakmap van dit project in eDOCS. Is die er niet, dan start R2.1 zonder zaakmap: mappen aanmaken in eDOCS kan nog niet. Deze indeling blijft bij het project bewaard.'
-                  : 'IOU controleert bij de start of je deze map in eDOCS kunt openen.'}
+                : soort === 'bestaand'
+                  ? 'IOU controleert bij de start of je deze map in eDOCS kunt openen.'
+                  : sjabloon.aanmaken
+                    ? 'IOU zoekt bij de start de zaakmap van dit project in eDOCS. Is die er niet, dan maakt IOU hem aan met deze indeling.'
+                    : 'IOU zoekt bij de start de zaakmap van dit project in eDOCS. Is die er niet, dan start R2.1 zonder zaakmap: mappen aanmaken in eDOCS staat uit. Deze indeling blijft bij het project bewaard.'}
             </p>
           </>
         )}

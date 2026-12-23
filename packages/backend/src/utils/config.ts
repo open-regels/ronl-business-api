@@ -155,6 +155,13 @@ interface Config {
     workspaceUploadEnabled: boolean;
     /** eDOCS profile form for those uploads; empty = the service's default. */
     linkedUploadForm: string;
+    /**
+     * R2.1 creates a project's case folder from its structure when eDOCS has
+     * none. Off until the account may create and fill folders there.
+     */
+    caseFolderCreateEnabled: boolean;
+    /** UV_AFD_NAAM of the case folders RBA creates (required by their forms). */
+    caseFolderDepartment: string;
     /** Largest file accepted for those uploads, in bytes (before base64). */
     linkedUploadMaxBytes: number;
   };
@@ -389,6 +396,8 @@ export const config: Config = {
     // Which eDOCS document type the secretariaat and archive expect for these
     // uploads is still open (handoff PROPOSAL.md, "Still open").
     linkedUploadForm: process.env.EDOCS_LINKED_UPLOAD_FORM ?? '',
+    caseFolderCreateEnabled: parseEnvBool(process.env.EDOCS_CASE_FOLDER_CREATE_ENABLED, false),
+    caseFolderDepartment: process.env.EDOCS_CASE_FOLDER_DEPARTMENT || 'B29 INFRA PROJ',
     linkedUploadMaxBytes:
       (Number(process.env.EDOCS_LINKED_UPLOAD_MAX_MB) > 0
         ? Number(process.env.EDOCS_LINKED_UPLOAD_MAX_MB)

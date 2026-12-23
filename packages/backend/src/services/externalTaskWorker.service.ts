@@ -3,7 +3,7 @@ import { config } from '@utils/config';
 import { createLogger } from '@utils/logger';
 import { getErrorMessage } from '@utils/errors';
 import { operatonBasicAuth } from '@utils/operaton-auth';
-import { edocsService } from '@services/edocs.service';
+import { EdocsCaseFolderIncompleteError, edocsService } from '@services/edocs.service';
 import { leesProject, legProjectResultaatVast } from '@/infra-zaakmap/zaakmap.db';
 import type { ZaakmapProject, ZaakmapStatus } from '@ronl/shared';
 import { operatonService } from '@services/operaton.service';
@@ -108,6 +108,9 @@ function projectmapFailureReason(error: unknown, projectNumber: string, message:
   }
   return `Projectmap zoeken in eDOCS mislukt: ${message}`;
 }
+
+/** Creating a case folder: about 60 folders at 0.3 s each, with room for a slow eDOCS. */
+const CASE_FOLDER_LOCK_MS = 10 * 60_000;
 
 interface ZaakmapUitkomst {
   edocsMapId: string | null;
@@ -346,7 +349,9 @@ export class ExternalTaskWorker {
           ? await leesProject(tenantId, projectNumber)
           : null;
       if (project) {
-        const zaakmap = await this.zaakmapVan(project, projectName || projectNumber);
+        // Creating a case folder can take longer than the lock.
+        await this.extendLock(task.id, CASE_FOLDER_LOCK_MS);
+        const zaakmap = await this.zaakmapVan(project, tenantId, projectName || projectNumber);
         await this.legZaakmapVast(tenantId, projectNumber, zaakmap);
         if (!zaakmap.edocsMapId) return none(zaakmap.melding ?? '');
         return {
@@ -377,9 +382,15 @@ export class ExternalTaskWorker {
   }
 
   /** The case folder the project chose at the start, or why it goes on without one. */
-  private async zaakmapVan(project: ZaakmapProject, projectName: string): Promise<ZaakmapUitkomst> {
+  private async zaakmapVan(
+    project: ZaakmapProject,
+    tenantId: string,
+    projectName: string
+  ): Promise<ZaakmapUitkomst> {
     const { projectNummer, structuur } = project;
-    const bekend = project.edocsMapId ?? project.bestaandId;
+    // A case folder stopped halfway is continued, not linked as it is.
+    const halfweg = project.status === 'aanmaken' ? project.edocsMapId : null;
+    const bekend = halfweg ? null : (project.edocsMapId ?? project.bestaandId);
     if (bekend) {
       // Checked when it was chosen. The name is only shown, so eDOCS failing
       // to give it, or the service account not seeing it, changes nothing.
@@ -399,10 +410,19 @@ export class ExternalTaskWorker {
     });
     if (!structuur) return zonder('Bij dit project is geen mapstructuur bewaard.');
     try {
-      const map = await edocsService.ensureCaseFolder(projectNummer, projectName, structuur);
+      const map = await edocsService.ensureCaseFolder(projectNummer, projectName, structuur, {
+        rootId: halfweg,
+        onRoot: (edocsMapId) =>
+          this.legZaakmapVast(tenantId, projectNummer, {
+            edocsMapId,
+            naam: '',
+            status: 'aanmaken',
+            melding: 'De zaakmap wordt aangemaakt.',
+          }),
+      });
       if (!map) {
         return zonder(
-          `Geen zaakmap gevonden voor ${projectNummer}; mappen aanmaken in eDOCS kan nog niet.`
+          `Geen zaakmap gevonden voor ${projectNummer}, en mappen aanmaken in eDOCS staat uit.`
         );
       }
       return {
@@ -415,6 +435,25 @@ export class ExternalTaskWorker {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      if (error instanceof EdocsCaseFolderIncompleteError) {
+        // Documents can go in the case folder as far as it got; the next run
+        // for this project goes on where this one stopped.
+        logger.warn('rip-edocs-projectmap: case folder stopped halfway', {
+          projectNumber: projectNummer,
+          rootId: error.rootId,
+          error: message,
+        });
+        return {
+          edocsMapId: error.rootId,
+          naam: `${projectNummer} ${projectName}`,
+          status: 'aanmaken',
+          melding:
+            `Zaakmap ${error.rootId} is half aangemaakt (${error.gemaakt} van ${error.totaal} mappen): ${message}`.slice(
+              0,
+              500
+            ),
+        };
+      }
       logger.warn('rip-edocs-projectmap: no case folder, continuing without', {
         projectNumber: projectNummer,
         error: message,
@@ -530,6 +569,19 @@ export class ExternalTaskWorker {
       { workerId: this.workerId, variables },
       this.requestOptions()
     );
+  }
+
+  /** More time for one task. A refusal is logged: the work goes on, and may still finish in time. */
+  private async extendLock(taskId: string, newDuration: number): Promise<void> {
+    try {
+      await axios.post(
+        `${this.operatonBaseUrl}/external-task/${taskId}/extendLock`,
+        { workerId: this.workerId, newDuration },
+        this.requestOptions()
+      );
+    } catch (err) {
+      logger.warn('Could not extend the lock of a task', { taskId, error: getErrorMessage(err) });
+    }
   }
 
   private async failTask(taskId: string, errorMessage: string): Promise<void> {

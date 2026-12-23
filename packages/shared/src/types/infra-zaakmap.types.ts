@@ -43,6 +43,8 @@ export interface ZaakmapSjabloonHuidig extends ZaakmapSjabloonVersie {
   structuur: ZaakmapStructuur;
   /** On the current template: eDOCS is in stub mode here, so nothing in it is real. */
   gesimuleerd?: boolean;
+  /** On the current template: R2.1 creates a case folder eDOCS does not have. */
+  aanmaken?: boolean;
 }
 
 /** How a project gets its case folder. */
@@ -51,9 +53,12 @@ export type ZaakmapKeuze = 'sjabloon' | 'aangepast' | 'bestaand';
 /**
  * `gekozen`: recorded, eDOCS not asked yet. `gekoppeld`: the existing folder
  * the project named. `gevonden`: found by project number. `aangemaakt`:
- * created from the structure. `zonder-map`: the project goes on without one.
+ * created from the structure. `aanmaken`: being created, or stopped halfway
+ * (`edocsMapId` is then the case folder so far). `zonder-map`: the project
+ * goes on without one.
  */
-export type ZaakmapStatus = 'gekozen' | 'gekoppeld' | 'gevonden' | 'aangemaakt' | 'zonder-map';
+export type ZaakmapStatus =
+  'gekozen' | 'gekoppeld' | 'gevonden' | 'aanmaken' | 'aangemaakt' | 'zonder-map';
 
 export interface ZaakmapProject {
   projectNummer: string;
