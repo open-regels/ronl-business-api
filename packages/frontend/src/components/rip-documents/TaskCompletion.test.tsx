@@ -172,6 +172,68 @@ describe('TaskCompletion — a B document', () => {
     expect(reload).toHaveBeenCalled();
   });
 
+  it('says the upload is busy, then where the file was filed', async () => {
+    serve([doc()]);
+    const user = userEvent.setup();
+    let klaar: (v: unknown) => void = () => {};
+    api.rip.uploadDocument.mockReturnValue(new Promise((r) => (klaar = r)));
+    renderTask();
+    await user.upload(
+      screen.getByLabelText(/Bestand uploaden naar/),
+      new File(['pptx'], 'PSU.pptx')
+    );
+    expect(
+      await screen.findByText('Bezig met uploaden naar eDOCS… Dit kan even duren.')
+    ).toHaveAttribute('role', 'status');
+    expect(screen.getByLabelText(/Bestand uploaden naar/)).toBeDisabled();
+    klaar({
+      success: true,
+      data: {
+        slug: 'rip-psu-presentatie',
+        link: {
+          documentId: 'd',
+          documentNumber: '3350672',
+          inWorkspace: true,
+          folderName: '1234-11 Projectplan - PSU - PvA',
+        },
+      },
+    });
+    expect(
+      await screen.findByText(
+        'PSU.pptx is geüpload (3350672) en opgeborgen in 1234-11 Projectplan - PSU - PvA.'
+      )
+    ).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(/Bezig met uploaden/)).not.toBeInTheDocument();
+  });
+
+  it('says so when the upload is in eDOCS but not in the projectmap', async () => {
+    serve([doc()]);
+    const user = userEvent.setup();
+    api.rip.uploadDocument.mockResolvedValue({
+      success: true,
+      data: {
+        slug: 'rip-psu-presentatie',
+        link: { documentId: 'd', documentNumber: '3350673', inWorkspace: false },
+      },
+    });
+    renderTask();
+    await user.upload(screen.getByLabelText(/Bestand uploaden naar/), new File(['pdf'], 'a.pdf'));
+    expect(
+      await screen.findByText('a.pdf is geüpload naar eDOCS (3350673), nog niet in de projectmap.')
+    ).toBeInTheDocument();
+  });
+
+  it('drops the busy line when the upload fails', async () => {
+    serve([doc()]);
+    const user = userEvent.setup();
+    api.rip.uploadDocument.mockRejectedValue(new Error('boom'));
+    renderTask();
+    await user.upload(screen.getByLabelText(/Bestand uploaden naar/), new File(['pdf'], 'a.pdf'));
+    expect(await screen.findByText('Uploaden mislukt.')).toBeInTheDocument();
+    expect(screen.queryByText(/Bezig met uploaden/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/is geüpload/)).not.toBeInTheDocument();
+  });
+
   it('reads the projectmap again after an upload, so the uploaded file lists by its name', async () => {
     serve([doc()]);
     const user = userEvent.setup();

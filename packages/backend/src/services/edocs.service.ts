@@ -906,7 +906,9 @@ export class EdocsService {
     }
     return this.withAuth(async () => {
       const params = { library: config.edocs.library };
+      const started = Date.now();
       const profile = await this.client.get(`documents/${workspaceId}/profile`, { params });
+      const profileMs = Date.now() - started;
       const isFolder = profile.data?.data?.ITEM_TYPE === 'F';
       const response = await this.client.post(
         `documents/${documentId}/references`,
@@ -924,7 +926,13 @@ export class EdocsService {
       );
       const refusal = this.errorListMessage(response);
       if (refusal !== null) throw new Error(`eDOCS refused to file the document: ${refusal}`);
-      logger.info('Document filed into projectmap', { documentId, workspaceId, isFolder });
+      logger.info('Document filed into projectmap', {
+        documentId,
+        workspaceId,
+        isFolder,
+        profileMs,
+        referenceMs: Date.now() - started - profileMs,
+      });
     });
   }
 

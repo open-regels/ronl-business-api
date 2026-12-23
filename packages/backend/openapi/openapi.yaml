@@ -8147,6 +8147,9 @@ components:
                 linkedBy: { type: string }
                 uploadedVia: { type: string, enum: [ronl] }
                 inWorkspace: { type: boolean }
+                folderName:
+                  type: string
+                  description: The eDOCS folder an upload was filed into, a subfolder or the case folder.
                 map: { type: boolean }
 
     ZaakmapStructuur:

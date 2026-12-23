@@ -57,7 +57,8 @@ describe('parseLinkRecord / linkVariables', () => {
       linkedAt: 't',
       linkedBy: 'u',
       uploadedVia: 'ronl',
-      inWorkspace: false,
+      inWorkspace: true,
+      folderName: '25008-11 Projectplan - PSU - PvA',
     };
     const vars = linkVariables('rip-ils-flevoland', record);
     expect(vars['linkedDocNumber_rip-ils-flevoland']).toEqual({ value: '3500042', type: 'String' });
