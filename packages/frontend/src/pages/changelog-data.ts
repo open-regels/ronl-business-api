@@ -255,7 +255,7 @@ export const changelog: Changelog = {
           type: 'chore',
           subject: "The old VM's ACC Keycloak is removed (#584)",
           details: [
-            "ACC Keycloak moved to vm-cprmv-acc on 22 December 2026. The acc.keycloak.open-regels.nl block leaves the old VM's Caddyfile, deployment/vm/keycloak/acc/ goes, and deployment/vm/README.md now covers PROD only, pointing ACC to deployment/keycloak-acc/README.md.",
+            "ACC Keycloak moved to vm-cprmv-acc on 22 December 2026. The ACC Keycloak site block leaves the old VM's Caddyfile, deployment/vm/keycloak/acc/ goes, and deployment/vm/README.md now covers PROD only, pointing ACC to deployment/keycloak-acc/README.md.",
           ],
         },
         {
