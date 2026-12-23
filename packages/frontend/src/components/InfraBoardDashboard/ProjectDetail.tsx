@@ -205,7 +205,10 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
   const { data: history, reload: reloadHistory } = useActivityHistory(
     projectRef.instanceId ?? null
   );
-  const { data: docs } = useInstanceDocuments(projectRef.instanceId ?? null);
+  /** Bumped on every completion and when the automatic steps finish, so the
+   *  documents (and the case folder in the header) are read again. */
+  const [docsTick, setDocsTick] = useState(0);
+  const { data: docs } = useInstanceDocuments(projectRef.instanceId ?? null, docsTick);
   const { data: allTasks, reload: reloadTasks } = useOpenTasks();
 
   // Tasks belonging to this process instance.
@@ -215,8 +218,6 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   /** Last completed task, kept so the confirmation outlives the panel. */
   const [justCompleted, setJustCompleted] = useState<string | null>(null);
-  /** Bumped on every completion, so the Documenten panel reads the new statuses. */
-  const [docsTick, setDocsTick] = useState(0);
   // After a completion the engine's worker runs the next automatic steps on
   // its own time; follow them so the diagram and the next task catch up.
   const automatic = useFollowAutomaticSteps(isLive ? history : null, {
