@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 const kc = vi.hoisted(() => ({
   tokenParsed: { sub: 'sub-me', realm_access: { roles: ['rip-projectleider'] } } as Record<
@@ -971,6 +971,90 @@ describe('ProjectDetail — Documenten (Infra-board documenten)', () => {
     await user.click(await screen.findByRole('button', { name: 'stub-complete' }));
 
     await waitFor(() => expect(mockUseInstanceDocuments).toHaveBeenCalledWith('pi-1', 1));
+  });
+});
+
+describe('ProjectDetail — automatic steps', () => {
+  const lopend = {
+    id: 'h-1',
+    activityId: 'Task_AanmakenProjectmapEdocs',
+    activityName: 'Aanmaken\nprojectmap eDOCS',
+    activityType: 'serviceTask',
+    assignee: null,
+    startTime: '2026-12-23T08:00:00Z',
+    endTime: null,
+    durationInMillis: null,
+    canceled: false,
+    processDefinitionKey: 'RipR21Process',
+    processDefinitionId: 'RipR21Process:1',
+  };
+  const geschiedenis = (h: unknown[], reload = vi.fn()) =>
+    mockUseActivityHistory.mockReturnValue({ data: h, loading: false, error: false, reload });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('says which automatic step runs, and reads history and tasks again until it is done', async () => {
+    vi.useFakeTimers();
+    const reloadHistory = vi.fn();
+    const reloadTasks = vi.fn();
+    geschiedenis([lopend], reloadHistory);
+    mockUseOpenTasks.mockReturnValue({
+      data: [],
+      loading: false,
+      error: false,
+      reload: reloadTasks,
+    });
+    const { rerender } = render(
+      <ProjectDetail projectRef={{ nr: '99999', instanceId: 'pi-1' }} onBack={vi.fn()} />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Automatische stap bezig: Aanmaken projectmap eDOCS. De pagina werkt zichzelf bij.'
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+    });
+    expect(reloadHistory).toHaveBeenCalledTimes(1);
+    expect(reloadTasks).toHaveBeenCalledTimes(1);
+
+    geschiedenis([{ ...lopend, endTime: '2026-12-23T08:02:00Z' }]);
+    rerender(<ProjectDetail projectRef={{ nr: '99999', instanceId: 'pi-1' }} onBack={vi.fn()} />);
+    expect(screen.queryByText(/Automatische stap/)).not.toBeInTheDocument();
+  });
+
+  it('says so when the step takes longer than the page waits', async () => {
+    vi.useFakeTimers();
+    geschiedenis([lopend]);
+    render(<ProjectDetail projectRef={{ nr: '99999', instanceId: 'pi-1' }} onBack={vi.fn()} />);
+    await act(async () => {
+      vi.advanceTimersByTime(4 * 60_000);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Aanmaken projectmap eDOCS duurt langer dan verwacht. Vernieuw de pagina later om de voortgang te zien.'
+    );
+  });
+
+  it('reads the documents again once the automatic steps are done', () => {
+    geschiedenis([lopend]);
+    mockUsePhaseSwimlane.mockReturnValue({
+      data: { phaseCode: 'R2.1', lanes: [], nodes: [], edges: [] },
+      loading: false,
+      error: false,
+      reload: vi.fn(),
+    });
+    mockUseInstanceDocuments.mockClear();
+    const { rerender } = render(
+      <ProjectDetail projectRef={{ nr: '99999', instanceId: 'pi-1' }} onBack={vi.fn()} />
+    );
+    geschiedenis([{ ...lopend, endTime: '2026-12-23T08:02:00Z' }]);
+    rerender(<ProjectDetail projectRef={{ nr: '99999', instanceId: 'pi-1' }} onBack={vi.fn()} />);
+    expect(screen.queryByText(/Automatische stap/)).not.toBeInTheDocument();
+    expect(mockUseInstanceDocuments).toHaveBeenCalledWith('pi-1', 1);
+  });
+
+  it('shows nothing for a mock project', () => {
+    geschiedenis([lopend]);
+    render(<ProjectDetail projectRef={{ nr: getMockPortfolio()[0].nr }} onBack={vi.fn()} />);
+    expect(screen.queryByText(/Automatische stap/)).not.toBeInTheDocument();
   });
 });
 
