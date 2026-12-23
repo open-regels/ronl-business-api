@@ -216,6 +216,23 @@ jobs:
         if: always()
         run: node scripts/keycloak-add-brp-raadpleger.test.mjs
 
+      - name: Test the Entra provider stays hidden on the login form
+        # keycloak-add-entra-idp.sh replaces the whole provider, so it must send
+        # hideOnLoginPage, the key Keycloak 23 reads; hideOnLogin had no effect
+        # and a rerun showed the provider on the form (#497). Runs the script's
+        # --dry-run, which stops before any network call, like above.
+        if: always()
+        run: node scripts/keycloak-add-entra-idp.test.mjs
+
+      - name: Test the realm comparison
+        # keycloak-compare-realms.sh is the check before DNS moves ACC Keycloak
+        # to vm-cprmv-acc (#578). It must find every difference, and must never
+        # report "no differences" for a side it could not read (a wrong
+        # password, the admin gate, an unreachable host). A stub curl answers;
+        # no network.
+        if: always()
+        run: node scripts/keycloak-compare-realms.test.mjs
+
       - name: Test the promotion targets
         # promotion-targets.sh decides which production deploys a promotion
         # runs; a wrong pattern means a deploy that silently does not happen

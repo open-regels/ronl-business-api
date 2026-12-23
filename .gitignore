@@ -167,3 +167,6 @@ docs/overview.md
 # Generated from packages/backend/openapi/openapi.yaml by build-openapi.cjs.
 # A committed copy of a generated file is a second source waiting to drift (#200).
 packages/backend/openapi/openapi.json
+
+# Design handoffs: scratch input, ported into the real sources, never committed
+docs/*-handoff/

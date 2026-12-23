@@ -31,7 +31,7 @@ This directory contains configuration files for services running on the VM (open
 │                                        │
 │  ┌─────────────────┐                   │
 │  │    Keycloak     │  ← IAM            │
-│  │   (ACC + PROD)  │                   │
+│  │     (PROD)      │                   │
 │  │   + PostgreSQL  │                   │
 │  └─────────────────┘                   │
 │                                        │
@@ -51,10 +51,6 @@ This directory contains configuration files for services running on the VM (open
 deployment/vm/
 ├── README.md                    # This file
 ├── keycloak/
-│   ├── acc/
-│   │   ├── docker-compose.yml   # ACC Keycloak config
-│   │   ├── .env.example         # Environment template
-│   │   └── README.md            # ACC setup guide
 │   └── prod/
 │       ├── docker-compose.yml   # PROD Keycloak config
 │       ├── .env.example         # Environment template
@@ -68,7 +64,9 @@ deployment/vm/
 
 ### Keycloak (IAM)
 
-- **ACC:** https://acc.keycloak.open-regels.nl
+- **ACC:** https://acc.keycloak.open-regels.nl — **not on this VM any more.** It moved to
+  `vm-cprmv-acc` on 22 December 2026 (#578); everything about it is in
+  [`deployment/keycloak-acc/README.md`](../keycloak-acc/README.md).
 - **PROD:** https://keycloak.open-regels.nl
 - **Purpose:** Authentication and authorization
 - **Tech:** Keycloak 23.0 + PostgreSQL 16
@@ -100,22 +98,7 @@ git clone https://github.com/your-org/ronl-business-api.git
 cd ronl-business-api
 ```
 
-### 2. Deploy Keycloak ACC
-
-Follow: [keycloak/acc/README.md](keycloak/acc/README.md)
-
-```bash
-# Copy files to VM
-scp deployment/vm/keycloak/acc/docker-compose.yml user@vm:~/keycloak/acc/
-scp config/keycloak/ronl-realm.json user@vm:~/keycloak/acc/
-
-# On VM: Create .env and start
-ssh user@vm
-cd ~/keycloak/acc
-# ... follow ACC README
-```
-
-### 3. Deploy Keycloak PROD
+### 2. Deploy Keycloak PROD
 
 Follow: [keycloak/prod/README.md](keycloak/prod/README.md)
 
@@ -130,13 +113,12 @@ cd ~/keycloak/prod
 # ... follow PROD README
 ```
 
-### 4. Configure Caddy
+### 3. Configure Caddy
 
 Follow: [caddy/README.md](caddy/README.md)
 
 Ensure Caddy has entries for:
 
-- acc.keycloak.open-regels.nl → keycloak-acc:8080
 - keycloak.open-regels.nl → keycloak-prod:8080
 
 ## Files to Copy from VM
@@ -157,7 +139,7 @@ ssh user@vm "docker exec caddy cat /etc/caddy/Caddyfile" > deployment/vm/caddy/C
 Each environment needs a `.env` file with secrets:
 
 ```bash
-# Example: keycloak/acc/.env (on VM only, not in git!)
+# Example: keycloak/prod/.env (on VM only, not in git!)
 KEYCLOAK_ADMIN_PASSWORD=<secure-password>
 ```
 
@@ -177,7 +159,6 @@ Store passwords securely:
 
 ```bash
 # Check all services
-curl https://acc.keycloak.open-regels.nl/health/ready
 curl https://keycloak.open-regels.nl/health/ready
 curl https://operaton.open-regels.nl/
 ```
@@ -195,9 +176,6 @@ docker ps | grep -E "keycloak|operaton|caddy"
 
 ```bash
 # On VM
-cd ~/keycloak/acc
-docker compose logs -f
-
 cd ~/keycloak/prod
 docker compose logs -f
 
@@ -211,11 +189,10 @@ docker logs -f operaton
 
 ```bash
 # Database backup
-docker exec keycloak-postgres-acc pg_dump -U keycloak keycloak > keycloak-acc-$(date +%Y%m%d).sql
 docker exec keycloak-postgres-prod pg_dump -U keycloak keycloak > keycloak-prod-$(date +%Y%m%d).sql
 
 # Volume backup
-docker run --rm -v keycloak-acc-db-data:/data -v /backup:/backup alpine tar czf /backup/keycloak-acc-$(date +%Y%m%d).tar.gz /data
+docker run --rm -v keycloak-prod-db-data:/data -v /backup:/backup alpine tar czf /backup/keycloak-prod-$(date +%Y%m%d).tar.gz /data
 ```
 
 ### Configuration Files
@@ -239,13 +216,13 @@ This git repository serves as backup for:
 ```bash
 # 1. Deploy fresh Keycloak (follow setup guides)
 # 2. Stop Keycloak
-docker compose stop keycloak-acc
+docker compose stop keycloak-prod
 
 # 3. Restore database
-cat keycloak-acc-YYYYMMDD.sql | docker exec -i keycloak-postgres-acc psql -U keycloak keycloak
+cat keycloak-prod-YYYYMMDD.sql | docker exec -i keycloak-postgres-prod psql -U keycloak keycloak
 
 # 4. Start Keycloak
-docker compose start keycloak-acc
+docker compose start keycloak-prod
 ```
 
 ### Full VM Recovery
@@ -264,11 +241,6 @@ If VM is lost:
 ### Update Keycloak
 
 ```bash
-# ACC
-cd ~/keycloak/acc
-docker compose pull
-docker compose up -d
-
 # PROD (during maintenance window)
 cd ~/keycloak/prod
 docker compose pull
@@ -300,7 +272,7 @@ sudo reboot
 1. Check container is running: `docker ps`
 2. Check health: `curl http://localhost:8080` (from VM)
 3. Check Caddy: `docker logs caddy | grep <service>`
-4. Check DNS: `dig acc.keycloak.open-regels.nl`
+4. Check DNS: `dig keycloak.open-regels.nl`
 5. Check firewall: `sudo ufw status`
 
 ### Container Unhealthy
@@ -320,17 +292,17 @@ docker compose restart <service>
 
 ```bash
 # Check PostgreSQL
-docker exec keycloak-postgres-acc pg_isready -U keycloak
+docker exec keycloak-postgres-prod pg_isready -U keycloak
 
 # Check connectivity from Keycloak
-docker exec keycloak-acc bash -c 'timeout 2 bash -c "</dev/tcp/keycloak-postgres-acc/5432"'
+docker exec keycloak-prod bash -c 'timeout 2 bash -c "</dev/tcp/keycloak-postgres-prod/5432"'
 ```
 
 ## Support
 
 For issues specific to:
 
-- **Keycloak ACC:** See [keycloak/acc/README.md](keycloak/acc/README.md)
+- **Keycloak ACC:** See [`deployment/keycloak-acc/README.md`](../keycloak-acc/README.md)
 - **Keycloak PROD:** See [keycloak/prod/README.md](keycloak/prod/README.md)
 - **Caddy:** See [caddy/README.md](caddy/README.md)
 - **Operaton:** See [Operaton deployment docs](https://iou-architectuur.open-regels.nl/ronl-business-api/developer/deployment/operaton/)

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Test stub for `chown`, used by install.bats: logs the call to $STUB_DIR/calls.log.
+printf 'chown %s\n' "$*" >>"$STUB_DIR/calls.log"

@@ -9,7 +9,7 @@
  * Gate: infra-projectteam realm role.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import keycloak, { getUser } from '../services/keycloak';
 import {
@@ -27,6 +27,7 @@ import {
   findModeForSection,
   isRailItemVisible,
   phaseSectionId,
+  ZAAKMAP_SECTION_ID,
   type InfraModeId,
 } from './infra-board/modes.config';
 import InfraSectionRouter from '../components/InfraBoardDashboard/InfraSectionRouter';
@@ -97,6 +98,27 @@ function InfraBoardDashboardContent() {
   const [mode, setMode] = useState<InfraModeId>('mijn-dag');
   const [activeSection, setActiveSection] = useState<string>('overzicht');
   const [openProject, setOpenProject] = useState<ProjectRef | null>(null);
+
+  // Set by a section with unsaved changes; asked before anything leaves it.
+  const unsaved = useRef(false);
+  const onUnsavedChange = useCallback((value: boolean) => {
+    unsaved.current = value;
+  }, []);
+  const mayLeave = () =>
+    !unsaved.current ||
+    window.confirm(
+      'Je hebt wijzigingen in het zaakmap-sjabloon die nog niet zijn opgeslagen. Toch weggaan? Dan vervallen ze.'
+    );
+  const openSection = (id: string) => {
+    if (id !== activeSection && !mayLeave()) return;
+    setOpenProject(null);
+    setActiveSection(id);
+  };
+  const openMode = (id: InfraModeId) => {
+    if (id !== mode && !mayLeave()) return;
+    setOpenProject(null);
+    setMode(id);
+  };
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [dockOpen, setDockOpen] = useState<boolean>(() => {
@@ -225,10 +247,7 @@ function InfraBoardDashboardContent() {
             <button
               type="button"
               className={`v2-rail-item ${activeSection === it.id && !openProject ? 'active' : ''}`}
-              onClick={() => {
-                setOpenProject(null);
-                setActiveSection(it.id);
-              }}
+              onClick={() => openSection(it.id)}
             >
               <span>{it.label}</span>
             </button>
@@ -238,7 +257,9 @@ function InfraBoardDashboardContent() {
     </div>
   );
 
-  const goToProject = (ref: ProjectRef) => setOpenProject(ref);
+  const goToProject = (ref: ProjectRef) => {
+    if (mayLeave()) setOpenProject(ref);
+  };
   const initials = (user?.name ?? 'U')
     .split(' ')
     .slice(0, 2)
@@ -266,7 +287,11 @@ function InfraBoardDashboardContent() {
       <SessionExpiryWarning />
 
       <header className="v2-topbar">
-        <div className="v2-logo" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
+        <div
+          className="v2-logo"
+          onClick={() => mayLeave() && navigate('/')}
+          style={{ cursor: 'pointer' }}
+        >
           <span className="v2-logo-box">
             <span className="v2-logo-mark">
               ronl<em>.</em>
@@ -315,10 +340,7 @@ function InfraBoardDashboardContent() {
             key={m.id}
             type="button"
             className={`v2-tab ${m.id === mode && !openProject ? 'active' : ''}`}
-            onClick={() => {
-              setOpenProject(null);
-              setMode(m.id);
-            }}
+            onClick={() => openMode(m.id)}
           >
             {m.label}
           </button>
@@ -425,14 +447,22 @@ function InfraBoardDashboardContent() {
                       <button
                         type="button"
                         className={`v2-rail-item ${activeSection === 'faseladder' && !openProject ? 'active' : ''}`}
-                        onClick={() => {
-                          setOpenProject(null);
-                          setActiveSection('faseladder');
-                        }}
+                        onClick={() => openSection('faseladder')}
                       >
                         <span>Faseladder</span>
                       </button>
                     </li>
+                    {hasGateRole && (
+                      <li>
+                        <button
+                          type="button"
+                          className={`v2-rail-item ${activeSection === ZAAKMAP_SECTION_ID && !openProject ? 'active' : ''}`}
+                          onClick={() => openSection(ZAAKMAP_SECTION_ID)}
+                        >
+                          <span>Zaakmap-sjabloon</span>
+                        </button>
+                      </li>
+                    )}
                   </ul>
                 </div>
               )}
@@ -452,10 +482,7 @@ function InfraBoardDashboardContent() {
                             <button
                               type="button"
                               className={`v2-rail-item ${activeSection === sectionId && !openProject ? 'active' : ''} ${muted ? 'muted' : ''}`}
-                              onClick={() => {
-                                setOpenProject(null);
-                                setActiveSection(sectionId);
-                              }}
+                              onClick={() => openSection(sectionId)}
                             >
                               <span>
                                 <span className="pb-rail-code">{phase.code}</span>
@@ -477,10 +504,7 @@ function InfraBoardDashboardContent() {
                       <button
                         type="button"
                         className={`v2-rail-item ${activeSection === 'archief' && !openProject ? 'active' : ''}`}
-                        onClick={() => {
-                          setOpenProject(null);
-                          setActiveSection('archief');
-                        }}
+                        onClick={() => openSection('archief')}
                       >
                         <span>Archief</span>
                       </button>
@@ -526,6 +550,7 @@ function InfraBoardDashboardContent() {
               }}
               onOpenPhase={(code) => setActiveSection(phaseSectionId(code))}
               onBackToFaseladder={() => setActiveSection('faseladder')}
+              onUnsavedChange={onUnsavedChange}
             />
           )}
         </main>
@@ -542,9 +567,10 @@ function InfraBoardDashboardContent() {
       <InfraCommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        onSelectView={(m) => {
-          setOpenProject(null);
-          setMode(m);
+        onSelectView={openMode}
+        onSelectSection={(id) => {
+          openSection(id);
+          setMode('beheer');
         }}
         onSelectProject={(ref) => goToProject(ref)}
       />

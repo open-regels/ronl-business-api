@@ -1,0 +1,85 @@
+# Harness for ../keycloak-acc.caddy (#578, the admin gate of #551): the site
+# file in front of a real Keycloak 23, the image the VM runs. Throwaway: up,
+# check, down -v. Never part of the local dev stack. CADDY_IMAGE is CPRMV's
+# (deployment/vm/acc/compose.yml on its acc branch); CI reads it from there.
+#
+#   export CADDY_IMAGE=caddy:2.11.9-alpine@sha256:...
+#   docker compose -p kcacc -f deployment/keycloak-acc/test/docker-compose.yml up -d
+#   sh deployment/keycloak-acc/test/check-site.sh
+#   docker compose -p kcacc -f deployment/keycloak-acc/test/docker-compose.yml down -v
+#
+# Four Caddys, one per allowlist state, because the list is read at start-up.
+# The caller always arrives from a private Docker address.
+name: kcacc
+
+x-caddy: &caddy
+  image: ${CADDY_IMAGE:?set CADDY_IMAGE to CPRMV's acc Caddy image}
+  depends_on:
+    - keycloak-acc
+
+x-volumes:
+  - &caddyfile ./Caddyfile:/etc/caddy/Caddyfile:ro
+  - &site ../keycloak-acc.caddy:/etc/caddy/sites.d/keycloak-acc.caddy:ro
+  - &static ./fixtures/static:/etc/caddy/sites.d/keycloak-acc/static:ro
+  - &status ./fixtures/status:/etc/caddy/sites.d/keycloak-acc/status:ro
+
+services:
+  # Named as on the VM: the site file proxies to keycloak-acc:8080.
+  keycloak-acc:
+    image: quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
+    command: ['start-dev', '--import-realm']
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_PROXY: edge
+    volumes:
+      - ../../../config/keycloak/ronl-realm.json:/opt/keycloak/data/import/ronl-realm.json:ro
+
+  # The caller is on the list, as the second of two entries.
+  caddy-inside:
+    <<: *caddy
+    volumes:
+      [
+        *caddyfile,
+        *site,
+        *static,
+        *status,
+        './fixtures/inside.allow:/etc/caddy/sites.d/keycloak-acc/admin-allow:ro',
+      ]
+    ports:
+      - '127.0.0.1:8561:443'
+
+  # The caller is not on the list.
+  caddy-outside:
+    <<: *caddy
+    volumes:
+      [
+        *caddyfile,
+        *site,
+        *static,
+        *status,
+        './fixtures/outside.allow:/etc/caddy/sites.d/keycloak-acc/admin-allow:ro',
+      ]
+    ports:
+      - '127.0.0.1:8562:443'
+
+  # No list file at all: the glob matches nothing.
+  caddy-missing:
+    <<: *caddy
+    volumes: [*caddyfile, *site, *static, *status]
+    ports:
+      - '127.0.0.1:8563:443'
+
+  # An empty list file.
+  caddy-empty:
+    <<: *caddy
+    volumes:
+      [
+        *caddyfile,
+        *site,
+        *static,
+        *status,
+        './fixtures/empty.allow:/etc/caddy/sites.d/keycloak-acc/admin-allow:ro',
+      ]
+    ports:
+      - '127.0.0.1:8564:443'

@@ -8,6 +8,8 @@ import type { Task } from '@ronl/shared';
 import { operatonService } from '@services/operaton.service';
 import type { EdocsContainerItem, EdocsService } from '@services/edocs.service';
 import { config } from '@utils/config';
+import { folderCodePath, nameCarriesCode } from '@/infra-zaakmap/filing';
+import { huidigSjabloon, leesProject } from '@/infra-zaakmap/zaakmap.db';
 import { createLogger } from '@utils/logger';
 import { docLabel } from '../../rip-swimlane/doc-label';
 import {
@@ -380,6 +382,61 @@ export async function linkDocument(
 }
 
 /**
+ * The subfolder of the case folder that a document made from eDOCS template
+ * `format` is filed in: the template's folder in the project's structure
+ * (else the tenant's current template), found in eDOCS level by level by its
+ * folder code, never by its name. Null, and logged, when there is none or the
+ * search fails; the caller then files at the top level, as before.
+ */
+async function subfolderFor(
+  vars: Record<string, unknown>,
+  format: string,
+  workspaceId: string,
+  edocs: EdocsService
+): Promise<{ id: string; name: string } | null> {
+  const tenantId = String(vars.municipality ?? '');
+  const projectNumber = String(vars.projectNumber ?? '');
+  if (!tenantId || !projectNumber) return null;
+  try {
+    const structuur =
+      (await leesProject(tenantId, projectNumber))?.structuur ??
+      (await huidigSjabloon(tenantId))?.structuur;
+    const codes = folderCodePath(structuur, format);
+    if (!codes) {
+      logger.info('No subfolder for this template in the structure; filed at the top level', {
+        projectNumber,
+        format,
+      });
+      return null;
+    }
+    let current = { id: workspaceId, name: '' };
+    for (const code of codes) {
+      const items = await edocs.listContents('folder', current.id);
+      const hit = items.find((i) => i.isFolder && nameCarriesCode(i.name, code));
+      if (!hit) {
+        logger.info('Subfolder not found in the case folder; filed at the top level', {
+          projectNumber,
+          format,
+          code,
+          workspaceId,
+        });
+        return null;
+      }
+      current = { id: hit.id, name: hit.name };
+    }
+    return current;
+  } catch (error) {
+    logger.warn('Could not look for the subfolder; filed at the top level', {
+      projectNumber,
+      format,
+      workspaceId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+/**
  * Upload a file for `slug` and link the result. Workspace uploads are broken
  * on the DM server, so unless EDOCS_WORKSPACE_UPLOAD_ENABLED is on the file
  * goes to eDOCS standalone; the link then says so (inWorkspace: false), and no
@@ -431,6 +488,7 @@ export async function uploadDocument(
   const projectName = String(ctx.variables.projectName ?? '');
   // The name eDOCS shows; recorded on the link so the IOU shows the same.
   const docName = [projectNumber, docLabel(slug), projectName].filter(Boolean).join(' — ');
+  const started = Date.now();
   const result = await edocs.uploadDocument(
     direct ? workspaceId : null,
     file.filename,
@@ -442,15 +500,32 @@ export async function uploadDocument(
     }
   );
 
+  const uploadMs = Date.now() - started;
+
   let inWorkspace = direct;
+  let folderName: string | undefined;
   if (!direct && workspaceId) {
     try {
       const name =
         typeof ctx.variables.edocsWorkspaceName === 'string'
           ? ctx.variables.edocsWorkspaceName
           : workspaceId;
-      await edocs.addReference(result.documentId, workspaceId, name);
+      const lookupStart = Date.now();
+      const subfolder = await subfolderFor(ctx.variables, ref.format, workspaceId, edocs);
+      const lookupMs = Date.now() - lookupStart;
+      const target = subfolder ?? { id: workspaceId, name };
+      const referenceStart = Date.now();
+      await edocs.addReference(result.documentId, target.id, target.name);
       inWorkspace = true;
+      folderName = target.name;
+      // Where an upload's time goes; filing once took 10 s (23 Dec 2026).
+      logger.info('Document uploaded and filed', {
+        documentNumber: result.documentNumber,
+        folderId: target.id,
+        uploadMs,
+        lookupMs,
+        referenceMs: Date.now() - referenceStart,
+      });
     } catch (error) {
       logger.warn('Uploaded, but could not file the document into the projectmap', {
         documentId: result.documentId,
@@ -468,6 +543,7 @@ export async function uploadDocument(
     linkedBy: caller.userId,
     uploadedVia: 'ronl',
     inWorkspace,
+    ...(folderName ? { folderName } : {}),
   };
   await operatonService.setProcessVariables(instanceId, {
     ...linkVariables(slug, link),

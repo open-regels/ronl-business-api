@@ -27,6 +27,8 @@ export interface LinkRecord {
   uploadedVia?: 'ronl';
   /** True when the uploaded file went into the workspace (flag on). */
   inWorkspace?: boolean;
+  /** The eDOCS folder an upload was filed into: a subfolder, or the case folder. */
+  folderName?: string;
   /** The link is to an eDOCS folder (a map), not a document. */
   map?: boolean;
 }
@@ -148,6 +150,7 @@ export function parseLinkRecord(value: unknown): LinkRecord | null {
     linkedBy: typeof r.linkedBy === 'string' ? r.linkedBy : '',
     ...(r.uploadedVia === 'ronl' ? { uploadedVia: 'ronl' as const } : {}),
     ...(typeof r.inWorkspace === 'boolean' ? { inWorkspace: r.inWorkspace } : {}),
+    ...(typeof r.folderName === 'string' ? { folderName: r.folderName } : {}),
     ...(r.map === true ? { map: true } : {}),
   };
 }

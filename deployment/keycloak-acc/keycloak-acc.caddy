@@ -1,0 +1,84 @@
+# ACC Keycloak on vm-cprmv-acc (#578). CPRMV's Caddy loads this file from
+# /etc/caddy/sites.d/keycloak-acc.caddy (cprmv#106), with the files it serves
+# under /etc/caddy/sites.d/keycloak-acc/. Self-contained: it defines and imports
+# no snippets, so a change to CPRMV's Caddyfile cannot collide with it.
+#
+# Validate before every reload: an allowlist with an invalid entry passes
+# `caddy adapt` but fails `caddy validate`. Commands: README.md.
+# Tested by test/check-site.sh, in CI daily against CPRMV's acc Caddy.
+acc.keycloak.open-regels.nl {
+	# security.txt and the key it names, from the static directory on the VM.
+	handle /.well-known/* {
+		root * /etc/caddy/sites.d/keycloak-acc/static
+		file_server
+	}
+	handle /*.asc {
+		root * /etc/caddy/sites.d/keycloak-acc/static
+		file_server
+	}
+
+	# The reconciler's status (#578, #196), which it writes into status/ after
+	# every run. Public by design, as CPRMV's: no secret goes in.
+	handle /deploy-status.json {
+		root * /etc/caddy/sites.d/keycloak-acc/status
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	# The admin gate (#551): the admin console, the admin API and the master
+	# realm only for the addresses in admin-allow, one line
+	# `remote_ip <address or CIDR> ...`. It fails closed: 192.0.2.255 is a
+	# documentation address no client has, and the glob only warns when it
+	# matches nothing, so with the file missing or empty everyone gets 403.
+	# Without that address an empty file would leave `not {}`, which admits
+	# everyone; a plain import of a missing file would stop Caddy.
+	@kc_admin {
+		path /admin /admin/* /realms/master /realms/master/*
+		not {
+			remote_ip 192.0.2.255/32
+			import /etc/caddy/sites.d/keycloak-acc/admin-allow*
+		}
+	}
+	respond @kc_admin 403
+
+	# Keycloak drops `;` path parameters and Caddy's path matcher does not, so
+	# /admin;x/... would pass the gate and reach the admin API. No Keycloak
+	# path needs a `;` (#567).
+	@kc_matrix path_regexp kc_matrix ;
+	respond @kc_matrix 400
+
+	# Security headers, less strict than elsewhere for OAuth and OIDC. Caddy
+	# alone sets them: Keycloak sends its own too, which reverse_proxy strips
+	# below, because a header sent twice is read differently per header (the
+	# first HSTS counts, the last Referrer-Policy).
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+	header X-Content-Type-Options "nosniff"
+	header X-Frame-Options "SAMEORIGIN"
+	# Except Keycloak's third-party-cookie check: keycloak-js loads these two
+	# pages in a hidden frame from the app's origin before every silent
+	# check-sso, and Keycloak serves them frameable on purpose (they have no
+	# UI). With SAMEORIGIN the Linked Data Explorer and ttl-editor could not pick
+	# up a session (linked-data-explorer #163). A deletion is deferred by Caddy
+	# until the response is written, so it wins over the line above.
+	@kc_3p_cookies path /realms/*/protocol/openid-connect/3p-cookies/*
+	header @kc_3p_cookies -X-Frame-Options
+	header X-XSS-Protection "1; mode=block"
+	# no-referrer is Keycloak's own value, and the one browsers applied while
+	# both were sent (Keycloak's came last); strict-origin-when-cross-origin
+	# never took effect.
+	header Referrer-Policy "no-referrer"
+	header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+
+	# Caddy sets X-Forwarded-For, -Proto and -Host; Keycloak trusts them
+	# (KC_PROXY edge).
+	reverse_proxy keycloak-acc:8080 {
+		flush_interval -1
+		header_down -Strict-Transport-Security
+		header_down -X-Content-Type-Options
+		header_down -X-Frame-Options
+		header_down -X-XSS-Protection
+		header_down -Referrer-Policy
+	}
+
+	encode gzip
+}

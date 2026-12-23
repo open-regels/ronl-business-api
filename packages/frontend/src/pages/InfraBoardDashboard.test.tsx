@@ -24,15 +24,29 @@ const mockTenant = vi.hoisted(() => ({
 vi.mock('../services/tenant', () => mockTenant);
 
 vi.mock('../components/InfraBoardDashboard/InfraSectionRouter', () => ({
-  default: (props: { mode: string; section: string }) => (
-    <div data-testid="section-router">
+  default: (props: {
+    mode: string;
+    section: string;
+    onUnsavedChange: (unsaved: boolean) => void;
+  }) => (
+    <div data-testid="section-router" onClick={() => props.onUnsavedChange(true)}>
       {props.mode}:{props.section}
     </div>
   ),
 }));
 vi.mock('../components/InfraBoardDashboard/InfraCommandPalette', () => ({
-  default: (props: { open: boolean }) =>
-    props.open ? <div data-testid="palette">palette-open</div> : null,
+  default: (props: {
+    open: boolean;
+    onSelectSection: (id: string) => void;
+    onSelectProject: (ref: { nr: string }) => void;
+  }) =>
+    props.open ? (
+      <div data-testid="palette">
+        palette-open
+        <button onClick={() => props.onSelectSection('zaakmap-sjabloon')}>naar zaakmap</button>
+        <button onClick={() => props.onSelectProject({ nr: '1' })}>naar project</button>
+      </div>
+    ) : null,
 }));
 vi.mock('../components/InfraBoardDashboard/InfraDock', () => ({
   default: () => <div data-testid="dock">dock</div>,
@@ -394,5 +408,71 @@ describe('InfraBoardDashboard', () => {
     expect(archief.className).toContain('active');
     expect(r21Item.className).not.toContain('active');
     expect(screen.getByTestId('section-router')).toHaveTextContent('beheer:archief');
+  });
+});
+
+describe('the case folder template in the rail', () => {
+  const idle = (data: unknown) => ({ data, loading: false, error: false, reload: vi.fn() });
+  const router = () => screen.getByTestId('section-router');
+  const start = async (...roles: string[]) => {
+    mockKeycloak.authenticated = true;
+    mockGetUser.mockReturnValue({ name: 'Test Infra', roles, municipality: 'flevoland' });
+    mockUseOpenTasks.mockReturnValue(idle(null));
+    mockUseRipActiveAcrossPhases.mockReturnValue(idle(null));
+    mockUseRipCompletedAcrossPhases.mockReturnValue(idle(null));
+    mockUseDeployedProcessKeys.mockReturnValue(idle({ deployedKeys: [] }));
+    mockUseLivePhaseCounts.mockReturnValue(idle({ counts: {} }));
+    render(<InfraBoardDashboard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Beheer' }));
+  };
+  const open = () => userEvent.click(screen.getByRole('button', { name: 'Zaakmap-sjabloon' }));
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+  });
+
+  it('sits under Faseladder, for the project team only', async () => {
+    await start('infra-projectteam');
+    const rail = screen.getByRole('complementary', { name: 'Sectienavigatie' });
+    const labels = [...rail.querySelectorAll('button')].map((b) => b.textContent);
+    expect(labels[labels.indexOf('Faseladder') + 1]).toBe('Zaakmap-sjabloon');
+    await open();
+    expect(router()).toHaveTextContent('beheer:zaakmap-sjabloon');
+  });
+
+  it('is not offered without that role', async () => {
+    await start('caseworker');
+    expect(screen.queryByRole('button', { name: 'Zaakmap-sjabloon' })).toBeNull();
+  });
+
+  it('opens from the palette in another mode', async () => {
+    await start('infra-projectteam');
+    await userEvent.click(screen.getByRole('button', { name: 'Portfolio' }));
+    await userEvent.click(screen.getByText(/Spring naar weergave/));
+    await userEvent.click(screen.getByText('naar zaakmap'));
+    await waitFor(() => expect(router()).toHaveTextContent('beheer:zaakmap-sjabloon'));
+  });
+
+  it('asks before leaving unsaved changes, whichever way', async () => {
+    await start('infra-projectteam');
+    await open();
+    await userEvent.click(router());
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Faseladder' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Portfolio' }));
+    await userEvent.click(screen.getByText(/Spring naar weergave/));
+    await userEvent.click(screen.getByText('naar project'));
+    await userEvent.click(screen.getByText('INFRA-BOARD'));
+    expect(confirm).toHaveBeenCalledTimes(4);
+    expect(router()).toHaveTextContent('beheer:zaakmap-sjabloon');
+    expect(mockNavigate).not.toHaveBeenCalled();
+    // Staying where you are asks nothing.
+    await userEvent.click(screen.getByRole('button', { name: 'Beheer' }));
+    expect(confirm).toHaveBeenCalledTimes(4);
+
+    confirm.mockReturnValue(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Faseladder' }));
+    expect(router()).toHaveTextContent('beheer:faseladder');
   });
 });

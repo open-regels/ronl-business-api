@@ -9,6 +9,7 @@ import {
   getOutOfSequenceProjects,
   getMockPortfolio,
 } from '../../pages/infra-board/infra-board.data';
+import { structuur28103 } from '../../pages/infra-board/zaakmap-28103.testdata';
 
 const mockUseDeployedProcessKeys = vi.hoisted(() => vi.fn());
 const mockUseLivePhaseCounts = vi.hoisted(() => vi.fn());
@@ -37,6 +38,9 @@ const mockPhaseActive = vi.hoisted(() => vi.fn());
 const mockActivityHistory = vi.hoisted(() => vi.fn());
 const mockPhaseCompleted = vi.hoisted(() => vi.fn());
 const mockInstanceDocuments = vi.hoisted(() => vi.fn());
+const mockSjabloon = vi.hoisted(() => vi.fn());
+const mockKies = vi.hoisted(() => vi.fn());
+const mockProject = vi.hoisted(() => vi.fn());
 vi.mock('../../services/api', () => ({
   businessApi: {
     process: { start: mockStart, activityHistory: mockActivityHistory },
@@ -44,6 +48,9 @@ vi.mock('../../services/api', () => ({
       phaseActive: mockPhaseActive,
       phaseCompleted: mockPhaseCompleted,
       instanceDocuments: mockInstanceDocuments,
+      zaakmapSjabloon: mockSjabloon,
+      kiesZaakmap: mockKies,
+      zaakmapProject: mockProject,
     },
   },
 }));
@@ -64,6 +71,18 @@ beforeEach(() => {
   mockGetPhaseDeployStatus.mockImplementation((phase: { code: string }) =>
     phase.code === 'R2.1' ? 'gedeployed' : 'ontwerp'
   );
+  mockSjabloon.mockResolvedValue({
+    success: true,
+    data: {
+      versie: 2,
+      door: '',
+      opmerking: '',
+      createdAt: '',
+      structuur: structuur28103,
+      gesimuleerd: true,
+    },
+  });
+  mockKies.mockResolvedValue({ success: true });
   mockStart.mockResolvedValue({ success: true, data: { processInstanceId: 'pi-1' } });
   mockPhaseActive.mockResolvedValue({ success: true, data: [] });
   mockActivityHistory.mockResolvedValue({ success: true, data: [] });
@@ -143,6 +162,7 @@ describe('PhaseDetail — Starten tab, R2.1 fallback', () => {
     expect(mockStart).toHaveBeenCalledWith('RipR21Process', {
       projectNumber: '24001',
       projectName: 'Testweg',
+      zaakmapKeuze: 'sjabloon',
     });
     expect(await screen.findByText('R2.1 gestart', { exact: false })).toBeInTheDocument();
   });
@@ -197,6 +217,211 @@ describe('PhaseDetail — Starten tab, R2.1 fallback', () => {
     await screen.findByText('R2.1 gestart', { exact: false });
 
     expect(mockPhaseActive).toHaveBeenCalled();
+  });
+});
+
+describe('PhaseDetail — Starten tab, Zaakmap in eDOCS', () => {
+  const knop = (name: string | RegExp) => screen.getByRole('button', { name });
+  const open = async () => {
+    const user = userEvent.setup();
+    render(<PhaseDetail phaseCode="R2.1" onBack={vi.fn()} />);
+    await user.type(screen.getByLabelText('Projectnummer'), '24001');
+    await user.type(screen.getByLabelText('Projectnaam'), 'Testweg');
+    return user;
+  };
+  const start = (user: ReturnType<typeof userEvent.setup>) => user.click(knop('R2.1 starten'));
+  const kiesBestaand = async (user: ReturnType<typeof userEvent.setup>, nr: string) => {
+    await user.click(await screen.findByRole('radio', { name: 'Bestaande zaakmap koppelen' }));
+    if (nr) await user.type(screen.getByLabelText('eDOCS-nummer van de map'), nr);
+  };
+  const bezet = { success: false, error: { code: 'ZAAKMAP_VASTGELEGD', message: 'x' } };
+
+  it('asks for the project first, then offers the template, and says it is simulated', async () => {
+    render(<PhaseDetail phaseCode="R2.1" onBack={vi.fn()} />);
+    expect(await screen.findByText('sjabloon v2')).toBeInTheDocument();
+    expect(screen.getByText(/Vul projectnummer en projectnaam in/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Projectnummer'), '24001');
+    await user.type(screen.getByLabelText('Projectnaam'), 'Testweg');
+    expect(screen.getByRole('radio', { name: 'Nieuwe zaakmap uit het sjabloon' })).toBeChecked();
+    expect(screen.getByText('Standaardsjabloon')).toBeInTheDocument();
+    expect(screen.getByText(/eDOCS is hier gesimuleerd/)).toBeInTheDocument();
+  });
+
+  it('cannot start while the template is still loading, which would skip the choice', async () => {
+    mockSjabloon.mockReturnValue(new Promise(() => {}));
+    await open();
+    expect(screen.getByText('Sjabloon laden…')).toBeInTheDocument();
+    expect(knop('R2.1 starten')).toBeDisabled();
+  });
+
+  it('records the choice before the process starts', async () => {
+    const user = await open();
+    await screen.findByText('Standaardsjabloon');
+    await start(user);
+    await screen.findByText('R2.1 gestart', { exact: false });
+    expect(mockKies).toHaveBeenCalledWith('24001', { keuze: 'sjabloon' });
+    expect(mockKies.mock.invocationCallOrder[0]).toBeLessThan(
+      mockStart.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('starts with the structure changed for this project, and can go back to the template', async () => {
+    const user = await open();
+    await user.click(await screen.findByRole('button', { name: /bekijken en aanpassen/ }));
+    const dialoog = within(screen.getByRole('dialog', { name: '24001 · Testweg' }));
+    expect(dialoog.getByText('Gelijk aan sjabloon v2')).toBeInTheDocument();
+    await user.click(dialoog.getByRole('button', { name: '✎ Structuur bewerken' }));
+    await user.type(dialoog.getByRole('textbox', { name: 'Naam map 11' }), ' X');
+    expect(dialoog.getByText('1 wijziging ten opzichte van sjabloon v2')).toBeInTheDocument();
+
+    // Leaving with changes asks first.
+    const vraag = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    await user.click(dialoog.getByRole('button', { name: 'Annuleren' }));
+    expect(vraag).toHaveBeenCalledTimes(1);
+    await user.click(dialoog.getByRole('button', { name: 'Opslaan voor 24001' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Aangepast · 1 wijziging')).toBeInTheDocument();
+
+    // Another tab and back keeps it.
+    await user.click(knop(/^WIP/));
+    await user.click(knop(/^Starten/));
+    await start(user);
+    expect(mockKies).toHaveBeenCalledWith('24001', {
+      keuze: 'aangepast',
+      structuur: expect.objectContaining({
+        mappen: expect.arrayContaining([
+          expect.objectContaining({ code: '11', naam: expect.stringMatching(/ X$/) }),
+        ]),
+      }),
+    });
+    expect(mockStart.mock.calls[0][1]).toEqual({
+      projectNumber: '24001',
+      projectName: 'Testweg',
+      zaakmapKeuze: 'aangepast',
+    });
+    vraag.mockRestore();
+  });
+
+  it('goes back to the template, and closes without asking when nothing changed', async () => {
+    const user = await open();
+    await user.click(await screen.findByRole('button', { name: /bekijken en aanpassen/ }));
+    const dialoog = within(screen.getByRole('dialog'));
+    await user.click(dialoog.getByRole('button', { name: '✎ Structuur bewerken' }));
+    await user.type(dialoog.getByRole('textbox', { name: 'Naam map 11' }), ' X');
+    await user.type(dialoog.getByRole('textbox', { name: 'Naam map 12' }), ' Y');
+    expect(dialoog.getByText(/^2 wijzigingen/)).toBeInTheDocument();
+    await user.click(dialoog.getByRole('button', { name: 'Terug naar het sjabloon' }));
+    const vraag = vi.spyOn(window, 'confirm');
+    await user.click(dialoog.getByRole('button', { name: 'Sluiten zonder opslaan' }));
+    expect(vraag).not.toHaveBeenCalled();
+    expect(screen.getByText('Standaardsjabloon')).toBeInTheDocument();
+    vraag.mockRestore();
+  });
+
+  it('links an existing folder by number, and needs that number', async () => {
+    const user = await open();
+    await kiesBestaand(user, '');
+    expect(knop('R2.1 starten')).toBeDisabled();
+    await user.type(screen.getByLabelText('eDOCS-nummer van de map'), '33-178a29');
+    await start(user);
+    expect(mockKies).toHaveBeenCalledWith('24001', { keuze: 'bestaand', bestaandId: '3317829' });
+    expect(mockStart.mock.calls[0][1]).toMatchObject({ zaakmapKeuze: 'bestaand' });
+  });
+
+  it.each([
+    [
+      { code: 'ZAAKMAP_BESTAAND_ONBEKEND', message: '77 is geen map.' },
+      undefined,
+      /77 is geen map/,
+    ],
+    [{ code: 'ZAAKMAP_CODE', message: 'Code 11 dubbel.' }, 'f11', /Code 11 dubbel/],
+    [{ code: 'EDOCS_ERROR', message: 'English detail' }, undefined, /kon niet worden vastgelegd/],
+    [null, undefined, /kon niet worden vastgelegd/],
+  ])('does not start when the choice is refused (%o)', async (error, item, tekst) => {
+    if (error) mockKies.mockResolvedValue({ success: false, error, item });
+    else mockKies.mockRejectedValue(new Error('network'));
+    const user = await open();
+    await kiesBestaand(user, '77');
+    await start(user);
+    expect(await screen.findByText(tekst)).toBeInTheDocument();
+    expect(mockStart).not.toHaveBeenCalled();
+    // Going back to a new folder is still possible.
+    await user.click(screen.getByRole('radio', { name: 'Nieuwe zaakmap uit het sjabloon' }));
+    expect(knop('R2.1 starten')).toBeEnabled();
+  });
+
+  it('starts with the folder the project already has when nothing else was asked for', async () => {
+    mockKies.mockResolvedValue(bezet);
+    mockProject.mockResolvedValue({
+      success: true,
+      data: { projectNummer: '24001', keuze: 'aangepast', edocsMapId: '88' },
+    });
+    const user = await open();
+    await screen.findByText('Standaardsjabloon');
+    await start(user);
+    await screen.findByText('R2.1 gestart', { exact: false });
+    expect(mockStart.mock.calls[0][1]).toMatchObject({ zaakmapKeuze: 'aangepast' });
+  });
+
+  it('says first that another choice is dropped, then starts with the folder it has', async () => {
+    mockKies.mockResolvedValue(bezet);
+    mockProject.mockResolvedValueOnce({ success: false });
+    mockProject.mockResolvedValue({
+      success: true,
+      data: { projectNummer: '24001', keuze: 'sjabloon', edocsMapId: '88' },
+    });
+    const user = await open();
+    await kiesBestaand(user, '77');
+    await start(user);
+    expect(await screen.findByText(/kon niet worden vastgelegd/)).toBeInTheDocument();
+    await start(user);
+    expect(await screen.findByText(/heeft al een zaakmap, dus je keuze/)).toBeInTheDocument();
+    expect(screen.getByText(/heeft al zaakmap 88/)).toBeInTheDocument();
+    expect(mockStart).not.toHaveBeenCalled();
+    await start(user);
+    expect(mockStart.mock.calls[0][1]).toMatchObject({ zaakmapKeuze: 'sjabloon' });
+  });
+
+  it('says what live eDOCS does for each choice', async () => {
+    mockSjabloon.mockResolvedValue({
+      success: true,
+      data: { versie: 1, structuur: structuur28103, gesimuleerd: false },
+    });
+    const user = await open();
+    expect(await screen.findByText(/mappen aanmaken in eDOCS staat uit/)).toBeInTheDocument();
+    await kiesBestaand(user, '');
+    expect(screen.getByText(/controleert bij de start/)).toBeInTheDocument();
+  });
+
+  it('says a missing case folder is made when creating is on', async () => {
+    mockSjabloon.mockResolvedValue({
+      success: true,
+      data: { versie: 1, structuur: structuur28103, gesimuleerd: false, aanmaken: true },
+    });
+    await open();
+    expect(await screen.findByText(/dan maakt IOU hem aan/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['refused', () => mockSjabloon.mockResolvedValue({ success: false })],
+    ['unreachable', () => mockSjabloon.mockRejectedValue(new Error('network'))],
+  ])('starts as before when the template is %s', async (_wat, zet) => {
+    zet();
+    const user = await open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Je kunt R2.1 wel starten');
+    await start(user);
+    expect(mockKies).not.toHaveBeenCalled();
+    expect(mockStart).toHaveBeenCalledWith('RipR21Process', {
+      projectNumber: '24001',
+      projectName: 'Testweg',
+    });
+  });
+
+  it('asks for no template on another phase', () => {
+    render(<PhaseDetail phaseCode="R2.3" onBack={vi.fn()} />);
+    expect(mockSjabloon).not.toHaveBeenCalled();
+    expect(screen.queryByText('Zaakmap in eDOCS')).toBeNull();
   });
 });
 

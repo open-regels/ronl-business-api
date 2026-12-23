@@ -1,0 +1,533 @@
+{
+  "mappen": [
+    {
+      "id": "root",
+      "parent": null,
+      "code": "",
+      "naam": "Zaakmap"
+    },
+    {
+      "id": "f00",
+      "parent": "root",
+      "code": "00",
+      "naam": "Verkenningen"
+    },
+    {
+      "id": "f01",
+      "parent": "f00",
+      "code": "01",
+      "naam": "Quickscan"
+    },
+    {
+      "id": "f02",
+      "parent": "f00",
+      "code": "02",
+      "naam": "Verkenningen incl overdracht"
+    },
+    {
+      "id": "f10",
+      "parent": "root",
+      "code": "10",
+      "naam": "Projectmanagement Algemeen"
+    },
+    {
+      "id": "f11",
+      "parent": "f10",
+      "code": "11",
+      "naam": "Projectplan - PSU - PvA"
+    },
+    {
+      "id": "f12",
+      "parent": "f10",
+      "code": "12",
+      "naam": "Stukken PO-GS-PS"
+    },
+    {
+      "id": "f13",
+      "parent": "f10",
+      "code": "13",
+      "naam": "Directie"
+    },
+    {
+      "id": "f14",
+      "parent": "f10",
+      "code": "14",
+      "naam": "Overleg AO"
+    },
+    {
+      "id": "f15",
+      "parent": "f10",
+      "code": "15",
+      "naam": "Stuurgroep"
+    },
+    {
+      "id": "f16",
+      "parent": "f10",
+      "code": "16",
+      "naam": "Bestuurlijke besluitvorming"
+    },
+    {
+      "id": "f17",
+      "parent": "f10",
+      "code": "17",
+      "naam": "PKT overleg"
+    },
+    {
+      "id": "f18",
+      "parent": "f10",
+      "code": "18",
+      "naam": "Projectoverleggen"
+    },
+    {
+      "id": "f20",
+      "parent": "root",
+      "code": "20",
+      "naam": "Projectbeheersing"
+    },
+    {
+      "id": "f21",
+      "parent": "f20",
+      "code": "21",
+      "naam": "Management Rapportage"
+    },
+    {
+      "id": "f22",
+      "parent": "f20",
+      "code": "22",
+      "naam": "Planning"
+    },
+    {
+      "id": "f23",
+      "parent": "f20",
+      "code": "23",
+      "naam": "Risicomanagement"
+    },
+    {
+      "id": "f24",
+      "parent": "f20",
+      "code": "24",
+      "naam": "Informatiebeheer"
+    },
+    {
+      "id": "f25",
+      "parent": "f20",
+      "code": "25",
+      "naam": "Projectfinanciering"
+    },
+    {
+      "id": "f26",
+      "parent": "f20",
+      "code": "26",
+      "naam": "Raming (kosten)"
+    },
+    {
+      "id": "f27",
+      "parent": "f20",
+      "code": "27",
+      "naam": "Scopemanagement"
+    },
+    {
+      "id": "f28",
+      "parent": "f20",
+      "code": "28",
+      "naam": "Interne kwaliteitsborging"
+    },
+    {
+      "id": "f29",
+      "parent": "f20",
+      "code": "29",
+      "naam": "Projectorganisatie"
+    },
+    {
+      "id": "f30",
+      "parent": "root",
+      "code": "30",
+      "naam": "Omgevingsmanagement"
+    },
+    {
+      "id": "f31",
+      "parent": "f30",
+      "code": "31",
+      "naam": "Planologische Procedure"
+    },
+    {
+      "id": "f32",
+      "parent": "f30",
+      "code": "32",
+      "naam": "Stakeholdersmanagement"
+    },
+    {
+      "id": "f33",
+      "parent": "f30",
+      "code": "33",
+      "naam": "Communicatie"
+    },
+    {
+      "id": "f34",
+      "parent": "f30",
+      "code": "34",
+      "naam": "Onderzoeken"
+    },
+    {
+      "id": "f35",
+      "parent": "f30",
+      "code": "35",
+      "naam": "Grondverwerving en vastgoed"
+    },
+    {
+      "id": "f36",
+      "parent": "f30",
+      "code": "36",
+      "naam": "Vergunningen en Leges"
+    },
+    {
+      "id": "f37",
+      "parent": "f30",
+      "code": "37",
+      "naam": "Kabels en Leidingen"
+    },
+    {
+      "id": "f38",
+      "parent": "f30",
+      "code": "38",
+      "naam": "Verkeersplan en -besluit"
+    },
+    {
+      "id": "f39",
+      "parent": "f30",
+      "code": "39",
+      "naam": "Claims"
+    },
+    {
+      "id": "f50",
+      "parent": "root",
+      "code": "50",
+      "naam": "Technisch management"
+    },
+    {
+      "id": "f51",
+      "parent": "f50",
+      "code": "51",
+      "naam": "Randvoorwaarden en uitgangspunten"
+    },
+    {
+      "id": "f52",
+      "parent": "f50",
+      "code": "52",
+      "naam": "Schetsontwerp"
+    },
+    {
+      "id": "f53",
+      "parent": "f50",
+      "code": "53",
+      "naam": "Voorlopig ontwerp"
+    },
+    {
+      "id": "f54",
+      "parent": "f50",
+      "code": "54",
+      "naam": "Definitief ontwerp"
+    },
+    {
+      "id": "f55",
+      "parent": "f50",
+      "code": "55",
+      "naam": "Bestek, tekeningen, bijlagen"
+    },
+    {
+      "id": "f56",
+      "parent": "f50",
+      "code": "56",
+      "naam": "Veiligheid"
+    },
+    {
+      "id": "f60",
+      "parent": "root",
+      "code": "60",
+      "naam": "Contractmanagement"
+    },
+    {
+      "id": "f61",
+      "parent": "f60",
+      "code": "61",
+      "naam": "Diensten"
+    },
+    {
+      "id": "f62",
+      "parent": "f60",
+      "code": "62",
+      "naam": "Inhuur"
+    },
+    {
+      "id": "f63",
+      "parent": "f60",
+      "code": "63",
+      "naam": "Werken"
+    },
+    {
+      "id": "f64",
+      "parent": "f60",
+      "code": "64",
+      "naam": "Convenanten"
+    },
+    {
+      "id": "f70",
+      "parent": "root",
+      "code": "70",
+      "naam": "Opleverdossier beheer"
+    },
+    {
+      "id": "f80",
+      "parent": "root",
+      "code": "80",
+      "naam": "Evaluatie"
+    },
+    {
+      "id": "f63-100",
+      "parent": "f63",
+      "code": "63-100",
+      "naam": "Werkcontract"
+    },
+    {
+      "id": "f63-100-010",
+      "parent": "f63-100",
+      "code": "63-100-010",
+      "naam": "Aanbestedingsdocumenten, Offerteaanvraag"
+    },
+    {
+      "id": "f63-100-020",
+      "parent": "f63-100",
+      "code": "63-100-020",
+      "naam": "Nota van inlichtingen"
+    },
+    {
+      "id": "f63-100-030",
+      "parent": "f63-100",
+      "code": "63-100-030",
+      "naam": "Bankgarantie, Volmacht, Uitvoeringsplanning, Werkplannen"
+    },
+    {
+      "id": "f63-100-040",
+      "parent": "f63-100",
+      "code": "63-100-040",
+      "naam": "Bouwverslagen, Periodieke verslagen"
+    },
+    {
+      "id": "f63-100-050",
+      "parent": "f63-100",
+      "code": "63-100-050",
+      "naam": "Eindafrekening, Verklaring van oplevering"
+    },
+    {
+      "id": "f63-100-060",
+      "parent": "f63-100",
+      "code": "63-100-060",
+      "naam": "Gunning, Opdracht"
+    },
+    {
+      "id": "f63-100-070",
+      "parent": "f63-100",
+      "code": "63-100-070",
+      "naam": "Meerwerk, Minderwerk"
+    },
+    {
+      "id": "f63-100-080",
+      "parent": "f63-100",
+      "code": "63-100-080",
+      "naam": "Proces verbaal, Inschrijfstukken"
+    },
+    {
+      "id": "f63-100-090",
+      "parent": "f63-100",
+      "code": "63-100-090",
+      "naam": "Termijnstaten, Weekrapporten, Weekstaten"
+    },
+    {
+      "id": "f63-100-100",
+      "parent": "f63-100",
+      "code": "63-100-100",
+      "naam": "Toezichtsplan"
+    },
+    {
+      "id": "f63-100-110",
+      "parent": "f63-100",
+      "code": "63-100-110",
+      "naam": "Voortgangsrapportages, Better Performance"
+    },
+    {
+      "id": "f63-100-120",
+      "parent": "f63-100",
+      "code": "63-100-120",
+      "naam": "Werkbestek"
+    },
+    {
+      "id": "f63-100-130",
+      "parent": "f63-100",
+      "code": "63-100-130",
+      "naam": "Aandachtspunten t.a.v. uitvoering"
+    }
+  ],
+  "sjablonen": [
+    {
+      "edocsNummer": "2993896",
+      "naam": "Projectplan (KMS-format)",
+      "gebruik": "R2.1 – R4.1 · Projectplan 1 t/m 8",
+      "map": "f11",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3325975",
+      "naam": "PSU-presentatie",
+      "gebruik": "R2.1 · Uitvoeren PSU",
+      "map": "f11",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3226401",
+      "naam": "Ontwerptoelichting",
+      "gebruik": "R2.2 · Opstellen concept VO",
+      "map": "f53",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "2690351",
+      "naam": "Bevindingenformulier",
+      "gebruik": "R2.2 · Bespreken concept VO",
+      "map": "f53",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3103686",
+      "naam": "Hoeveelheidsbepaling",
+      "gebruik": "R2.2 · Opstellen definitief VO",
+      "map": "f53",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "2591295",
+      "naam": "Projectraming",
+      "gebruik": "R2.3 · R2.4 · R3.2",
+      "map": "f26",
+      "bron": "infra"
+    },
+    {
+      "edocsNummer": "2591903",
+      "naam": "SSK-rekenmodel",
+      "gebruik": "R2.3 · Opstellen SSK-raming",
+      "map": "f26",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "2811147",
+      "naam": "Memo projectkrediet",
+      "gebruik": "R2.3 · R2.4 · R3.2",
+      "map": "f25",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3306164",
+      "naam": "Inkoopstrategie",
+      "gebruik": "R2.3 · Bepalen inkoopstrategie",
+      "map": "f60",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3298423",
+      "naam": "Aanvraag scopewijziging",
+      "gebruik": "R2.4 · R3.2 · Accorderen Projectplan 6 en 7",
+      "map": "f27",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3130096",
+      "naam": "Uitvraag inkoopproces",
+      "gebruik": "R2.4 · Opdracht extern ingenieursbureau",
+      "map": "f61",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3130097",
+      "naam": "Uitvraag inkoopproces (bijlage)",
+      "gebruik": "R2.4 · Opdracht extern ingenieursbureau",
+      "map": "f61",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3423634",
+      "naam": "Verzamelmap V&G",
+      "gebruik": "R2.4 · Samenstellen verzamelmap V&G",
+      "map": "f56",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3169796",
+      "naam": "ILS Flevoland",
+      "gebruik": "R2.4 · Invullen ILS",
+      "map": "f70",
+      "bron": "infra"
+    },
+    {
+      "edocsNummer": "2487612",
+      "naam": "Bevindingenformulier bestek",
+      "gebruik": "R3.1 · Toetsen concept bestekstekeningen",
+      "map": "f55",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "2817129",
+      "naam": "Toezichtplan",
+      "gebruik": "R3.2 · R5.1",
+      "map": "f63-100-100",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3435910",
+      "naam": "Aanmeldformulier VISI",
+      "gebruik": "R5.1 · Verzoek inrichten VISI",
+      "map": "f63-100-030",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3495310",
+      "naam": "Agenda startoverleg",
+      "gebruik": "R5.1 · Houden startoverleg",
+      "map": "f63-100-040",
+      "bron": "infra"
+    },
+    {
+      "edocsNummer": "3435859",
+      "naam": "Overzicht in te dienen stukken",
+      "gebruik": "R5.1 · Houden startoverleg",
+      "map": "f63-100-030",
+      "bron": "infra"
+    },
+    {
+      "edocsNummer": "3426132",
+      "naam": "Schriftelijke ovk arbobesluit vergewisplicht",
+      "gebruik": "R5.1 · Overleg V&G-coördinator",
+      "map": "f56",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3540118",
+      "naam": "Schouwrapport UAV",
+      "gebruik": "R5.3 · Organiseren interne schouw",
+      "map": "f63-100-050",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "3540119",
+      "naam": "Vervroegde ingebruikname UAV",
+      "gebruik": "R5.3 · Ingebruiknameschouw",
+      "map": "f63-100-050",
+      "bron": "voorstel"
+    },
+    {
+      "edocsNummer": "2640968",
+      "naam": "Inkoopplan",
+      "gebruik": "R2.3 · Bepalen inkoopstrategie (optioneel)",
+      "map": null,
+      "bron": "voorstel"
+    }
+  ]
+}

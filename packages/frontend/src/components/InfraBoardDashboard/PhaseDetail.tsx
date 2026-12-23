@@ -25,6 +25,8 @@ import {
   useRipPhaseReadiness,
 } from '../../services/infra.api';
 import { businessApi } from '../../services/api';
+import { useZaakmapStart } from './useZaakmapStart';
+import ZaakmapStartBlok from './ZaakmapStartBlok';
 import {
   getWipStepInfo,
   getDocProgress,
@@ -87,6 +89,8 @@ export default function PhaseDetail({ phaseCode, onBack }: Props) {
   const [newProjectNumber, setNewProjectNumber] = useState('');
   const [newProjectName, setNewProjectName] = useState('');
   const newProjectReady = newProjectNumber.trim() !== '' && newProjectName.trim() !== '';
+  // Up here so that a changed case folder survives a look at another tab.
+  const zaakmap = useZaakmapStart(phaseCode === RIP_PHASES[0].code);
   const [openDossier, setOpenDossier] = useState<string | null>(null);
 
   const {
@@ -272,9 +276,17 @@ export default function PhaseDetail({ phaseCode, onBack }: Props) {
     setSubmitting(true);
     setFallbackError(null);
     try {
+      const projectNumber = newProjectNumber.trim();
+      const vastgelegd = await zaakmap.legVast(projectNumber);
+      if ('fout' in vastgelegd) {
+        setFallbackError({ cause: vastgelegd.fout });
+        return;
+      }
       const res = await businessApi.process.start(phase!.processDefinitionKey, {
-        projectNumber: newProjectNumber.trim(),
+        projectNumber,
         projectName: newProjectName.trim(),
+        // The choice only; the structure stays with the project's record.
+        ...(vastgelegd.keuze ? { zaakmapKeuze: vastgelegd.keuze } : {}),
       });
       if (res.success) {
         setFallbackStarted(true);
@@ -646,10 +658,15 @@ export default function PhaseDetail({ phaseCode, onBack }: Props) {
                       />
                     </label>
                   </div>
+                  <ZaakmapStartBlok
+                    nummer={newProjectNumber.trim()}
+                    naam={newProjectName.trim()}
+                    start={zaakmap}
+                  />
                   <button
                     type="button"
                     className="v2-btn"
-                    disabled={submitting || !newProjectReady}
+                    disabled={submitting || !newProjectReady || !zaakmap.klaar}
                     onClick={handleFallbackStart}
                   >
                     {phase.code} starten
@@ -743,6 +760,7 @@ export default function PhaseDetail({ phaseCode, onBack }: Props) {
             <h3>Wat er gebeurt bij starten</h3>
             <ol>
               <li>Procesinstantie van {phase.code} wordt aangemaakt per project.</li>
+              {isFirstPhase && <li>De gekozen zaakmap wordt bij het project vastgelegd.</li>}
               <li>Eerste taak verschijnt in de wachtrij van {phase.lead}.</li>
               <li>{phase.docs.length} producten worden als op te leveren gezet.</li>
               <li>Fase sluit op {phase.exit}.</li>

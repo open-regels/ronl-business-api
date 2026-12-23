@@ -1,0 +1,98 @@
+# ACC Keycloak on vm-cprmv-acc (#578). Deployed by the reconciler
+# (reconciler/ in this directory): a merge into acc that changes this file or
+# keycloak-themes/ronl runs on the VM within minutes, from
+# /opt/keycloak-acc/releases/<release>/compose.yml, with /opt/keycloak-acc/.env
+# (mode 0600, from .env.example). Runbook: README.md in this directory.
+#
+# Behaviourally the same as deployment/vm/keycloak/acc/docker-compose.yml on the
+# old VM, which this replaces. Differences: images pinned by digest, the edge
+# network instead of npm-network, the database password from .env, no realm
+# import (the realm comes from the database dump), log rotation. Changing the
+# Keycloak settings themselves is #566.
+#
+# CPRMV's Caddy reaches Keycloak as keycloak-acc:8080 on the network edge, which
+# the CPRMV compose project creates (cprmv#106). Its site file is
+# keycloak-acc.caddy in this directory. 127.0.0.1:8081 is for checks over an SSH
+# tunnel, before DNS moves.
+name: keycloak-acc
+
+x-logging: &logging # As CPRMV's compose: three files of 10 MB per container.
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  keycloak-acc-postgres:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    container_name: keycloak-acc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD:?set KC_DB_PASSWORD in .env}
+      POSTGRES_DB: keycloak
+    volumes:
+      - keycloak-acc-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U keycloak']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+
+  keycloak-acc:
+    # The digest of the image the old VM ran (read there on 22 December 2026),
+    # so the move does not change Keycloak's bytes.
+    image: quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
+    container_name: keycloak-acc
+    restart: unless-stopped
+    depends_on:
+      keycloak-acc-postgres:
+        condition: service_healthy
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-acc-postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?set KC_DB_PASSWORD in .env}
+      KC_HOSTNAME: acc.keycloak.open-regels.nl
+      KC_HOSTNAME_STRICT: 'false'
+      KC_HTTP_ENABLED: 'true'
+      KC_PROXY: edge
+      KC_HTTP_RELATIVE_PATH: /
+      KC_LOG_LEVEL: info
+    # No --import-realm: the realm comes from the dump, and a mounted export would
+    # put the local import's client secrets on the VM for nothing.
+    command:
+      - start-dev
+    volumes:
+      - keycloak-acc-data:/opt/keycloak/data
+      # The repository's keycloak-themes/ronl, put in place by the reconciler.
+      - /opt/keycloak-acc/themes:/opt/keycloak/themes:ro
+    ports:
+      - '127.0.0.1:8081:8080'
+    healthcheck:
+      test: ['CMD-SHELL', "timeout 1 bash -c '</dev/tcp/127.0.0.1/8080' && exit 0 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+      - default
+      - edge
+    logging: *logging
+    labels:
+      - 'environment=acc'
+
+networks:
+  edge:
+    external: true
+    name: edge
+
+# On the OS disk (Docker's default), never on /mnt: that is Azure's temporary disk.
+volumes:
+  keycloak-acc-db-data:
+    name: keycloak-acc-db-data
+  keycloak-acc-data:
+    name: keycloak-acc-data

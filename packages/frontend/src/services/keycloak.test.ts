@@ -4,10 +4,6 @@ import keycloak, { getToken, getUser, logoutTo } from './keycloak';
 import { setRuntimeConfig, TEST_CONFIG } from '../test/runtimeConfig';
 
 describe('getUser', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-  });
-
   afterEach(() => {
     vi.restoreAllMocks();
     keycloak.tokenParsed = undefined;
@@ -43,6 +39,24 @@ describe('getUser', () => {
       bsn: '999992235',
       employeeId: 'E-1',
     });
+  });
+
+  // #477: the token carries a citizen's bsn, which must not reach the browser
+  // console; the production build keeps console calls.
+  it('writes nothing to the console, so the bsn and the token stay out of it', () => {
+    const methods = ['log', 'info', 'debug', 'warn', 'error', 'trace', 'dir'] as const;
+    const spies = methods.map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    keycloak.tokenParsed = {
+      sub: 'user-123',
+      bsn: '999992235',
+      realm_access: { roles: ['citizen'] },
+      resource_access: { broker: { roles: ['read-token'] } },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any;
+
+    expect(getUser()?.bsn).toBe('999992235');
+
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
 
   it('defaults roles to an empty array when realm_access is missing', () => {

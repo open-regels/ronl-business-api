@@ -9,7 +9,26 @@
 
 jest.mock('axios', () => ({ __esModule: true, default: { post: jest.fn() } }));
 jest.mock('@services/edocs.service', () => ({
-  edocsService: { ensureWorkspace: jest.fn(), uploadDocument: jest.fn() },
+  EdocsCaseFolderIncompleteError: class extends Error {
+    constructor(
+      readonly rootId: string,
+      readonly gemaakt: number,
+      readonly totaal: number,
+      message: string
+    ) {
+      super(message);
+    }
+  },
+  edocsService: {
+    ensureWorkspace: jest.fn(),
+    ensureCaseFolder: jest.fn(),
+    findFolder: jest.fn(),
+    uploadDocument: jest.fn(),
+  },
+}));
+jest.mock('@/infra-zaakmap/zaakmap.db', () => ({
+  leesProject: jest.fn(),
+  legProjectResultaatVast: jest.fn(),
 }));
 jest.mock('@services/operaton.service', () => ({
   operatonService: { getDeployedTemplate: jest.fn() },
@@ -24,8 +43,9 @@ jest.mock('@utils/logger', () => ({
 
 import axios from 'axios';
 import { ExternalTaskWorker } from './externalTaskWorker.service';
-import { edocsService } from '@services/edocs.service';
+import { EdocsCaseFolderIncompleteError, edocsService } from '@services/edocs.service';
 import { operatonService } from '@services/operaton.service';
+import * as zaakmapDb from '@/infra-zaakmap/zaakmap.db';
 
 const mockPost = (axios as unknown as { post: jest.Mock }).post;
 const mockEnsure = (edocsService as unknown as { ensureWorkspace: jest.Mock }).ensureWorkspace;
@@ -90,6 +110,209 @@ describe('handleEnsureWorkspace', () => {
       internals(new ExternalTaskWorker()).handleEnsureWorkspace(task('rip-edocs-workspace', {}))
     ).rejects.toThrow(/missing required variables/);
     expect(mockEnsure).not.toHaveBeenCalled();
+  });
+});
+
+describe('handleProjectmap with a case folder chosen at the start', () => {
+  const db = zaakmapDb as jest.Mocked<typeof zaakmapDb>;
+  const edocs = edocsService as unknown as { ensureCaseFolder: jest.Mock; findFolder: jest.Mock };
+  const structuur = {
+    mappen: [
+      { id: 'root', parent: null, code: '', naam: '' },
+      { id: 'a', parent: 'root', code: '11', naam: 'Projectplan' },
+    ],
+    sjablonen: [],
+  };
+  const project = (deel: object) =>
+    db.leesProject.mockResolvedValue({
+      projectNummer: 'P-1',
+      keuze: 'sjabloon',
+      sjabloonVersie: 1,
+      structuur,
+      bestaandId: null,
+      edocsMapId: null,
+      status: 'gekozen',
+      melding: null,
+      createdAt: '',
+      updatedAt: '',
+      ...deel,
+    });
+  const bestaand = { keuze: 'bestaand', structuur: null, sjabloonVersie: null, bestaandId: '77' };
+  const run = (variables: Record<string, unknown> = {}) =>
+    internals(new ExternalTaskWorker()).handleProjectmap(
+      task('rip-edocs-projectmap', {
+        projectNumber: 'P-1',
+        projectName: 'Weg',
+        zaakmapKeuze: 'sjabloon',
+        municipality: 'flevoland',
+        ...variables,
+      })
+    );
+  const vastgelegd = () => db.legProjectResultaatVast.mock.calls.at(-1);
+
+  beforeEach(() => {
+    db.legProjectResultaatVast.mockResolvedValue(undefined);
+    edocs.findFolder.mockResolvedValue(null);
+  });
+
+  it('links the existing folder, also when its name cannot be read', async () => {
+    project(bestaand);
+    edocs.findFolder.mockResolvedValueOnce({ id: '77', name: 'P-1 Weg' });
+    expect(await run()).toEqual({
+      edocsWorkspaceId: { value: '77', type: 'String' },
+      edocsWorkspaceName: { value: 'P-1 Weg', type: 'String' },
+      edocsWorkspaceCreated: { value: false, type: 'Boolean' },
+    });
+    expect(db.leesProject).toHaveBeenCalledWith('flevoland', 'P-1');
+    expect(vastgelegd()).toEqual([
+      'flevoland',
+      'P-1',
+      { edocsMapId: '77', status: 'gekoppeld', melding: null },
+    ]);
+    edocs.findFolder.mockRejectedValueOnce(new Error('eDOCS down'));
+    expect((await run()).edocsWorkspaceName.value).toBe('77');
+    expect(mockEnsure).not.toHaveBeenCalled();
+    expect(edocs.ensureCaseFolder).not.toHaveBeenCalled();
+  });
+
+  it('keeps the folder and status a project already has', async () => {
+    project({ edocsMapId: '88', status: 'gevonden' });
+    expect((await run()).edocsWorkspaceId.value).toBe('88');
+    expect(vastgelegd()?.[2]).toMatchObject({ edocsMapId: '88', status: 'gevonden' });
+  });
+
+  it('records a folder that eDOCS has', async () => {
+    project({});
+    edocs.ensureCaseFolder.mockResolvedValue({
+      workspaceId: '99',
+      workspaceName: 'P-1 Weg',
+      created: false,
+      gesimuleerd: false,
+    });
+    expect((await run()).edocsWorkspaceId.value).toBe('99');
+    expect(edocs.ensureCaseFolder).toHaveBeenCalledWith('P-1', 'Weg', structuur, {
+      rootId: null,
+      onRoot: expect.any(Function),
+    });
+    expect(vastgelegd()?.[2]).toEqual({ edocsMapId: '99', status: 'gevonden', melding: null });
+  });
+
+  it('says so when the folder is simulated, counting the folders under the root', async () => {
+    project({});
+    edocs.ensureCaseFolder.mockResolvedValue({
+      workspaceId: 'stub-ws-P-1',
+      workspaceName: 'P-1 Weg',
+      created: true,
+      gesimuleerd: true,
+    });
+    expect((await run()).edocsWorkspaceCreated.value).toBe(true);
+    expect(vastgelegd()?.[2]).toEqual({
+      edocsMapId: 'stub-ws-P-1',
+      status: 'aangemaakt',
+      melding: 'Gesimuleerd: 1 mappen, niet in eDOCS aangemaakt.',
+    });
+  });
+
+  it.each([
+    [
+      'eDOCS has none',
+      () => edocs.ensureCaseFolder.mockResolvedValue(null),
+      /Geen zaakmap gevonden/,
+    ],
+    [
+      'the search fails',
+      () => edocs.ensureCaseFolder.mockRejectedValue(new Error('500')),
+      /mislukt: 500/,
+    ],
+    ['it fails oddly', () => edocs.ensureCaseFolder.mockRejectedValue('weg'), /mislukt: weg/],
+    ['no structure was kept', () => project({ structuur: null }), /geen mapstructuur/],
+  ])('goes on without a folder when %s', async (_wat, zet, melding) => {
+    project({});
+    zet();
+    const uit = await run();
+    expect(uit.edocsWorkspaceId.value).toBe('');
+    expect(uit.edocsWorkspaceError.value).toMatch(melding);
+    expect(vastgelegd()?.[2]).toMatchObject({ edocsMapId: null, status: 'zonder-map' });
+    expect(mockEnsure).not.toHaveBeenCalled();
+  });
+
+  it('asks Operaton for more time first, and goes on when it refuses', async () => {
+    project(bestaand);
+    await run();
+    expect(mockPost).toHaveBeenCalledWith(
+      expect.stringMatching(/\/external-task\/t-1\/extendLock$/),
+      expect.objectContaining({ newDuration: 600_000 }),
+      expect.anything()
+    );
+    mockPost.mockRejectedValueOnce(new Error('lock lost'));
+    expect((await run()).edocsWorkspaceId.value).toBe('77');
+  });
+
+  it('records the new case folder as soon as it exists', async () => {
+    project({});
+    edocs.ensureCaseFolder.mockImplementation(async (_n, _p, _s, { onRoot }) => {
+      await onRoot('55');
+      return { workspaceId: '55', workspaceName: 'P-1 Weg', created: true, gesimuleerd: false };
+    });
+    expect((await run()).edocsWorkspaceCreated.value).toBe(true);
+    expect(db.legProjectResultaatVast.mock.calls.map((c) => c[2])).toEqual([
+      { edocsMapId: '55', status: 'aanmaken', melding: 'De zaakmap wordt aangemaakt.' },
+      { edocsMapId: '55', status: 'aangemaakt', melding: null },
+    ]);
+  });
+
+  it('uses a case folder stopped halfway, and continues it on the next run', async () => {
+    project({});
+    edocs.ensureCaseFolder.mockRejectedValue(
+      new EdocsCaseFolderIncompleteError('55', 12, 60, 'eDOCS refused to put folder 70 in 55')
+    );
+    const uit = await run();
+    expect(uit.edocsWorkspaceId.value).toBe('55');
+    expect(uit.edocsWorkspaceName.value).toBe('P-1 Weg');
+    expect(vastgelegd()?.[2]).toEqual({
+      edocsMapId: '55',
+      status: 'aanmaken',
+      melding:
+        'Zaakmap 55 is half aangemaakt (12 van 60 mappen): eDOCS refused to put folder 70 in 55',
+    });
+
+    project({ edocsMapId: '55', status: 'aanmaken' });
+    edocs.ensureCaseFolder.mockResolvedValue({
+      workspaceId: '55',
+      workspaceName: 'P-1 Weg',
+      created: true,
+      gesimuleerd: false,
+    });
+    await run();
+    expect(edocs.ensureCaseFolder).toHaveBeenLastCalledWith('P-1', 'Weg', structuur, {
+      rootId: '55',
+      onRoot: expect.any(Function),
+    });
+    expect(edocs.findFolder).not.toHaveBeenCalled();
+    expect(vastgelegd()?.[2]).toMatchObject({ status: 'aangemaakt' });
+  });
+
+  it('still completes when the outcome or the choice cannot be read or recorded', async () => {
+    project(bestaand);
+    db.legProjectResultaatVast.mockRejectedValueOnce(new Error('db'));
+    expect((await run()).edocsWorkspaceId.value).toBe('77');
+    db.legProjectResultaatVast.mockRejectedValueOnce('db');
+    expect((await run()).edocsWorkspaceId.value).toBe('77');
+    db.leesProject.mockRejectedValueOnce(new Error('db weg'));
+    const uit = await run();
+    expect(uit.edocsWorkspaceId.value).toBe('');
+    expect(uit.edocsWorkspaceError.value).toMatch(/db weg/);
+  });
+
+  it('works as before for a start without a choice, a tenant or a record', async () => {
+    mockEnsure.mockResolvedValue({ workspaceId: 'ws', workspaceName: 'x', created: false });
+    await run({ zaakmapKeuze: undefined });
+    await run({ municipality: undefined });
+    expect(db.leesProject).not.toHaveBeenCalled();
+    db.leesProject.mockResolvedValueOnce(null);
+    expect((await run({ projectName: undefined })).edocsWorkspaceId.value).toBe('ws');
+    expect(mockEnsure).toHaveBeenCalledTimes(3);
+    expect(db.legProjectResultaatVast).not.toHaveBeenCalled();
   });
 });
 

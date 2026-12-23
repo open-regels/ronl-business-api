@@ -190,30 +190,8 @@ acc.cprmv.open-regels.nl {
     encode gzip
 }
 
-# ACC Keycloak
-acc.keycloak.open-regels.nl {
-	# Handle static files
-	handle /.well-known/* {
-		root * /srv/static/keycloak/acc
-		file_server
-	}
-	handle /*.asc {
-		root * /srv/static
-		file_server
-	}
-
-	# Apply security headers
-	import keycloak_security_headers
-
-	# Reverse proxy to Keycloak ACC container
-	# Note: Caddy automatically sets X-Forwarded-For, X-Forwarded-Proto, X-Forwarded-Host
-	reverse_proxy keycloak-acc:8080 {
-		# Handle WebSocket connections
-		flush_interval -1
-	}
-
-	encode gzip
-}
+# ACC Keycloak moved to vm-cprmv-acc on 22 December 2026, behind CPRMV's Caddy:
+# deployment/keycloak-acc/ (#578).
 
 # PROD Keycloak
 keycloak.open-regels.nl {

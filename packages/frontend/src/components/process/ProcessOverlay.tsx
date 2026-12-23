@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PhaseSwimlaneModel, Task } from '@ronl/shared';
+import { useModalFocus } from '../../hooks/useModalFocus';
 import type { StatusKey } from './status';
 import PhaseStepper from './PhaseStepper';
 import { phaseRef, phaseStepClass, phaseStepTitle, stepperPhases } from './phaseSet';
@@ -55,59 +56,7 @@ export default function ProcessOverlay({
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const returnFocusRef = useRef(returnFocus);
-  returnFocusRef.current = returnFocus;
-
-  // Focus the close button on open. On close, hand focus back to whatever
-  // held it -- or, when that is gone (the ⌘K palette unmounts before the
-  // overlay mounts), to the fallback the caller names.
-  useEffect(() => {
-    const trigger = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    return () => {
-      const usable = trigger && trigger !== document.body && trigger.isConnected;
-      (usable ? trigger : returnFocusRef.current?.())?.focus?.();
-    };
-  }, []);
-
-  // Esc and the Tab trap listen on the document, not the dialog: focus can
-  // leave the panel without the user moving it -- "open ↘" unmounts the
-  // button it was on, a click on the swimlane drops it on <body> -- and the
-  // modal must stay keyboard-operable then too.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onCloseRef.current();
-        return;
-      }
-      const panel = panelRef.current;
-      if (e.key !== 'Tab' || !panel) return;
-      const focusables = [
-        ...panel.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        ),
-      ];
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-      if (!panel.contains(active)) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-      } else if (e.shiftKey && active === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
+  useModalFocus(panelRef, closeRef, onClose, returnFocus);
 
   const pickPhase = (code: string) => {
     setSel(code);

@@ -29,6 +29,7 @@ import DocumentsPanel from '../rip-documents/DocumentsPanel';
 import ProcessVarsDisclosure from '../process/ProcessVarsDisclosure';
 import SigningPanel from '../signing/SigningPanel';
 import { useTaskSignature } from '../signing/useTaskSignature';
+import { useFollowAutomaticSteps } from './useFollowAutomaticSteps';
 import type { ProjectRef } from '../../pages/InfraBoardDashboard';
 
 interface Props {
@@ -204,7 +205,10 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
   const { data: history, reload: reloadHistory } = useActivityHistory(
     projectRef.instanceId ?? null
   );
-  const { data: docs } = useInstanceDocuments(projectRef.instanceId ?? null);
+  /** Bumped on every completion and when the automatic steps finish, so the
+   *  documents (and the case folder in the header) are read again. */
+  const [docsTick, setDocsTick] = useState(0);
+  const { data: docs } = useInstanceDocuments(projectRef.instanceId ?? null, docsTick);
   const { data: allTasks, reload: reloadTasks } = useOpenTasks();
 
   // Tasks belonging to this process instance.
@@ -214,8 +218,16 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   /** Last completed task, kept so the confirmation outlives the panel. */
   const [justCompleted, setJustCompleted] = useState<string | null>(null);
-  /** Bumped on every completion, so the Documenten panel reads the new statuses. */
-  const [docsTick, setDocsTick] = useState(0);
+  // After a completion the engine's worker runs the next automatic steps on
+  // its own time; follow them so the diagram and the next task catch up.
+  const automatic = useFollowAutomaticSteps(isLive ? history : null, {
+    enabled: isLive,
+    refresh: () => {
+      reloadHistory();
+      reloadTasks();
+    },
+    onSettled: () => setDocsTick((t) => t + 1),
+  });
   const selectedTask = instanceTasks.find((t) => t.id === selectedTaskId) ?? null;
   const openTaskKeys = new Set(instanceTasks.map((t) => t.taskDefinitionKey));
   /** "Taak openen" in the Documenten panel: select that task and bring its panel into view. */
@@ -314,6 +326,13 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
   const budget = mock?.budget ?? (docs?.variables?.confirmedBudget as string) ?? '—';
   const milestone = mock?.milestone ?? waiting?.milestone ?? 'Lopende processtap';
   const startYear = mock?.startYear ?? new Date().getFullYear();
+  // The project's case folder in eDOCS. The documents read resolves it for
+  // every phase: the instance's own, an earlier phase's, or an eDOCS search.
+  const zaakmapId = isLive && docs ? (docs.edocsWorkspaceId ?? null) : undefined;
+  const zaakmapNaam =
+    typeof docs?.variables?.edocsWorkspaceName === 'string'
+      ? docs.variables.edocsWorkspaceName
+      : null;
 
   const stepClass = (code: string) => {
     const idx = RIP_PHASES.findIndex((p) => p.code === code);
@@ -370,6 +389,21 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
         <div>
           <dt>Startjaar</dt>
           <dd className="mono">{startYear}</dd>
+        </div>
+        <div>
+          <dt>Zaakmap eDOCS</dt>
+          {zaakmapId === undefined ? (
+            <dd className="mono">—</dd>
+          ) : zaakmapId === null ? (
+            <dd>Nog niet aangemaakt</dd>
+          ) : zaakmapId.startsWith('stub-') ? (
+            <dd>Gesimuleerd (eDOCS stub)</dd>
+          ) : (
+            <dd className="mono">
+              {zaakmapId}
+              {zaakmapNaam && <span className="sub">{zaakmapNaam}</span>}
+            </dd>
+          )}
         </div>
       </div>
 
@@ -433,6 +467,14 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
             Het processtappen-model voor deze fase is nog niet gemodelleerd, of kon niet worden
             opgehaald. Probeer het later opnieuw.
           </p>
+        </div>
+      )}
+
+      {automatic.busy.length > 0 && (
+        <div className="v2-taken-msg" role="status">
+          {automatic.timedOut
+            ? `${automatic.busy.join(', ')} duurt langer dan verwacht. Vernieuw de pagina later om de voortgang te zien.`
+            : `Automatische stap bezig: ${automatic.busy.join(', ')}. De pagina werkt zichzelf bij.`}
         </div>
       )}
 

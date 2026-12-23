@@ -354,6 +354,10 @@
         "description": "Infrastructure employee role assigned via HR onboarding DMN"
       },
       {
+        "name": "infra-zaakmap-beheer",
+        "description": "Infra-board: may change the eDOCS case folder template that new RIP projects start from"
+      },
+      {
         "name": "rip-aandrager",
         "description": "RIP Fase 1 (R2.1) — aandrager/indiener: levert het projectplan en intakeformulier aan"
       },
@@ -1056,6 +1060,7 @@
         "caseworker",
         "infra-projectteam",
         "infra-medewerker",
+        "infra-zaakmap-beheer",
         "rip-aandrager",
         "rip-projectleider",
         "rip-ao",

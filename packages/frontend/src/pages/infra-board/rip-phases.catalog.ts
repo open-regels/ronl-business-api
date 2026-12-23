@@ -487,7 +487,8 @@ export const RIP_DEPLOY_META: Record<
   gedeployed: {
     label: 'Gedeployed',
     short: 'LIVE',
-    color: '#3fa535',
+    // The dark green: as text on white, the brand green has a contrast of 3.16.
+    color: 'var(--rba-ok-ink)',
     can: true,
     note: 'Procesmodel gedeployed op deze Operaton-omgeving.',
   },

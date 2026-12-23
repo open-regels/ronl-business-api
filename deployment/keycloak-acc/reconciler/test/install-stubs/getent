@@ -1,0 +1,5 @@
+#!/bin/sh
+# Test stub for `getent`, used by install.bats: the user exists once useradd ran.
+printf 'getent %s\n' "$*" >>"$STUB_DIR/calls.log"
+[ -e "$STUB_DIR/user_exists" ] || exit 2
+echo "keycloak-acc:x:999:999::/var/lib/keycloak-acc:/usr/sbin/nologin"

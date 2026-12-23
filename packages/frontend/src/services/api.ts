@@ -11,6 +11,10 @@ import type {
   ActivityHistoryItem,
   PhaseSwimlaneModel,
   ProcessLineage,
+  ZaakmapKeuze,
+  ZaakmapProject,
+  ZaakmapSjabloonHuidig,
+  ZaakmapStructuur,
   CitizenServiceId,
 } from '@ronl/shared';
 import type { DocumentLink, InstanceDocumentsData, WorkspaceItem } from './rip-documents.types';
@@ -469,6 +473,65 @@ export const businessApi = {
         contentBase64,
       });
       return response.data;
+    },
+
+    /** The case folder template: the current version, or the one asked for. */
+    zaakmapSjabloon: async (versie?: number): Promise<ApiResponse<ZaakmapSjabloonHuidig>> => {
+      try {
+        const pad = versie === undefined ? '' : `/versies/${versie}`;
+        const response = await api.get(`/rip/zaakmap-sjabloon${pad}`);
+        return response.data;
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.data) {
+          return error.response.data as ApiResponse<ZaakmapSjabloonHuidig>;
+        }
+        throw error;
+      }
+    },
+
+    /** Records a project's choice, before R2.1 starts. A refused structure names its `item`. */
+    kiesZaakmap: async (
+      projectNummer: string,
+      keuze: { keuze: ZaakmapKeuze; structuur?: ZaakmapStructuur; bestaandId?: string }
+    ): Promise<ApiResponse<ZaakmapProject> & { item?: string }> => {
+      try {
+        const response = await api.put(`/rip/zaakmap/${encodeURIComponent(projectNummer)}`, keuze);
+        return response.data;
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.data) {
+          return error.response.data as ApiResponse<ZaakmapProject> & { item?: string };
+        }
+        throw error;
+      }
+    },
+
+    /** What a project chose, and the case folder that came of it. */
+    zaakmapProject: async (projectNummer: string): Promise<ApiResponse<ZaakmapProject>> => {
+      try {
+        const response = await api.get(`/rip/zaakmap/${encodeURIComponent(projectNummer)}`);
+        return response.data;
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.data) {
+          return error.response.data as ApiResponse<ZaakmapProject>;
+        }
+        throw error;
+      }
+    },
+
+    /** Saves the version after `basisVersie`. A refused structure names its `item`. */
+    bewaarZaakmapSjabloon: async (
+      structuur: ZaakmapStructuur,
+      basisVersie: number
+    ): Promise<ApiResponse<ZaakmapSjabloonHuidig> & { item?: string }> => {
+      try {
+        const response = await api.post('/rip/zaakmap-sjabloon', { structuur, basisVersie });
+        return response.data;
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.data) {
+          return error.response.data as ApiResponse<ZaakmapSjabloonHuidig> & { item?: string };
+        }
+        throw error;
+      }
     },
 
     deploymentStatus: async (): Promise<ApiResponse<{ deployedKeys: string[] }>> => {
