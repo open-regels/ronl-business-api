@@ -181,6 +181,23 @@ fields, and the `3.9.2` entry for a worked example.
    the commit body at the **same technical depth** the body already has —
    this is a developer-facing changelog, not marketing copy. Strip any
    `Co-Authored-By` / `Claude-Session` trailer lines; never surface them.
+
+   **Name no ACC or PROD host in the entry.** `changelog-data.ts` is compiled
+   into the frontend bundle, and the frontend image build refuses a bundle
+   that contains any host on the `--forbid` list in
+   `packages/frontend/Dockerfile` (only `config.js` may name an address). The
+   match is on substrings, so `acc.keycloak.open-regels.nl` trips
+   `keycloak.open-regels.nl` too. Describe the thing instead ("the ACC
+   Keycloak site block"). Before showing the draft, search it for
+   `open-regels.nl` and compare every hit against that list; read the list
+   from the Dockerfile rather than from memory or from here.
+
+   v2026.12.4 named `acc.keycloak.open-regels.nl` in the text for #584. Format,
+   lint, type-check and `npm test` were all clean, because none of them builds
+   the image; the release pull request (#598) failed on E2E, the ACC frontend
+   deploy and the container image build, and needed a fix commit (`79ec7ee`)
+   before it could merge.
+
 4. Set `version` to the next CalVer string computed per "Versioning" above.
    Determine `scope` the same way step 2 below does (diff the touched
    packages). Set `status: 'Upcoming'` — bump-release flips it to `Released`
@@ -339,17 +356,35 @@ but set root to the **highest** of the versions released, regardless of which
 entry you processed first — root always tracks the latest overall release,
 not "whichever ran last."
 
-### 5. Reconcile the root endpoint map
+### 5. Check the root endpoint map
 
-- Read `packages/backend/src/index.ts`
-- Collect every `app.use('/v1/...',` call (the mounted path is the key)
-- Compare against the `endpoints` object in the root `app.get('/')` handler
-- Add any missing routes; remove any stale ones
-- Use camelCase keys that describe the domain, not the path
-  (e.g. `curator` for `/v1/pa`, `mediaAggregator` for `/v1/media-aggregator`)
-- Do not list `/v1/health` separately if it is already present — keep it
-- Skip this step if scope does **not** include `'backend'` (no backend routes
-  could have changed)
+There is nothing to reconcile by hand. Since #200,
+`packages/backend/src/routes/registry.ts` is the single list of `/v1` routes:
+`index.ts` mounts from it, the banner at `/` advertises `advertisedEndpoints`,
+which is derived from it, and the OpenAPI coverage test checks the contract
+against it. A route can no longer be advertised without being mounted, and
+`npm test` (step 6) covers the rest.
+
+What is left is one question, and only when scope includes `'backend'`: does
+a route added in this release's range have an `advertiseAs` key if it should
+appear in the banner? `advertiseAs` is optional, so a mounted route without it
+is served but not listed. Check with:
+
+```bash
+git diff "$PREV"..HEAD -- packages/backend/src/routes/registry.ts
+```
+
+A new entry without `advertiseAs` is either deliberate (a callback, an
+internal route) or an omission; ask rather than add one. Keys are camelCase
+names of the domain, not the path (`curator` for `/v1/pa`,
+`mediaAggregator` for `/v1/media-aggregator`). Report the outcome in step 7
+either way.
+
+Until v2026.12.4 this step still described the old layout: read
+`index.ts`, collect every `app.use('/v1/...'` call and compare it with an
+`endpoints` object in an `app.get('/')` handler. Neither exists any more, so
+a literal run found zero routes on both sides and could have reported the
+map as in sync without comparing anything.
 
 ### Regenerate the release SBOM
 
@@ -495,7 +530,8 @@ State:
   (with their lagging version). Always name `packages/shared` and
   `packages/pa-cockpit` either way: neither has a scope tag, so they are the
   two a report can omit without anything looking wrong
-- Any endpoint keys that were added or removed
+- The outcome of step 5: no new registry entry, or each new one and whether it
+  carries `advertiseAs`
 - If scope was inferred or a cross-check mismatch was found, say so
 - For a new-format entry: how many commits it covers
 - That `npm run format`, `npm run lint` and `npm test` are clean, with the
