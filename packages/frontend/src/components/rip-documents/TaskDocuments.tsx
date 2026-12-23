@@ -11,6 +11,7 @@ import type { Task } from '@ronl/shared';
 import { businessApi } from '../../services/api';
 import { useInstanceDocuments } from '../../services/infra.api';
 import type {
+  DocumentLink,
   InstanceDocument,
   KredietCheck,
   MissingItem,
@@ -76,6 +77,16 @@ function readAsBase64(file: File): Promise<string> {
   });
 }
 
+/** The line after an upload: the eDOCS number and where the file was filed. */
+function uploadedText(filename: string, link: DocumentLink | undefined): string {
+  if (!link) return `${filename} is geüpload.`;
+  const nr = link.documentNumber;
+  if (link.inWorkspace === false) {
+    return `${filename} is geüpload naar eDOCS (${nr}), nog niet in de projectmap.`;
+  }
+  return `${filename} is geüpload (${nr}) en opgeborgen in ${link.folderName ?? 'de projectmap'}.`;
+}
+
 export default function TaskDocuments({ task, formData, serverMissing, onState }: Props) {
   const instanceId = task.processInstanceId;
   const { data, loading, error, reload } = useInstanceDocuments(instanceId);
@@ -93,6 +104,8 @@ export default function TaskDocuments({ task, formData, serverMissing, onState }
   const [noWorkspace, setNoWorkspace] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  /** What the last upload is doing, or where it went, shown under its document. */
+  const [uploadNote, setUploadNote] = useState<{ slug: string; text: string } | null>(null);
   const [figures, setFigures] = useState<Record<string, Record<string, string>>>({});
   const [krediet, setKrediet] = useState('');
   const [choice, setChoice] = useState<'binnen' | 'buiten' | null>(null);
@@ -222,14 +235,18 @@ export default function TaskDocuments({ task, formData, serverMissing, onState }
       return;
     }
     setBusy(doc.slug);
+    // Filing into the case folder can take several seconds in eDOCS.
+    setUploadNote({ slug: doc.slug, text: 'Bezig met uploaden naar eDOCS… Dit kan even duren.' });
     try {
       const base64 = await readAsBase64(file);
-      await businessApi.rip.uploadDocument(instanceId, doc.slug, file.name, base64);
+      const res = await businessApi.rip.uploadDocument(instanceId, doc.slug, file.name, base64);
+      setUploadNote({ slug: doc.slug, text: uploadedText(file.name, res?.data?.link) });
       reload();
       // The projectmap changed too (an upload is filed into it): read it again.
       setWorkspaceTick((t) => t + 1);
     } catch (err) {
       const body = (err as { response?: { data?: unknown } })?.response?.data;
+      setUploadNote(null);
       setActionError(documentErrorText(body, 'Uploaden mislukt.', problemMessage));
     } finally {
       setBusy(null);
@@ -359,6 +376,11 @@ export default function TaskDocuments({ task, formData, serverMissing, onState }
                     ? 'Komt in de projectmap met het projectnummer.'
                     : 'Komt in eDOCS met het projectnummer, nog niet in de projectmap.'}
                 </span>
+                {uploadNote?.slug === d.slug && (
+                  <p className="ripdoc-status" role="status">
+                    {uploadNote.text}
+                  </p>
+                )}
               </div>
             )}
 

@@ -11,8 +11,11 @@ jest.mock('@services/operaton.service', () => ({
     setProcessVariables: jest.fn(),
   },
 }));
-jest.mock('@utils/logger', () => ({
-  createLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
+jest.mock('@utils/logger', () => ({ createLogger: () => mockLog }));
+jest.mock('@/infra-zaakmap/zaakmap.db', () => ({
+  leesProject: jest.fn().mockResolvedValue(null),
+  huidigSjabloon: jest.fn().mockResolvedValue(null),
 }));
 jest.mock('@utils/config', () => ({
   config: {
@@ -26,6 +29,7 @@ jest.mock('@utils/config', () => ({
 }));
 
 import { operatonService } from '@services/operaton.service';
+import { huidigSjabloon, leesProject } from '@/infra-zaakmap/zaakmap.db';
 import type { EdocsService } from '@services/edocs.service';
 import { config } from '@utils/config';
 import {
@@ -758,6 +762,7 @@ describe('uploadDocument — filing into the projectmap by reference', () => {
     const result = await uploadDocument('pi', 'rip-psu-presentatie', file, PL, e, allow);
     expect(e.addReference).toHaveBeenCalledWith('d', '77', '77');
     expect(result?.link).toMatchObject({ documentNumber: '1', inWorkspace: false });
+    expect(result?.link.folderName).toBeUndefined();
     expect(svc.setProcessVariables).toHaveBeenCalled();
   });
 
@@ -824,5 +829,121 @@ describe('listInstanceDocuments — prefill from earlier phases', () => {
     expect(failed.documents.find((d) => d.slug === 'rip-projectraming-do')?.prefill).toBeNull();
     svc.getProjectVariables.mockRejectedValue('socket hang up');
     await expect(listInstanceDocuments('pi-24', null)).resolves.toBeDefined();
+  });
+});
+
+describe('uploadDocument — filing into the subfolder of the template', () => {
+  const file = { filename: 'PSU.pptx', contentBase64: Buffer.from('pptx').toString('base64') };
+  const project = leesProject as jest.Mock;
+  const sjabloon = huidigSjabloon as jest.Mock;
+  // The PSU presentation (eDOCS template 3325975) belongs in 10 → 10-010.
+  const structuur = (map: string | null = 'c') => ({
+    mappen: [
+      { id: 'r', parent: null, code: '', naam: 'Zaakmap' },
+      { id: 'a', parent: 'r', code: '10', naam: 'Projectmanagement' },
+      { id: 'c', parent: 'a', code: '10-010', naam: 'PSU' },
+    ],
+    sjablonen: [
+      { edocsNummer: '3325975', naam: 'PSU-presentatie', gebruik: '', map, bron: 'infra' },
+    ],
+  });
+  const folder = (id: string, name: string) => item({ id, name, isFolder: true });
+  let e: FakeEdocs;
+
+  beforeEach(() => {
+    project.mockResolvedValue(null);
+    sjabloon.mockResolvedValue(null);
+    svc.getRipDocumentContext.mockResolvedValue(
+      context(R21, {
+        projectNumber: '25008',
+        projectName: 'N23 Fietspad',
+        edocsWorkspaceName: '25008 N23 Fietspad',
+      })
+    );
+    svc.getOpenTasksOfInstance.mockResolvedValue([
+      { id: 't', taskDefinitionKey: 'Task_UitvoerenPSU', name: 'x' },
+    ]);
+    e = edocs();
+    e.uploadDocument.mockResolvedValue({ documentId: 'd', documentNumber: '1', workspaceId: null });
+    e.listContents.mockImplementation(async (_kind: string, id: string) =>
+      id === '77'
+        ? [
+            item({ id: 'doc', name: '25008-10 los document' }),
+            folder('81', '23108-10 Projectmanagement'),
+          ]
+        : id === '81'
+          ? [folder('90', '23108-10-0100 Anders'), folder('91', '25008-10-010 PSU')]
+          : []
+    );
+  });
+
+  it("files into the subfolder of the project's structure, found by code level by level", async () => {
+    project.mockResolvedValue({ structuur: structuur() });
+    const result = await uploadDocument('pi', 'rip-psu-presentatie', file, PL, e, allow);
+    expect(project).toHaveBeenCalledWith('flevoland', '25008');
+    expect(sjabloon).not.toHaveBeenCalled();
+    expect(e.listContents.mock.calls).toEqual([
+      ['folder', '77'],
+      ['folder', '81'],
+    ]);
+    expect(e.addReference).toHaveBeenCalledWith('d', '91', '25008-10-010 PSU');
+    expect(result?.link).toMatchObject({ inWorkspace: true, folderName: '25008-10-010 PSU' });
+    expect(mockLog.info).toHaveBeenCalledWith(
+      'Document uploaded and filed',
+      expect.objectContaining({
+        documentNumber: '1',
+        folderId: '91',
+        uploadMs: expect.any(Number),
+        lookupMs: expect.any(Number),
+        referenceMs: expect.any(Number),
+      })
+    );
+  });
+
+  it("uses the tenant's current template for a project without its own structure", async () => {
+    project.mockResolvedValue({ structuur: null });
+    sjabloon.mockResolvedValue({ structuur: structuur() });
+    await uploadDocument('pi', 'rip-psu-presentatie', file, PL, e, allow);
+    expect(sjabloon).toHaveBeenCalledWith('flevoland');
+    expect(e.addReference).toHaveBeenCalledWith('d', '91', '25008-10-010 PSU');
+  });
+
+  it('files at the top level, and logs why, when no subfolder is found', async () => {
+    // No template folder.
+    project.mockResolvedValue({ structuur: structuur(null) });
+    await uploadDocument('pi', 'rip-psu-presentatie', file, PL, e, allow);
+    expect(e.listContents).not.toHaveBeenCalled();
+    expect(e.addReference).toHaveBeenLastCalledWith('d', '77', '25008 N23 Fietspad');
+    expect(mockLog.info).toHaveBeenCalledWith(
+      'No subfolder for this template in the structure; filed at the top level',
+      expect.objectContaining({ format: '3325975' })
+    );
+
+    // The case folder lacks the subfolder.
+    project.mockResolvedValue({ structuur: structuur() });
+    e.listContents.mockResolvedValue([]);
+    await uploadDocument('pi', 'rip-psu-presentatie', file, PL, e, allow);
+    expect(e.addReference).toHaveBeenLastCalledWith('d', '77', '25008 N23 Fietspad');
+    expect(mockLog.info).toHaveBeenCalledWith(
+      'Subfolder not found in the case folder; filed at the top level',
+      expect.objectContaining({ code: '10', workspaceId: '77' })
+    );
+
+    // eDOCS fails while looking.
+    e.listContents.mockRejectedValue(new Error('403'));
+    const result = await uploadDocument('pi', 'rip-psu-presentatie', file, PL, e, allow);
+    expect(e.addReference).toHaveBeenLastCalledWith('d', '77', '25008 N23 Fietspad');
+    expect(result?.link).toMatchObject({ inWorkspace: true, folderName: '25008 N23 Fietspad' });
+    expect(mockLog.warn).toHaveBeenLastCalledWith(
+      'Could not look for the subfolder; filed at the top level',
+      expect.objectContaining({ error: '403' })
+    );
+  });
+
+  it('does not look without a tenant or project number', async () => {
+    svc.getRipDocumentContext.mockResolvedValue(context(R21, { municipality: '' }));
+    await uploadDocument('pi', 'rip-psu-presentatie', file, PL, e, allow);
+    expect(project).not.toHaveBeenCalled();
+    expect(e.addReference).toHaveBeenCalledWith('d', '77', '77');
   });
 });

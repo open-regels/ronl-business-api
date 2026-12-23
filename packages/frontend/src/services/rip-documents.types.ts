@@ -80,6 +80,8 @@ export interface DocumentLink {
   linkedBy: string;
   uploadedVia?: 'ronl';
   inWorkspace?: boolean;
+  /** The eDOCS folder an upload was filed into: a subfolder, or the case folder. */
+  folderName?: string;
   map?: boolean;
 }
 
