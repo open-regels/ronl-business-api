@@ -325,6 +325,13 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
   const budget = mock?.budget ?? (docs?.variables?.confirmedBudget as string) ?? '—';
   const milestone = mock?.milestone ?? waiting?.milestone ?? 'Lopende processtap';
   const startYear = mock?.startYear ?? new Date().getFullYear();
+  // The project's case folder in eDOCS. The documents read resolves it for
+  // every phase: the instance's own, an earlier phase's, or an eDOCS search.
+  const zaakmapId = isLive && docs ? (docs.edocsWorkspaceId ?? null) : undefined;
+  const zaakmapNaam =
+    typeof docs?.variables?.edocsWorkspaceName === 'string'
+      ? docs.variables.edocsWorkspaceName
+      : null;
 
   const stepClass = (code: string) => {
     const idx = RIP_PHASES.findIndex((p) => p.code === code);
@@ -381,6 +388,21 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
         <div>
           <dt>Startjaar</dt>
           <dd className="mono">{startYear}</dd>
+        </div>
+        <div>
+          <dt>Zaakmap eDOCS</dt>
+          {zaakmapId === undefined ? (
+            <dd className="mono">—</dd>
+          ) : zaakmapId === null ? (
+            <dd>Nog niet aangemaakt</dd>
+          ) : zaakmapId.startsWith('stub-') ? (
+            <dd>Gesimuleerd (eDOCS stub)</dd>
+          ) : (
+            <dd className="mono">
+              {zaakmapId}
+              {zaakmapNaam && <span className="sub">{zaakmapNaam}</span>}
+            </dd>
+          )}
         </div>
       </div>
 
