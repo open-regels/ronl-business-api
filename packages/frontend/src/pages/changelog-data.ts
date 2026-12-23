@@ -112,6 +112,318 @@ export const changelog: Changelog = {
   versions: [
     {
       format: 'commits',
+      version: '2026.12.4',
+      status: 'Released',
+      date: '23 dec 2026',
+      scope: ['frontend', 'backend', 'pa-demo', 'ci'],
+      commits: [
+        {
+          sha: 'b98d4da',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'Infra-board header shows the new case folder without a refresh (#595)',
+          details: [
+            'The Zaakmap eDOCS cell kept saying "Nog niet aangemaakt" after R2.1 had created the case folder, although the page had followed the automatic steps. The page reads the instance documents twice, for the header and for the Documenten panel, and only the panel\'s read used the refresh key that is bumped when the automatic steps finish. The header now uses the same key.',
+          ],
+        },
+        {
+          sha: 'a577df7',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Uploaded documents are filed into the subfolder of their template (#594)',
+          details: [
+            'An upload on a RIP task now goes into the subfolder of the case folder its eDOCS template is linked to, instead of the top level: a PSU-presentatie (template 3325975) lands in "<number>-11 Projectplan - PSU - PvA". The template is looked up in the project\'s stored structure, or the tenant\'s current template, which gives a path of folder codes; RBA walks the case folder level by level and matches each subfolder on its code, not its name, because in 28103 48 of the 100 subfolder names start with 23108.',
+            'Without a matching folder, or when eDOCS fails while looking, the document is filed at the top level as before and the log says why; the upload never fails on this. The upload panel says "Bezig met uploaden naar eDOCS… Dit kan even duren." while it runs, and afterwards which folder the file went into; the upload response carries it as folderName. The backend logs the time of the upload, the lookup and the reference call ("Document uploaded and filed"): a 360 KB upload took 10 s, of which 0.6 s was the upload.',
+          ],
+        },
+        {
+          sha: '176f1e4',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Infra-board project page shows the eDOCS case folder (#592)',
+          details: [
+            'The project page header has a new cell, Zaakmap eDOCS, with the case folder number and, where the instance has it, its name. Before R2.1 has made or found one it says "Nog niet aangemaakt", in eDOCS stub mode "Gesimuleerd (eDOCS stub)", and mock projects show a dash. The value comes from the instance documents the page already read; no backend change.',
+          ],
+        },
+        {
+          sha: 'e09263e',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Infra-board project page follows automatic steps (#591)',
+          details: [
+            'After a task is completed, the page keeps up with the automatic steps that follow, such as "Aanmaken projectmap eDOCS": it says "Automatische stap bezig: … De pagina werkt zichzelf bij." and reads the history and open tasks again every 3 seconds, so the diagram moves on and the next task appears without a refresh. Before, it read the history once, usually before the worker had picked the step up.',
+            'It waits at most 3 minutes per step, then says the step takes longer than expected. It also reads again when the browser window gets focus. Mock projects are not affected.',
+          ],
+        },
+        {
+          sha: '3c1007f',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: "R2.1 can create a project's case folder in eDOCS (#589)",
+          details: [
+            'When a project starts R2.1 with a new case folder and eDOCS has none, RBA creates it from the structure chosen at the start: "<number> <name>" and every subfolder "<number>-<code> <name>", with the profile of the existing Infra case folders. Each subfolder is created and then placed; the first level uses form ZAAKMAP_STANDAARD and deeper levels ZAAKMAP_SUBZAAKMAP, because eDOCS unlinks a ZAAKMAP_STANDAARD folder inside another one about a minute after it is placed.',
+            'The case folder is recorded on the project as soon as it exists; if creation stops halfway, R2.1 goes on and the next run continues in the same folder. The step never holds a project up, and asks Operaton for a ten-minute lock instead of one. The start form says whether a missing case folder will be created, and the project status has a new value, "aanmaken".',
+            'New settings: EDOCS_CASE_FOLDER_CREATE_ENABLED (off by default; nothing changes without it) and EDOCS_CASE_FOLDER_DEPARTMENT (default B29 INFRA PROJ). Turning it on needs an eDOCS account that may create folders; on ACC and PROD this waits for eDOCS there (#590).',
+          ],
+        },
+        {
+          sha: 'd4aa55c',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'Keycloak ACC reconciler verifies the issuer as Caddy asks for it (#588)',
+          details: [
+            "Keycloak names an http:// issuer to a request without X-Forwarded-Proto, as the reconciler's check straight to 127.0.0.1:8081 was, so the first run on the VM marked a good takeover failed. The check now sends X-Forwarded-Proto: https, as Caddy does. The runbook notes that journalctl needs sudo for the service's log.",
+          ],
+        },
+        {
+          sha: '4b495be',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'keycloak-acc-status judges a pull request on its tests, not the live VM (#587)',
+          details: [
+            'On a pull request the live status says nothing about the change, so the final step no longer fails the job there. The live result stays in the step summary; scheduled and manual runs still fail on a finding.',
+          ],
+        },
+        {
+          sha: 'd39962b',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'Keycloak ACC reconciler fixes from the final review (#587)',
+          details: [
+            "The public status carries only the reconciler's own messages; command output goes to the journal and .env values are redacted. A running release that turns unhealthy is re-applied, never rolled back or held. Images are pulled before the dump, and a failed pull changes nothing; after a failure with an image change, other images are refused until a release is adopted. retry and adopt wait for a busy run.",
+          ],
+        },
+        {
+          sha: 'b38985f',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: "The Keycloak ACC reconciler's public status is checked daily (#587)",
+          details: [
+            "scripts/check-keycloak-acc-status.mjs reads deploy-status.json and fails on a state other than running, a stale status, a running release other than the one acc defines past a 30-minute grace period, a running image digest that is missing or not the pinned one, and an installed reconciler other than acc's. keycloak-acc-status.yml runs it daily and keeps one tracking issue.",
+          ],
+        },
+        {
+          sha: '4dbf00b',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: "Keycloak ACC serves the reconciler's status; its tests run in CI (#587)",
+          details: [
+            'The site file serves /deploy-status.json with Cache-Control no-store. keycloak-acc-site.yml gets a job that runs shellcheck and the bats tests of the reconciler on pull requests and pushes. SECURITY-PIPELINE.md records the two new checkouts and the bats-core ref.',
+          ],
+        },
+        {
+          sha: '6b3872c',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Systemd units and install script for the Keycloak ACC reconciler (#587)',
+          details: [
+            'install.sh, run once with sudo, creates the keycloak-acc system user in the docker group, hands it /opt/keycloak-acc with .env kept 0600 and backups 0700, creates the status directory Caddy serves, installs the reconciler and its units, and enables the timer (every 2 minutes).',
+          ],
+        },
+        {
+          sha: 'dfad441',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject:
+            'Keycloak ACC reconciler: safe restore, hold on a migration risk, retry and adopt (#587)',
+          details: [
+            'A failed deploy restores the previous release only when the Keycloak image is identical and the PostgreSQL major is the same; otherwise it restores nothing and writes the hold file, naming the dump. retry takes a release off the failed list; adopt records a release brought up by hand after checking it is healthy.',
+          ],
+        },
+        {
+          sha: 'a17e0f7',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject:
+            'Keycloak ACC reconciler: theme without restart, dump before every restart (#587)',
+          details: [
+            'Under start-dev a theme-only change swaps the theme and restarts nothing. Any other change takes a pg_dump first (mode 0600, newest five kept) and deploys nothing when the dump fails or is empty.',
+          ],
+        },
+        {
+          sha: '60aa9db',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'ACC Keycloak is deployed by a pull-model reconciler (#587)',
+          details: [
+            'A release is the content of deployment/keycloak-acc/compose.yml and keycloak-themes/ronl, so a merge that changes neither changes nothing on vm-cprmv-acc. A run fetches acc, honours the hold file and the lock, deploys, verifies the issuer, and writes a public status with the running image digests. This replaces the hand deploy of ACC Keycloak (#196).',
+          ],
+        },
+        {
+          sha: '4dd66a8',
+          author: 'Steven Gort',
+          type: 'chore',
+          subject: "The old VM's ACC Keycloak is removed (#584)",
+          details: [
+            "ACC Keycloak moved to vm-cprmv-acc on 22 December 2026. The acc.keycloak.open-regels.nl block leaves the old VM's Caddyfile, deployment/vm/keycloak/acc/ goes, and deployment/vm/README.md now covers PROD only, pointing ACC to deployment/keycloak-acc/README.md.",
+          ],
+        },
+        {
+          sha: '5b84f6a',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'ACC Keycloak sends each security header once (#583)',
+          details: [
+            "Keycloak sends its own HSTS, X-Frame-Options, X-Content-Type-Options, X-XSS-Protection and Referrer-Policy, so the site sent each twice. Caddy now strips Keycloak's copies and sets Referrer-Policy to no-referrer, which keeps what browsers applied. The runbook gets the corrections from the cut-over.",
+          ],
+        },
+        {
+          sha: '72fda2d',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject:
+            'Keycloak ACC: the CPRMV check fails when it should, the admin token is renewed (#582)',
+          details: [
+            "The workflow's validation step piped into tee without pipefail, so a broken CPRMV reported green; it now runs with shell: bash and a test runs that step as GitHub would. The realm comparison signs in again and retries once on a 401, since a master realm token lives 60 seconds. The runbook keeps the database dump in owner-only home directories, never in /tmp.",
+          ],
+        },
+        {
+          sha: '580c5d3',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: "Keycloak ACC's site file is checked against CPRMV's acc Caddy (#582)",
+          details: [
+            "The workflow validates keycloak-acc.caddy with CPRMV's acc Caddyfile and pinned Caddy image: no allowlist and a valid one must pass, an invalid entry must fail. It runs on pull requests and pushes that touch the files, and daily, because CPRMV can change underneath an unchanged file; a failing daily run opens a tracking issue.",
+          ],
+        },
+        {
+          sha: 'b7b32b9',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Keycloak ACC Caddy site file with a fail-closed admin gate (#582)',
+          details: [
+            "keycloak-acc.caddy is the site block CPRMV's Caddy loads on vm-cprmv-acc. It serves security.txt, gates the admin console, admin API and master realm on an allowlist file, refuses ; path parameters that would bypass the gate, sets the Keycloak security headers and proxies to Keycloak. A missing or empty allowlist gives 403 to everyone (#551). A harness runs the file over HTTPS in front of a real Keycloak 23.",
+          ],
+        },
+        {
+          sha: 'b0108ed',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Compose project for ACC Keycloak on vm-cprmv-acc (#582)',
+          details: [
+            "deployment/keycloak-acc/compose.yml runs ACC Keycloak and its PostgreSQL behind CPRMV's Caddy, behaving as the old VM's compose did: the Keycloak image pinned to the same digest, the database password from .env, no realm import, 127.0.0.1:8081 published for checks over a tunnel.",
+          ],
+        },
+        {
+          sha: '96d96c8',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Script to compare realm ronl on two Keycloak instances (#582)',
+          details: [
+            'keycloak-compare-realms.sh diffs the signing keys, the realm (identity providers and their mappers) and the users of realm ronl on two instances. Exit 0 means no differences, 1 differences, 2 a side could not be read, so a wrong password or an unreachable host is never reported as equal. It was the check before DNS moved ACC Keycloak.',
+          ],
+        },
+        {
+          sha: '3559a71',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'getUser() no longer logs the token or the BSN (#581)',
+          details: [
+            "getUser() logged the whole decoded token and the roles to the browser console. Since #464 the token carries a bsn claim, so a citizen's service number reached the console, and the production build keeps console calls. The four calls are removed, and a test fails if any console method is called (#477).",
+          ],
+        },
+        {
+          sha: 'f747a1e',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'The backend accepts only access tokens as bearer tokens (#580)',
+          details: [
+            "The accepted audience, ronl-business-api, is also the frontend's client ID, so an ID token issued to it passed the signature, issuer and audience checks. The backend now requires typ Bearer, as the Linked Data Explorer does; an ID token, a refresh token or a token without typ gets 401 INVALID_TOKEN, also through optionalJwtMiddleware (#482).",
+          ],
+        },
+        {
+          sha: '1d46741',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'The Entra provider is hidden with the key Keycloak 23 reads (#579)',
+          details: [
+            "keycloak-entra-idp.json set hideOnLogin, which Keycloak 23 does not read, so a rerun of keycloak-add-entra-idp.sh showed the provider on the login form. It now sets hideOnLoginPage, checked by a test of the script's --dry-run in CI. The login theme wraps each provider link in a list item, so the list passes axe's list rule (#497).",
+          ],
+        },
+        {
+          sha: 'e59e123',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'A project chooses its eDOCS case folder at the start of R2.1 (#577)',
+          details: [
+            'The R2.1 start form has a new block, "Zaakmap in eDOCS": the case folder template, a copy changed for that project only, or an existing eDOCS folder by number. The choice is recorded before the process starts; the process gets the new variable zaakmapKeuze. "Aanmaken projectmap eDOCS" follows that choice, and still never holds a project up. Running projects are not affected.',
+            'The green "Gedeployed" label of a phase is darker, for WCAG AA contrast.',
+          ],
+        },
+        {
+          sha: '4ad4b81',
+          author: 'Steven Gort',
+          type: 'fix',
+          subject: 'Phases that are not deployed are readable in the Beheer menu (#576)',
+          details: [
+            "Their text had a contrast of 2.6 to 3.4, below WCAG AA's 4.5. They now have readable grey text and an outlined count instead of a filled one.",
+          ],
+        },
+        {
+          sha: '35e8f8c',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Infra can edit the eDOCS case folder template (#576)',
+          details: [
+            'The Infra-board has a new page, Beheer > Zaakmap-sjabloon: the default case folder of RIP projects as a branch diagram, with the eDOCS templates in the folders their documents are filed in. People with the role infra-zaakmap-beheer can add, rename and delete folders and link, move, change and delete templates; the rest of the team can look. Saving makes a new version for projects that start later. "Terugzetten naar 28103" brings back the first version; "Bekijk als R2.1-start" previews a project\'s case folder.',
+          ],
+        },
+        {
+          sha: 'ef77904',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'API for the Infra case folder template and project choice (#575)',
+          details: [
+            "The Infra-board can read and save the default case folder, and record per project whether it uses the template, an adjusted copy or an existing eDOCS folder. Saving needs the new realm role infra-zaakmap-beheer; a broken structure is refused with the folder or template that is wrong, and two people cannot overwrite each other's version. A project's choice is final once it has its case folder.",
+            'After deploy: PROD needs the realm role infra-zaakmap-beheer (ACC has it). Create it with scripts/keycloak-add-rip-roles.sh (ROLE_PREFIX=infra-zaakmap-) and give it to the people who maintain the template.',
+          ],
+        },
+        {
+          sha: '95533e2',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'The Infra case folder template is stored with versions (#575)',
+          details: [
+            'Each tenant has numbered versions of the template; Flevoland starts with version 1, taken from case folder 28103. Each project keeps its own copy of the structure, so a later version never changes a running project. Two tables are created at start-up: infra_zaakmap_sjabloon_versies and infra_zaakmap_project.',
+          ],
+        },
+        {
+          sha: 'f388e1d',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'RIP projects find their Infra case folder in eDOCS (#574)',
+          details: [
+            'Until now only workspaces were searched, while Infra keeps its projects in ordinary folders. A workspace still wins; otherwise the folder "<number> <name>" that holds the numbered main folders is used, and two that qualify is reported as an error, not guessed.',
+            'eDOCS answers a refusal for missing rights with HTTP 206, which was taken for success; it now counts as a failure, so a document is no longer recorded as filed when it is not.',
+          ],
+        },
+        {
+          sha: '97df64e',
+          author: 'renovate[bot]',
+          type: 'fix',
+          subject: 'axios ^1.22.0 in pa-cockpit (#563)',
+          details: [
+            'Runtime dependency of pa-cockpit, which is compiled into the frontend and the PA demo.',
+          ],
+        },
+        {
+          sha: '75980f6',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: 'concurrently ^10.1.0 (#562)',
+          details: ['Root dev tooling for running the local stack.'],
+        },
+        {
+          sha: '75ba70c',
+          author: 'renovate[bot]',
+          type: 'chore',
+          subject: 'alpine 3.25.0 for the local operaton-init container (#568)',
+          details: ['Local docker-compose only; pinned by digest.'],
+        },
+      ],
+    },
+    {
+      format: 'commits',
       version: '2026.12.3',
       status: 'Released',
       date: '19 dec 2026',
