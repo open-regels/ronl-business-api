@@ -30,6 +30,8 @@ const mockConfig = {
     userId: 'svc-user',
     password: 'secret',
     stubMode: true,
+    caseFolderCreateEnabled: false,
+    caseFolderDepartment: 'B29 INFRA PROJ',
   },
 };
 
@@ -52,6 +54,7 @@ import { ReauthRequiredError, UserTokenUnavailableError } from '@auth/entra-toke
 import {
   attributedDocName,
   EdocsAccessDeniedError,
+  EdocsCaseFolderIncompleteError,
   EdocsWorkspaceCreateError,
   EdocsService,
   EdocsSessionStore,
@@ -1510,6 +1513,177 @@ describe('EdocsService — ensureCaseFolder, live', () => {
     find.mockResolvedValueOnce(null);
     expect(await svc.ensureCaseFolder('P-1', 'Weg', structuur)).toBeNull();
     expect(mockClient.post).not.toHaveBeenCalled();
+  });
+});
+
+/** What the case-folder tests read from a request body. */
+type FolderBody = { DOCNAME: string; _restapi: { form_name: string } } & Array<{ id: string }>;
+
+describe('EdocsService — creating a case folder', () => {
+  // root ─ 10 ─ 10-010
+  //      └ 11
+  const structuur = {
+    mappen: [
+      { id: 'r', parent: null, code: '', naam: '' },
+      { id: 'a', parent: 'r', code: '10', naam: 'Projectmanagement' },
+      { id: 'b', parent: 'r', code: '11', naam: 'Projectplan' },
+      { id: 'c', parent: 'a', code: '10-010', naam: 'Notulen' },
+    ],
+    sjablonen: [],
+  };
+  let svc: EdocsService;
+  let gemaakt: Array<[string, string, string]>;
+  let geplaatst: Array<[string, string]>;
+  let volgende: number;
+  const weigering = { data: { data: { error_list: [{ message: 'niet gemachtigd' }] } } };
+
+  beforeEach(() => {
+    mockConfig.edocs.stubMode = false;
+    mockConfig.edocs.caseFolderCreateEnabled = true;
+    svc = new EdocsService();
+    jest.spyOn(svc, 'findWorkspace').mockResolvedValue(null);
+    gemaakt = [];
+    geplaatst = [];
+    volgende = 100;
+    mockClient.post.mockImplementation(async (url: string, body: { data: FolderBody }) => {
+      if (url === 'connect') return connectResponse;
+      if (url === 'folders') {
+        const id = String(volgende++);
+        gemaakt.push([id, body.data.DOCNAME, body.data._restapi.form_name]);
+        return { data: { data: { id } } };
+      }
+      geplaatst.push([url.split('/')[1], body.data[0].id]);
+      return { data: {} };
+    });
+  });
+  afterEach(() => {
+    mockConfig.edocs.caseFolderCreateEnabled = false;
+  });
+
+  it('makes the case folder, tells its number, then makes and places the subfolders, parents first', async () => {
+    const volgorde: string[] = [];
+    const onRoot = jest.fn(async (id: string) => {
+      volgorde.push(`root ${id} na ${gemaakt.length} map`);
+    });
+    expect(await svc.ensureCaseFolder('P-1', 'Weg', structuur, { onRoot })).toEqual({
+      workspaceId: '100',
+      workspaceName: 'P-1 Weg',
+      created: true,
+      gesimuleerd: false,
+    });
+    expect(volgorde).toEqual(['root 100 na 1 map']);
+    expect(gemaakt).toEqual([
+      ['100', 'P-1 Weg', 'ZAAKMAP_DOSSIER'],
+      ['101', 'P-1-10 Projectmanagement', 'ZAAKMAP_STANDAARD'],
+      ['102', 'P-1-11 Projectplan', 'ZAAKMAP_STANDAARD'],
+      ['103', 'P-1-10-010 Notulen', 'ZAAKMAP_SUBZAAKMAP'],
+    ]);
+    expect(geplaatst).toEqual([
+      ['101', '100'],
+      ['102', '100'],
+      ['103', '101'],
+    ]);
+    const profiel = mockClient.post.mock.calls.find(([url]) => url === 'folders')![1].data;
+    expect(profiel).toMatchObject({
+      APP_ID: 'FOLDER',
+      UV_AFD_NAAM: 'B29 INFRA PROJ',
+      BEVEILIGING_ID: 'ALLE AFDELINGEN',
+      AUTHOR_ID: 'svc-user',
+    });
+  });
+
+  it('makes nothing when eDOCS has the case folder or when creating is off', async () => {
+    (svc.findWorkspace as jest.Mock).mockResolvedValueOnce({
+      workspaceId: '7',
+      workspaceName: 'x',
+    });
+    expect(await svc.ensureCaseFolder('P-1', 'Weg', structuur)).toMatchObject({ created: false });
+    mockConfig.edocs.caseFolderCreateEnabled = false;
+    expect(await svc.ensureCaseFolder('P-1', 'Weg', structuur)).toBeNull();
+    expect(gemaakt).toEqual([]);
+  });
+
+  it('refuses a project number the search could not find it by again', async () => {
+    await expect(svc.ensureCaseFolder('P 1', 'Weg', structuur)).rejects.toThrow(
+      'Projectnummer P 1 kan in eDOCS niet worden teruggevonden.'
+    );
+    expect(gemaakt).toEqual([]);
+  });
+
+  it('passes a refused case folder on as it is: there is nothing to continue', async () => {
+    mockClient.post.mockImplementation(async (url: string) =>
+      url === 'connect' ? connectResponse : weigering
+    );
+    await expect(svc.ensureCaseFolder('P-1', 'Weg', structuur)).rejects.toThrow(
+      'eDOCS refused to create folder P-1 Weg: niet gemachtigd'
+    );
+  });
+
+  it('says how far it got when a subfolder is refused or comes back without a number', async () => {
+    const standaard = mockClient.post.getMockImplementation()!;
+    mockClient.post.mockImplementation(async (url: string, body: { data: FolderBody }) =>
+      url === 'folders/102/references' ? weigering : standaard(url, body)
+    );
+    const fout = await svc.ensureCaseFolder('P-1', 'Weg', structuur).catch((e) => e);
+    expect(fout).toBeInstanceOf(EdocsCaseFolderIncompleteError);
+    expect(fout).toMatchObject({ rootId: '100', gemaakt: 1, totaal: 3 });
+    expect(fout.message).toBe('eDOCS refused to put folder 102 in 100: niet gemachtigd');
+
+    mockClient.post.mockImplementation(async (url: string, body: { data: FolderBody }) =>
+      url === 'folders' && body.data.DOCNAME.startsWith('P-1-11')
+        ? { data: { data: {} } }
+        : standaard(url, body)
+    );
+    const zonderNummer = await svc.ensureCaseFolder('P-1', 'Weg', structuur).catch((e) => e);
+    expect(zonderNummer.message).toBe(
+      'eDOCS created folder P-1-11 Projectplan without returning its number.'
+    );
+    const vreemd = await svc
+      .ensureCaseFolder('P-1', 'Weg', structuur, { rootId: '9' })
+      .catch((e) => e);
+    expect(vreemd).toMatchObject({ rootId: '9', gemaakt: 0 });
+  });
+
+  it('goes on in a case folder stopped halfway, using the subfolders that are there by code', async () => {
+    mockClient.get.mockImplementation(async (url: string) => ({
+      data: {
+        data: {
+          list:
+            url === 'folders/9'
+              ? [
+                  { id: '50', type: 'folders', DOCNAME: 'P-1-10 Andere naam' },
+                  { id: '51', type: 'documents', DOCNAME: 'P-1-11 Projectplan' },
+                  { id: '52', type: 'folders', DOCNAME: 'P-1-100 Iets anders' },
+                ]
+              : [],
+        },
+      },
+    }));
+    const onRoot = jest.fn();
+    expect(
+      await svc.ensureCaseFolder('P-1', 'Weg', structuur, { rootId: '9', onRoot })
+    ).toMatchObject({
+      workspaceId: '9',
+      created: true,
+    });
+    expect(svc.findWorkspace).not.toHaveBeenCalled();
+    expect(onRoot).not.toHaveBeenCalled();
+    expect(gemaakt.map(([, naam]) => naam)).toEqual(['P-1-11 Projectplan', 'P-1-10-010 Notulen']);
+    expect(geplaatst).toEqual([
+      ['100', '9'],
+      ['101', '50'],
+    ]);
+  });
+
+  it('makes only the case folder for a structure without a root, and works without onRoot', async () => {
+    const zonderRoot = {
+      mappen: [{ id: 'a', parent: 'x', code: '10', naam: 'Los' }],
+      sjablonen: [],
+    };
+    expect(await svc.ensureCaseFolder('P-1', 'Weg', zonderRoot)).toMatchObject({
+      workspaceId: '100',
+    });
+    expect(gemaakt).toHaveLength(1);
   });
 });
 

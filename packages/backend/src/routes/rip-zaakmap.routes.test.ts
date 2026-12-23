@@ -15,7 +15,7 @@ jest.mock('@middleware/tenant.middleware', () => ({
   tenantMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
 }));
 jest.mock('@middleware/audit.middleware', () => ({ auditLog: jest.fn() }));
-const mockConfig = { edocs: { stubMode: false } };
+const mockConfig = { edocs: { stubMode: false, caseFolderCreateEnabled: false } };
 jest.mock('@utils/config', () => ({ config: mockConfig }));
 jest.mock('@utils/logger', () => ({
   createLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
@@ -133,11 +133,15 @@ describe('who may use it', () => {
 
   it('says on the current template whether eDOCS is simulated', async () => {
     db.huidigSjabloon.mockResolvedValue(sjabloon);
-    for (const stubMode of [true, false]) {
-      mockConfig.edocs.stubMode = stubMode;
+    for (const [stubMode, create, aanmaken] of [
+      [true, false, true],
+      [false, false, false],
+      [false, true, true],
+    ]) {
+      mockConfig.edocs = { stubMode, caseFolderCreateEnabled: create };
       const res = await request(app).get('/v1/rip/zaakmap-sjabloon');
       expectToMatchOperation(res, 'get', SJABLOON);
-      expect(res.body.data).toEqual({ ...sjabloon, gesimuleerd: stubMode });
+      expect(res.body.data).toEqual({ ...sjabloon, gesimuleerd: stubMode, aanmaken });
     }
   });
 

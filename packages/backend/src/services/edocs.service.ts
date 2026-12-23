@@ -129,6 +129,35 @@ export class EdocsWorkspaceCreateError extends Error {
   }
 }
 
+/**
+ * Creating a case folder stopped halfway: the case folder exists with part of
+ * its subfolders. Another run continues in it (see ensureCaseFolder).
+ */
+export class EdocsCaseFolderIncompleteError extends Error {
+  readonly code = 'EDOCS_CASE_FOLDER_INCOMPLETE';
+  constructor(
+    readonly rootId: string,
+    readonly gemaakt: number,
+    readonly totaal: number,
+    message: string
+  ) {
+    super(message);
+    this.name = 'EdocsCaseFolderIncompleteError';
+  }
+}
+
+/** The profile forms of an Infra case folder and of its subfolders (28103, test library). */
+const CASE_FOLDER_FORM = 'ZAAKMAP_DOSSIER';
+const SUBFOLDER_FORM = 'ZAAKMAP_STANDAARD';
+/**
+ * Folders below the first level. eDOCS unlinks a ZAAKMAP_STANDAARD folder put
+ * in another one about a minute later ("Koppeling verwijderd, aan verkeerde
+ * soort map toegevoegd"); 28103 uses this form from the second level down
+ * (test library, 23 Dec 2026).
+ */
+const NESTED_SUBFOLDER_FORM = 'ZAAKMAP_SUBZAAKMAP';
+const CASE_FOLDER_SECURITY = 'ALLE AFDELINGEN';
+
 interface EdocsSession {
   /** "X-DM-DST=…; X-DM-CSRF-TOKEN=…" */
   cookies: string;
@@ -636,14 +665,21 @@ export class EdocsService {
   }
 
   /**
-   * The project's case folder, for a project with a chosen structure. Null
-   * when eDOCS has none: RBA does not create folders there yet. In stub mode
-   * it is simulated from the structure.
+   * The project's case folder, for a project with a chosen structure: the one
+   * eDOCS has, or else (with EDOCS_CASE_FOLDER_CREATE_ENABLED) one created
+   * from the structure. Null when eDOCS has none and creating is off. In stub
+   * mode it is simulated.
+   *
+   * `rootId` continues a case folder that was stopped halfway; `onRoot` is
+   * told the new case folder's number before its subfolders are made, so a
+   * later run can continue in it instead of making a second one: the search
+   * only recognises a case folder by its numbered subfolders.
    */
   async ensureCaseFolder(
     projectNumber: string,
     projectName: string,
-    structuur: ZaakmapStructuur
+    structuur: ZaakmapStructuur,
+    opties: { rootId?: string | null; onRoot?: (rootId: string) => Promise<void> } = {}
   ): Promise<(EdocsWorkspaceResult & { gesimuleerd: boolean }) | null> {
     if (this.stubMode) {
       const workspaceId = `stub-ws-${projectNumber.replace(/[^a-zA-Z0-9]/g, '-')}`;
@@ -659,8 +695,119 @@ export class EdocsService {
         gesimuleerd: true,
       };
     }
-    const found = await this.findWorkspace(projectNumber);
-    return found && { ...found, created: false, gesimuleerd: false };
+    const rootName = `${projectNumber} ${projectName}`.slice(0, MAX_DOCNAME_LENGTH);
+    if (!opties.rootId) {
+      const found = await this.findWorkspace(projectNumber);
+      if (found) return { ...found, created: false, gesimuleerd: false };
+      if (!config.edocs.caseFolderCreateEnabled) return null;
+      // The search asks eDOCS for "<number> *", which these characters would break.
+      if (!/^\w[\w.-]*$/.test(projectNumber)) {
+        throw new Error(`Projectnummer ${projectNumber} kan in eDOCS niet worden teruggevonden.`);
+      }
+    }
+    const rootId = opties.rootId ?? (await this.createFolder(rootName, CASE_FOLDER_FORM));
+    if (!opties.rootId) {
+      logger.info('eDOCS case folder created', { projectNumber, rootId });
+      await opties.onRoot?.(rootId);
+    }
+    await this.createSubfolders(projectNumber, rootId, rootName, structuur, Boolean(opties.rootId));
+    return { workspaceId: rootId, workspaceName: rootName, created: true, gesimuleerd: false };
+  }
+
+  /**
+   * Every folder of the structure under the case folder, parents first, named
+   * "<number>-<code> <name>": the first level as ZAAKMAP_STANDAARD, deeper
+   * levels as ZAAKMAP_SUBZAAKMAP, as in 28103. Each is made on its own and then placed: placing
+   * it in the create call returns a 500 and still makes the folder, outside
+   * the case folder (test library, 23 Dec 2026). Continuing, a folder already
+   * there (by code) is used rather than made again.
+   */
+  private async createSubfolders(
+    projectNumber: string,
+    rootId: string,
+    rootName: string,
+    structuur: ZaakmapStructuur,
+    continuing: boolean
+  ): Promise<void> {
+    const root = structuur.mappen.find((m) => m.parent === null);
+    if (!root) return;
+    const placed = new Map([[root.id, { id: rootId, name: rootName, depth: 0 }]]);
+    const order = [root.id];
+    const totaal = structuur.mappen.length - 1;
+    let gemaakt = 0;
+    try {
+      for (let i = 0; i < order.length; i++) {
+        const ouder = placed.get(order[i]);
+        if (!ouder) continue;
+        const kinderen = structuur.mappen.filter((m) => m.parent === order[i]);
+        if (kinderen.length === 0) continue;
+        const bestaand = continuing ? await this.listContents('folder', ouder.id) : [];
+        for (const map of kinderen) {
+          const naam = `${projectNumber}-${map.code} ${map.naam}`
+            .trim()
+            .slice(0, MAX_DOCNAME_LENGTH);
+          const prefix = `${projectNumber}-${map.code}`;
+          const er = bestaand.find(
+            (b) => b.isFolder && (b.name === prefix || b.name.startsWith(`${prefix} `))
+          );
+          const id =
+            er?.id ??
+            (await this.createFolder(
+              naam,
+              ouder.depth === 0 ? SUBFOLDER_FORM : NESTED_SUBFOLDER_FORM
+            ));
+          if (!er) await this.placeFolder(id, ouder.id, ouder.name);
+          placed.set(map.id, { id, name: er?.name ?? naam, depth: ouder.depth + 1 });
+          order.push(map.id);
+          gemaakt++;
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new EdocsCaseFolderIncompleteError(rootId, gemaakt, totaal, message);
+    }
+  }
+
+  /** A new folder with the Infra profile, not yet in any other folder. Its number. */
+  private async createFolder(name: string, form: string): Promise<string> {
+    return this.withAuth(async () => {
+      const response = await this.client.post(
+        'folders',
+        {
+          data: {
+            DOCNAME: name,
+            ...this.authorFields(),
+            APP_ID: 'FOLDER',
+            UV_AFD_NAAM: config.edocs.caseFolderDepartment,
+            BEVEILIGING_ID: CASE_FOLDER_SECURITY,
+            _restapi: { form_name: form },
+          },
+        },
+        { params: { library: config.edocs.library } }
+      );
+      const refusal = this.errorListMessage(response);
+      if (refusal !== null) throw new Error(`eDOCS refused to create folder ${name}: ${refusal}`);
+      const id = response.data?.data?.id ?? response.data?.data?.list?.[0]?.id;
+      if (!id) throw new Error(`eDOCS created folder ${name} without returning its number.`);
+      return String(id);
+    });
+  }
+
+  /** Puts a folder in another one (POST /folders/{id}/references, test library, 23 Dec 2026). */
+  private async placeFolder(id: string, parentId: string, parentName: string): Promise<void> {
+    return this.withAuth(async () => {
+      const response = await this.client.post(
+        `folders/${id}/references`,
+        {
+          data: [{ id: parentId, type: 'folders', lib: config.edocs.library, docname: parentName }],
+        },
+        { params: { library: config.edocs.library } }
+      );
+      const refusal = this.errorListMessage(response);
+      if (refusal !== null) {
+        throw new Error(`eDOCS refused to put folder ${id} in ${parentId}: ${refusal}`);
+      }
+    });
   }
 
   async ensureWorkspace(projectNumber: string, projectName: string): Promise<EdocsWorkspaceResult> {
