@@ -1118,6 +1118,49 @@ describe('ProjectDetail — zaakmap in the header', () => {
     expect(zaakmapCel()).toHaveTextContent('Gesimuleerd (eDOCS stub)');
   });
 
+  it('reads it again once the automatic steps are done, as R2.1 makes the case folder there', () => {
+    const stap = {
+      id: 'h-1',
+      activityId: 'Task_AanmakenProjectmapEdocs',
+      activityName: 'Aanmaken projectmap eDOCS',
+      activityType: 'serviceTask',
+      assignee: null,
+      startTime: '2026-12-23T08:00:00Z',
+      endTime: null as string | null,
+      durationInMillis: null,
+      canceled: false,
+      processDefinitionKey: 'RipR21Process',
+      processDefinitionId: 'RipR21Process:1',
+    };
+    const geschiedenis = (endTime: string | null) =>
+      mockUseActivityHistory.mockReturnValue({
+        data: [{ ...stap, endTime }],
+        loading: false,
+        error: false,
+        reload: vi.fn(),
+      });
+    mockUseInstanceDocuments.mockImplementation((_id: string, refreshKey?: number) => ({
+      data: {
+        variables: {},
+        intakeReport: null,
+        psuReport: null,
+        pdp: null,
+        edocsWorkspaceId: refreshKey ? '3350641' : null,
+      },
+      loading: false,
+      error: false,
+      reload: vi.fn(),
+    }));
+    geschiedenis(null);
+    const { rerender } = render(
+      <ProjectDetail projectRef={{ nr: '1234', instanceId: 'pi-1' }} onBack={vi.fn()} />
+    );
+    expect(zaakmapCel()).toHaveTextContent('Nog niet aangemaakt');
+    geschiedenis('2026-12-23T08:02:00Z');
+    rerender(<ProjectDetail projectRef={{ nr: '1234', instanceId: 'pi-1' }} onBack={vi.fn()} />);
+    expect(zaakmapCel()).toHaveTextContent('3350641');
+  });
+
   it('shows a dash while the documents load and for a mock project', () => {
     documenten(null);
     const { unmount } = render(
