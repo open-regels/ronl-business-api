@@ -39,18 +39,19 @@ carries commits that already passed every check on `acc`.
 
 ## Pinned
 
-**74 `uses:` references across 20 workflows, all 74 digest-pinned.** Verified on
-22 December 2026, when `keycloak-acc-status.yml` (#578) added two `checkout` and one
-`setup-node`, after the reconciler job in `keycloak-acc-site.yml` added two more `checkout`,
-after that workflow's site job added two `checkout` and one `setup-node`, after `e2e.yml`
+**82 `uses:` references across 22 workflows, all 82 digest-pinned.** Verified on
+24 December 2026, when `operaton-acc-site.yml` and `operaton-acc-status.yml` (#547) added
+six `checkout` and two `setup-node`, after `keycloak-acc-status.yml` (#578) added two
+`checkout` and one `setup-node`, after the reconciler job in `keycloak-acc-site.yml` added
+two more `checkout`, after that workflow's site job added two `checkout` and one `setup-node`, after `e2e.yml`
 (the E2E gate, #265) and `images.yml` (#553) — by `npm run check-supply-chain`, which
 blocks the `audit` job, so this headline cannot drift from the workflows without
 failing a merge.
 
 | Dependency                          | Pin                                                 | Version           | Maintained by                                                                                 |
 | ----------------------------------- | --------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `actions/checkout` (×28)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
-| `actions/setup-node` (×20)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
+| `actions/checkout` (×34)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
+| `actions/setup-node` (×22)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
 | `Azure/static-web-apps-deploy` (×9) | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | **manual** — Renovate updates are disabled for it, see below                                  |
 | `actions/upload-artifact` (×4)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
 | `azure/login` (×2)                  | `a641126d1b8aa4d1fa005f4f92df94a3a4c4c906`          | v3.1.0            | Renovate                                                                                      |
@@ -335,6 +336,40 @@ is read from the VM, not assumed from the pin.
 | Reads at run time   | the status URL, and `acc` (full history, for when the release last changed)                                                                                                                                                 |
 | Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes                                                                                                                                                 |
 | Node                | an exact literal, like the daily audit                                                                                                                                                                                      |
+
+## Operaton ACC site, daily
+
+ACC's own Operaton engine (#547) is on the same VM, behind the same Caddy.
+`.github/workflows/operaton-acc-site.yml` checks `deployment/operaton-acc/` at 05:53 UTC daily,
+on demand, and on a change to it or to what it shares: `deployment/vm/operaton/`,
+`deployment/vm/caddy/operaton-engine-rest.caddy` and ACC Keycloak's site file.
+
+|                     |                                                                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Job / check context | `operaton-acc-site` — not `audit`, for the same reason as the daily audit                                                                                                                           |
+| Fails on            | the site file failing `caddy validate` with CPRMV's Caddyfile, pinned Caddy image and ACC Keycloak's site file; the harness: what is public, what needs a login, no login lock; the compose project |
+| Reads at run time   | `open-regels/cprmv` at `acc`: `deployment/vm/acc/Caddyfile`, and the Caddy image (tag and digest) from its `compose.yml`                                                                            |
+| Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes on a scheduled run                                                                                                      |
+| Node                | an exact literal, like the daily audit                                                                                                                                                              |
+
+Its job `operaton-acc-reconciler` runs shellcheck and bats on the reconciler, the scripts for the
+VM and the owner's script, on a pull request and a push, not on the daily run. It checks out
+bats-core at the same ref as `keycloak-acc-reconciler` above: update both by hand, together.
+
+## Operaton ACC status
+
+The reconciler of that engine writes its status to
+`https://acc.operaton.open-regels.nl/deploy-status.json`. `.github/workflows/operaton-acc-status.yml`
+compares it with a checkout of `acc`, as the Keycloak check does. It runs on demand only until the
+engine is live; the daily schedule (06:29 UTC) comes with the pull request after the switch.
+
+|                     |                                                                                                                                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Job / check context | `operaton-acc-status` — not `audit`, for the same reason as the daily audit                                                                                                                                             |
+| Fails on            | a status that says the engine may be open without a login, reported first; everything the Keycloak check fails on; a last run that could not reach GitHub or Docker; and a status that is incomplete or from the future |
+| Reads at run time   | the status URL, and `acc` (full history, for when the release last changed)                                                                                                                                             |
+| Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes                                                                                                                                             |
+| Node                | an exact literal, like the daily audit                                                                                                                                                                                  |
 
 ## Semgrep findings we accept, and why
 

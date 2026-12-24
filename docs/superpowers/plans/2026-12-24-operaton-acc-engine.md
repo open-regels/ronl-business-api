@@ -1,5 +1,7 @@
 # ACC Operaton Engine Implementation Plan
 
+Where this plan differs from the design or the runbook (`deployment/operaton-acc/README.md`), those win.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** ACC gets its own Operaton engine, `acc.operaton.open-regels.nl`, on `vm-cprmv-acc`, deployed by a reconciler, and both ACC backends use it.
@@ -18,7 +20,7 @@
 - VM paths: `/opt/operaton-acc`, `/usr/local/lib/operaton-acc/reconcile.sh`, `/etc/caddy/sites.d/operaton-acc.caddy`, `/etc/caddy/sites.d/operaton-acc/`. Reconciler variables start with `OPACC_`.
 - Never change `deployment/keycloak-acc/`, and never restart Keycloak's or CPRMV's containers.
 - No password, personal name or address in the repository, a status file, command output or a chat.
-- No ACC hostname in changelog text. No attribution to Claude anywhere. English only in reports.
+- No ACC hostname in changelog text. English only in reports.
 - Ask the owner before every commit, showing subject and body. Never merge; never bypass a hook; no worktrees; no server lifecycle commands against the owner's dev stack. Throwaway harness projects (`-p opacc`) are allowed, and removed with `down -v`.
 - The owner runs `npm test` and the e2e suite.
 
@@ -253,6 +255,7 @@ App Services, in subscription `PDR - C1380`: `ronl-linkeddata-backend-acc` in `R
 - [ ] **Step 2: Copy the files and add nine manifest entries** in the shape of `RipR24Process` (`processDefinitionKey`, `bpmn`, sorted `forms` and `documents`, `source`).
 - [ ] **Step 3: Add a test to `e2e-fixtures.test.ts`**: all twelve keys `RipR21Process` to `RipR61Process` are in the manifest, and every `formRef` and `documentRef` in each RIP model has its file listed. Run the three fixture test files and `e2eFixtures.units.test.ts`. Expected: pass.
 - [ ] **Step 4: Ask, commit, open pull request C as ready.** `feat(e2e-fixtures): all twelve RIP phases (ronl-business-api#547)`
+- [ ] **Step 5: The Cockpit link**, in a linked-data-explorer pull request of its own around the switch: "View in Operaton Cockpit" in `packages/frontend/src/components/ChainBuilder/ChainComposer.tsx` names the shared engine for everyone; it must name the tier's own engine.
 
 ### Task 9: ttl-editor (pull request D)
 

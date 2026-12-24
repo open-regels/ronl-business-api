@@ -82,10 +82,10 @@ Checked 24 December 2026.
 
 `deployment/operaton-acc/compose.yml`, project `operaton-acc`:
 
-| Service                 | Image                                                         | Notes                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `operaton-acc`          | `operaton/operaton:2.1.5`, the digest in `docker-compose.yml` | networks `default` and the external `edge`; `127.0.0.1:8082:8080`; `mem_limit` and `memswap_limit` both 2 GB, so it cannot use swap |
-| `operaton-acc-postgres` | `postgres:16-alpine`, the digest Keycloak's compose file pins | network `default` only, no port; volume `operaton-acc-db-data` on the OS disk, never `/mnt`                                         |
+| Service                 | Image                                                         | Notes                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operaton-acc`          | `operaton/operaton:2.1.5`, the digest in `docker-compose.yml` | networks `default` and the external `edge`; `127.0.0.1:8082:8080`; `mem_limit` and `memswap_limit` both 2 GB, so it cannot use swap; `cpus` 1.5 of the 2 |
+| `operaton-acc-postgres` | `postgres:16-alpine`, the digest Keycloak's compose file pins | network `default` only, no port; volume `operaton-acc-db-data` on the OS disk, never `/mnt`; `mem_limit` and `memswap_limit` both 512 MB                 |
 
 The engine settings are those of the shared engine: login required, authorization on, its own CORS
 off, the tenant check left on. The invoice example is off, because with authorization it fails on an
@@ -105,6 +105,7 @@ CPRMV's Caddy. It is self-contained and carries the rules of
 - reading definitions and deployments, and evaluating a decision, without credentials: forwarded as
   `publicReader`;
 - everything else under `/engine-rest`: the caller's own login;
+- paths under `/engine-rest` with a `;`, an empty segment or a dot segment: refused with 400;
 - the web apps, with the security headers the shared engine's site sends;
 - `/.well-known/security.txt`, `/gpg.asc` and `/deploy-status.json`, as on Keycloak's site.
 
@@ -129,6 +130,14 @@ directories (`/opt/operaton-acc`), units and status file. What differs:
 - **Restore rule** as Keycloak's: the previous release comes back only with an identical Operaton image
   and the same PostgreSQL major. Otherwise the hold file is written and a person decides.
 
+- **No downgrade**: a release with a lower Operaton version or PostgreSQL major than what last ran is
+  refused, also after a successful upgrade. Going back is a restore of the dump by hand, then `adopt`.
+- **An engine without a login is stopped**: a run that ends without a verified engine asks it once, also
+  under the hold file, and stops the container on a 200. ACC is then down until a person looks, instead
+  of open.
+- **A hung engine is recreated** once when bringing it up again does not make it healthy.
+
+The last three were decided while building, after the review of the reconciler (24 December 2026).
 Failed list, hold file, retry, adopt and the redacted status stay the same.
 
 **Engine upgrades.** Whether Operaton upgrades its own schema between minor versions is not
@@ -150,6 +159,14 @@ Created with the existing `deployment/vm/operaton/provision-accounts.sh`, run on
 All passwords are new; none is reused from the shared engine. Colleagues' personal accounts are not
 created here; an admin adds them in the Admin app when needed. _(Call made here.)_
 
+**No login lock** _(decided by the owner on 24 December 2026, #425)_. By default the engine refuses
+an account for a growing time after each wrong password, and locks it after ten until an
+administrator unlocks it. The account names are in this public repository, so anyone could keep out
+the backends, `demo` or `publicReader`. This engine therefore runs with the lock off
+(`loginMaxAttempts=2147483647`, `loginDelayBase=0`, under `generic-properties.properties` in
+`compose.yml`). The cost: nothing slows down password guessing, so long generated passwords are the
+only protection. A colleague's account needs a long generated password too.
+
 **Handling the passwords.** The owner runs one script on their own machine. It generates the
 passwords, passes them to the VM as protected parameters of a managed run command
 (`az vm run-command create --protected-parameters`), and sets the backends' App Service settings at
@@ -163,8 +180,8 @@ VM prints no password either. The managed run command is deleted afterwards.
    `e2e-fixtures/` in linked-data-explorer: a copy of each `rip-phase-*` folder, an entry in
    `manifest.json` and one in `mirrored-bundles.json`. Checked: no file name or form id occurs twice, and
    none of the nine uses a decision, a sub-process or an external task.
-   **This merges after LDE's switch (step 6).** Merged earlier, the sync would deploy to the shared
-   engine that PROD uses.
+   **This merges after LDE's switch (step 6).** The shared engine already has the RIP processes; merged
+   earlier, the sync may add its own copy of each there as a newer version.
 3. **By hand, once, after the switch** _(proposed here)_: what RBA and LDE use on ACC outside the bundle.
    - `HrOnboardingProcess` with `EmployeeRoleAssignment`, both without a tenant. Its decision reference
      names no tenant, so it does not fit the bundle, which deploys processes under a tenant.
@@ -200,9 +217,10 @@ Nothing before step 6 affects ACC as it runs today.
 8. Run the ACC e2e suite against the new engine. This needs the e2e change under "In the apps".
 
 **Going back**, at any point after step 6: restore the old settings of both backends and restart them.
-One exception: once the RIP fixtures are merged, `E2E_FIXTURES_SYNC` stays off until that merge is
-reverted, or the sync would deploy them to the shared engine. The old values are recorded before the change; the shared engine keeps its accounts and data until
-the owner says otherwise.
+The old values are recorded before the change; the shared engine keeps its accounts and data until the
+owner says otherwise. The shared engine already has the RIP processes. Once the nine fixtures are
+merged, the sync may add its own copy of each there as a newer version. `back lde --rip-merged` keeps
+the sync off; plain `back lde` restores what was recorded.
 
 ### What changes for users of ACC
 
@@ -210,6 +228,8 @@ the owner says otherwise.
 - Every RIP phase in the bundle is kept equal to `e2e-fixtures/`: a version someone deploys from the
   Modeler under the same key is replaced at the next check, within 15 minutes. That is already so for
   R2.1, R2.2 and R2.4, and now holds for all twelve. A lasting change goes through linked-data-explorer.
+- Rules published from ACC after the switch name the ACC engine in `cprmv:implementedBy`, because
+  ttl-editor publishes `VITE_OPERATON_URL` there.
 - PROD's worker may pick up tasks of ACC cases left on the shared engine, as it can today.
 
 ### In the apps
@@ -224,6 +244,8 @@ the owner says otherwise.
 - **ttl-editor**: `VITE_OPERATON_URL` in `.env.acceptance`. A pull request in that repository.
 - **LDE**: the settings, and the nine RIP phases as fixtures, in a pull request of its own. linked-data-explorer#263 is then unblocked; the automatic sync already does
   most of what it asks, so it is reviewed rather than built.
+  The "View in Operaton Cockpit" link in the ChainBuilder's `ChainComposer.tsx` names the shared engine
+  for everyone. It must name the tier's own engine, in an LDE pull request around the switch.
 
 ### Checks
 
@@ -231,6 +253,8 @@ the owner says otherwise.
   deploy without a database and for an engine that answers 200 without a login.
 - A harness that runs the site file with CPRMV's Caddy and a real engine on PostgreSQL. It covers the
   public paths, the paths that need a login, and the missing `public-reader` file.
+- The same harness sends each kind of account twelve wrong passwords in a row, on `/engine-rest`
+  and on the web apps' login form; the right one must work at once.
 - The site file validated against CPRMV's `acc` Caddyfile **together with** Keycloak's site file, daily.
 - A daily status check that opens an issue, as for Keycloak.
 - `acc.operaton` added to the `security.txt` workflow once it is live.
@@ -238,7 +262,7 @@ the owner says otherwise.
 
 ## Constraints
 
-- The VM is shared. The memory limit is not optional.
+- The VM is shared. The memory and CPU limits are not optional.
 - The repository is public: no addresses, passwords or personal names.
 - No ACC hostname in changelog text.
 - `acc` changes only by pull request; the owner merges.
