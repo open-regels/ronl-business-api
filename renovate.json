@@ -22,13 +22,30 @@
     "requests exhausted it on 2026-08-28. Five Renovate pull requests holding",
     "two previews each would still leave room on Standard.",
     "Lock-file maintenance is exempt from this cap and from prHourlyLimit; its",
-    "packageRule below says why."
+    "packageRule below says why.",
+    "ignorePaths replaces the list config:recommended brings, which ignores every",
+    "test directory. It is that list with **/test/** written out per directory, so",
+    "that deployment/operaton-acc/test/docker-compose.yml is seen: the harness has",
+    "to run the images compose.yml pins (#547), and compose.test.mjs is red when a",
+    "pull request updates one of the two files only."
   ],
   "extends": [
     "config:recommended",
     ":dependencyDashboard",
     "helpers:pinGitHubActionDigests",
     "docker:pinDigests"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/bower_components/**",
+    "**/vendor/**",
+    "**/examples/**",
+    "**/__tests__/**",
+    "**/tests/**",
+    "**/__fixtures__/**",
+    "packages/**/test/**",
+    "deployment/keycloak-acc/**/test/**",
+    "deployment/vm/**/test/**"
   ],
   "minimumReleaseAge": "14 days",
   "internalChecksFilter": "strict",
@@ -204,6 +221,19 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["redis"],
       "allowedVersions": "/^7\\.[0-2](\\.|-|$)/",
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": [
+        "#547: ACC's own Operaton engine stays on its 2.1 line. Whether Operaton",
+        "upgrades its own database schema between minor versions is not",
+        "established. Until it is, a minor or major update is done deliberately,",
+        "with the reconciler's hold file. Patch and digest updates keep flowing."
+      ],
+      "matchPackageNames": ["operaton/operaton"],
+      "matchFileNames": ["deployment/operaton-acc/**"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false,
       "minimumReleaseAge": "14 days"
     },
     {

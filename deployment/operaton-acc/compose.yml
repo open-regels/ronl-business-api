@@ -1,0 +1,103 @@
+# ACC's own Operaton engine on vm-cprmv-acc (#547). On the VM this file runs from
+# /opt/operaton-acc/releases/<release>/compose.yml, with /opt/operaton-acc/.env
+# (mode 0600, from .env.example).
+#
+# The engine settings are those of the old VM's engine
+# (deployment/vm/operaton/prod/docker-compose.yml) and of the local `operaton`
+# service in the root docker-compose.yml. Differences: its own PostgreSQL instead
+# of H2, a memory limit, and the invoice example off, because it fails to start
+# on an empty database with authorization on.
+#
+# CPRMV's Caddy reaches the engine as operaton-acc:8080 on the network edge,
+# which the CPRMV compose project creates (cprmv#106). 127.0.0.1:8082 is for
+# checks on the VM itself.
+name: operaton-acc
+
+x-logging: &logging # As CPRMV's compose: three files of 10 MB per container.
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  operaton-acc-postgres:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    container_name: operaton-acc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: ${OPERATON_DB_PASSWORD:?set OPERATON_DB_PASSWORD in .env}
+      POSTGRES_DB: operaton
+    volumes:
+      - operaton-acc-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U operaton']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    # Limits: see operaton-acc below.
+    mem_limit: 512m
+    memswap_limit: 512m
+    logging: *logging
+
+  operaton-acc:
+    image: operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
+    container_name: operaton-acc
+    restart: unless-stopped
+    depends_on:
+      operaton-acc-postgres:
+        condition: service_healthy
+    # The VM (2 vCPU, 8 GB) also runs Keycloak and CPRMV, and evaluating a
+    # decision is public: leave them CPU and memory. Equal memory values: the
+    # container gets no swap.
+    cpus: 1.5
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment:
+      TZ: Europe/Amsterdam
+      DB_DRIVER: org.postgresql.Driver
+      DB_URL: jdbc:postgresql://operaton-acc-postgres:5432/operaton
+      DB_USERNAME: operaton
+      DB_PASSWORD: ${OPERATON_DB_PASSWORD:?set OPERATON_DB_PASSWORD in .env}
+      # The password the engine creates `demo` with, on its first start only.
+      OPERATON_BPM_ADMINUSER_PASSWORD: ${OPERATON_ADMIN_PASSWORD:?set OPERATON_ADMIN_PASSWORD in .env}
+      # #415: engine-rest requires a login (basic auth), the engine checks
+      # permissions, and its own CORS is off (Caddy answers CORS).
+      # The login lock is off (#425): loginMaxAttempts is never reached and
+      # loginDelayBase=0 means no waiting after a wrong password. By default the
+      # engine refuses an account for a growing time and locks it after ten; the
+      # account names are public, so anyone could keep the backends out. Long
+      # generated passwords are now the only protection: never set a short one.
+      JAVA_OPTS: >-
+        -XX:MaxRAMPercentage=70.0
+        -Doperaton.bpm.run.auth.enabled=true
+        -Doperaton.bpm.authorization.enabled=true
+        -Doperaton.bpm.run.cors.enabled=false
+        -Doperaton.bpm.run.example.enabled=false
+        -Doperaton.bpm.generic-properties.properties.loginMaxAttempts=2147483647
+        -Doperaton.bpm.generic-properties.properties.loginDelayBase=0
+      DEBUG: 'false'
+    ports:
+      - '127.0.0.1:8082:8080'
+    healthcheck:
+      test: ['CMD-SHELL', "timeout 1 bash -c '</dev/tcp/127.0.0.1/8080' && exit 0 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+      - default
+      - edge
+    logging: *logging
+    labels:
+      - 'environment=acc'
+
+networks:
+  edge:
+    external: true
+    name: edge
+
+# On the OS disk (Docker's default), never on /mnt: that is Azure's temporary disk.
+volumes:
+  operaton-acc-db-data:
+    name: operaton-acc-db-data
