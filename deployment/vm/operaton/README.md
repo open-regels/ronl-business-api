@@ -5,6 +5,11 @@ until PROD moves to its own engine. It runs **Operaton 1.0.0**. The upgrade is #
 directory itself is #196. Until then, everything here is applied **by hand**, and merging changes nothing on
 the VM.
 
+**ACC is getting an engine of its own** (#547), `acc.operaton.open-regels.nl`:
+[`deployment/operaton-acc/`](../../operaton-acc/README.md), which is also its runbook. Nothing on this page
+applies to that engine, except that it uses `provision-accounts.sh` and the scripts in `test/` from here: a
+change to those counts for both. The ACC accounts below stay in use until ACC has been switched.
+
 Since #415 the engine's REST API requires a login, except for reading the rules:
 
 - **Operaton** (`prod/docker-compose.yml`, `JAVA_OPTS`): REST authentication, authorization checks, and its own

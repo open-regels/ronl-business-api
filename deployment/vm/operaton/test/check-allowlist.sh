@@ -7,6 +7,8 @@
 # Defaults: http://localhost:8090 demo demo. Run check-engine.sh first: it
 # seeds the fixtures this script reads. Also reads SVC_USER/SVC_PASS
 # (default rbaBackend). No credentials are sent unless a check says so.
+# CURL_OPTS adds options to every curl call, for a harness behind HTTPS
+# (deployment/operaton-acc/test/check-site.sh: -k and --resolve). Empty by default.
 # One PASS/FAIL line per check; exits 1 if any fails. POSIX sh and curl only.
 
 set -u
@@ -18,6 +20,9 @@ SVC_USER=${SVC_USER:-rbaBackend}
 SVC_PASS=${SVC_PASS:-rbaBackend}
 ER="$CADDY/engine-rest"
 ORIGIN='https://example.org'
+
+# shellcheck disable=SC2086 # CURL_OPTS is a list of options
+curl() { command curl ${CURL_OPTS:-} "$@"; }
 
 failures=0
 body_file=$(mktemp)
