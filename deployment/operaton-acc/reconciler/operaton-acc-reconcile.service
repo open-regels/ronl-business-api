@@ -1,0 +1,16 @@
+[Unit]
+Description=Reconcile the ACC Operaton engine with the acc branch
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=operaton-acc
+ExecStart=/usr/local/lib/operaton-acc/reconcile.sh
+# The worst case that still ends well: fetch and Docker check 3 min, then a pull
+# that fails while the running engine hangs: a check of 2 min, and twice (a plain
+# re-apply, then a new container) 6 min to start (compose waits up to 180 s, on
+# top of stopping the old containers and starting PostgreSQL) and verify (10
+# requests of 10 s, 3 s apart); 1 min to stop an engine without a login. A deploy
+# with a restore takes less. That leaves 22 min for the pull and the dump.
+TimeoutStartSec=40min

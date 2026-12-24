@@ -1,0 +1,10 @@
+[Unit]
+Description=Reconcile the ACC Operaton engine every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+Unit=operaton-acc-reconcile.service
+
+[Install]
+WantedBy=timers.target
