@@ -123,3 +123,22 @@ test('the workflow runs every bats file and shellchecks every shell script', () 
   assert.ok(shell.length >= 8, shell.join(' '));
   for (const f of shell) assert.ok(covered(f), `shellcheck: ${f}`);
 });
+
+// docker-compose.yml refuses to load without CADDY_IMAGE, whatever the compose
+// command, and check-site.sh runs compose itself. GitHub passes a step only its
+// own `env:`, so a step without it fails there while a shell that exports the
+// variable hides that.
+test('every step that uses the harness gets CADDY_IMAGE', () => {
+  const steps = fs
+    .readFileSync(WORKFLOW, 'utf8')
+    .split(/^ {6}- /m)
+    .slice(1)
+    .filter((s) => /run:[^#]*(test\/docker-compose\.yml|check-site\.sh)/.test(s));
+  assert.equal(steps.length, 4, 'start, check, logs and stop');
+  for (const step of steps)
+    assert.match(
+      step,
+      /^ {8}env:\n(?: {10}.*\n)* {10}CADDY_IMAGE: \$\{\{ steps\.validate\.outputs\.caddy_image \}\}$/m,
+      step.split('\n')[0]
+    );
+});

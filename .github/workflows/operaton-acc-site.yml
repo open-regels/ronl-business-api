@@ -138,6 +138,9 @@ jobs:
 
       - name: Check what is public, what needs a login, static files and headers
         if: ${{ always() && steps.harness.outcome == 'success' }}
+        # check-site.sh runs docker compose itself.
+        env:
+          CADDY_IMAGE: ${{ steps.validate.outputs.caddy_image }}
         run: sh deployment/operaton-acc/test/check-site.sh
 
       - name: Harness logs
