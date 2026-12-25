@@ -68,7 +68,7 @@ test("report has a row per site", () => {
 test("every repository copy passes the offline checks", () => {
   const today = new Date();
   const all = sites();
-  assert.ok(all.includes("operaton") && all.includes("keycloak/acc"), all.join());
+  for (const site of ["operaton", "operaton/acc", "keycloak/acc"]) assert.ok(all.includes(site), `${site}: ${all.join()}`);
   for (const site of all) {
     const repoText = fs.readFileSync(path.join(STATIC_DIR, site, ".well-known", "security.txt"), "utf8");
     const r = evaluate({ site, repoText, live: { text: repoText } }, today);

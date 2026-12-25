@@ -39,18 +39,19 @@ carries commits that already passed every check on `acc`.
 
 ## Pinned
 
-**74 `uses:` references across 20 workflows, all 74 digest-pinned.** Verified on
-22 December 2026, when `keycloak-acc-status.yml` (#578) added two `checkout` and one
-`setup-node`, after the reconciler job in `keycloak-acc-site.yml` added two more `checkout`,
-after that workflow's site job added two `checkout` and one `setup-node`, after `e2e.yml`
+**82 `uses:` references across 22 workflows, all 82 digest-pinned.** Verified on
+24 December 2026, when `operaton-acc-site.yml` and `operaton-acc-status.yml` (#547) added
+six `checkout` and two `setup-node`, after `keycloak-acc-status.yml` (#578) added two
+`checkout` and one `setup-node`, after the reconciler job in `keycloak-acc-site.yml` added
+two more `checkout`, after that workflow's site job added two `checkout` and one `setup-node`, after `e2e.yml`
 (the E2E gate, #265) and `images.yml` (#553) — by `npm run check-supply-chain`, which
 blocks the `audit` job, so this headline cannot drift from the workflows without
 failing a merge.
 
 | Dependency                          | Pin                                                 | Version           | Maintained by                                                                                 |
 | ----------------------------------- | --------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `actions/checkout` (×28)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
-| `actions/setup-node` (×20)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
+| `actions/checkout` (×34)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
+| `actions/setup-node` (×22)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
 | `Azure/static-web-apps-deploy` (×9) | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | **manual** — Renovate updates are disabled for it, see below                                  |
 | `actions/upload-artifact` (×4)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
 | `azure/login` (×2)                  | `a641126d1b8aa4d1fa005f4f92df94a3a4c4c906`          | v3.1.0            | Renovate                                                                                      |
@@ -58,7 +59,7 @@ failing a merge.
 | `docker/build-push-action` (×4)     | `c3c9e263c25d99ce0380d002d59b67737d91b0dc`          | v7.4.0            | Renovate                                                                                      |
 | `docker/login-action`               | `8aa5831fb8d48d8f76594c7ddde61ae58019f550`          | v4.8.0            | Renovate                                                                                      |
 | `actions/attest-build-provenance`   | `4d101475d8b20a2381f78447822ac1eab6504dd8`          | v4.2.2            | Renovate                                                                                      |
-| `open-regels/linked-data-explorer`  | `02353e00dd44cba05e3ff30ca61511c696966e84`          | acc               | **manual** — Renovate disabled for it, see "The E2E gate's stack" below                       |
+| `open-regels/linked-data-explorer`  | `fc75fcc9b444fb8e310d3f18908c3509dbade575`          | acc               | **manual** — Renovate disabled for it, see "The E2E gate's stack" below                       |
 | `zizmorcore/zizmor-action`          | `1b4550e929643b8b26a62303c6bd64814271a4f1`          | v0.9.2            | Renovate                                                                                      |
 | zizmor itself                       | `version: '1.29.0'` input, not `latest`             | 1.29.0            | Renovate — as the image `ghcr.io/zizmorcore/zizmor`, in the `github actions` group; see below |
 | `renovate-config-validator`         | `npx --package renovate@44.50.3`                    | 44.50.3           | **manual** — an inline npx argument, not a manifest entry                                     |
@@ -243,19 +244,44 @@ in a _Cooldown exceptions_ section of the comment and job summary. The
 quarterly review lists open overrides, replacements and the previous quarter's
 security exceptions until they are dealt with.
 
-Two limits are known: the job runs the pull request's own copy of the gate, and
-the rulesets require no approvals, so a pull request can weaken the gate by
-editing it; and a lockfile entry hand-marked `"inBundle": true` skips the
-origin, integrity and cooldown checks. Both show in the diff.
+The same job also fails on:
 
-The evidence check runs only when `package-lock.json` changes. A pull request
-that edits `dependency-register.json` alone gets the structural check
-(`--check-register`: every entry is well-formed), not the comparison with the
-npm registry, the GitHub API and the lockfile. This is intended: the gate
-judges an entry when its dependency is new to a manifest, and that pull request
-always moves the lockfile. An entry rewritten later, for a dependency already
-there, rests on the reviewer reading the diff, and the quarterly review measures
-every direct dependency against the criteria again.
+- a package whose address in the lockfile is not the npm registry's own tarball
+  of the name and version it is listed under, or that has no integrity hash.
+  Only a package that is inside the tarball of another one, which lists it in
+  `bundleDependencies`, may be without both; its version gets the cooldown
+  check like any other;
+- another address, hash or `bundleDependencies` for a version that was already
+  there, or a hash or `bundleDependencies` of a new version that differs from
+  what the registry publishes;
+- a link to anything but a directory of this repository that the lockfile
+  describes, such as a workspace, or a package with a lockfile of its own;
+- dependencies in `package.json` that differ from the lockfile's copy of them.
+  Every workspace is compared with its own `package.json`, and those files
+  decide which dependencies are direct;
+- a second npm lockfile, or an `npm-shrinkwrap.json`, anywhere in the
+  repository;
+- a `package.json`, `package-lock.json`, `lockfile-review.json` or
+  `dependency-register.json` that is not a regular file in git, but a symbolic
+  link for example;
+- a lockfile, `package.json` or register it cannot read.
+
+New aliases (a directory that holds a package of another name) and new links are
+listed for the reviewer and do not fail the check. When the check stops before
+the comparison, the comment says that it could not run and links to the job log.
+
+One limit is known: the job runs the pull request's own copy of the gate, and
+the rulesets require no approvals, so a pull request can weaken the gate by
+editing it. That shows in the diff.
+
+The evidence check runs only when `package-lock.json` or a `package.json`
+changes. A pull request that edits `dependency-register.json` alone gets the
+structural check (`--check-register`: every entry is well-formed), not the
+comparison with the npm registry, the GitHub API and the lockfile. This is
+intended: the gate judges an entry when its dependency is new to a manifest, and
+that pull request always changes one of those files. An entry rewritten later,
+for a dependency already there, rests on the reviewer reading the diff, and the
+quarterly review measures every direct dependency against the criteria again.
 
 ## Upstream certificates, daily
 
@@ -279,7 +305,8 @@ the citizen timeline went blank on ACC and PROD, and nothing reported it (#446).
 ## security.txt, daily
 
 The platform VM's `security.txt` files (RFC 9116) are in
-`deployment/vm/caddy/static/`, one per site the VM serves. All seven of them
+`deployment/vm/caddy/static/`, one per site the VM serves, and one each for ACC's
+Keycloak and Operaton on `vm-cprmv-acc`. All seven that existed then
 expired on 21 March 2026, and nothing noticed until 29 November (#512): by RFC
 9116 an expired file is not valid, so for eight months the sites published no
 usable security contact. Since #512 they name the role address
@@ -335,6 +362,40 @@ is read from the VM, not assumed from the pin.
 | Reads at run time   | the status URL, and `acc` (full history, for when the release last changed)                                                                                                                                                 |
 | Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes                                                                                                                                                 |
 | Node                | an exact literal, like the daily audit                                                                                                                                                                                      |
+
+## Operaton ACC site, daily
+
+ACC's own Operaton engine (#547) is on the same VM, behind the same Caddy.
+`.github/workflows/operaton-acc-site.yml` checks `deployment/operaton-acc/` at 05:53 UTC daily,
+on demand, and on a change to it or to what it shares: `deployment/vm/operaton/`,
+`deployment/vm/caddy/operaton-engine-rest.caddy`, `deployment/vm/caddy/static/operaton/acc/`
+and ACC Keycloak's site file.
+
+|                     |                                                                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Job / check context | `operaton-acc-site` — not `audit`, for the same reason as the daily audit                                                                                                                           |
+| Fails on            | the site file failing `caddy validate` with CPRMV's Caddyfile, pinned Caddy image and ACC Keycloak's site file; the harness: what is public, what needs a login, no login lock; the compose project |
+| Reads at run time   | `open-regels/cprmv` at `acc`: `deployment/vm/acc/Caddyfile`, and the Caddy image (tag and digest) from its `compose.yml`                                                                            |
+| Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes on a scheduled run                                                                                                      |
+| Node                | an exact literal, like the daily audit                                                                                                                                                              |
+
+Its job `operaton-acc-reconciler` runs shellcheck and bats on the reconciler, the scripts for the
+VM and the owner's script, on a pull request and a push, not on the daily run. It checks out
+bats-core at the same ref as `keycloak-acc-reconciler` above: update both by hand, together.
+
+## Operaton ACC status
+
+The reconciler of that engine writes its status to
+`https://acc.operaton.open-regels.nl/deploy-status.json`. `.github/workflows/operaton-acc-status.yml`
+compares it with a checkout of `acc`, as the Keycloak check does, at 06:29 UTC daily and on demand.
+
+|                     |                                                                                                                                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Job / check context | `operaton-acc-status` — not `audit`, for the same reason as the daily audit                                                                                                                                             |
+| Fails on            | a status that says the engine may be open without a login, reported first; everything the Keycloak check fails on; a last run that could not reach GitHub or Docker; and a status that is incomplete or from the future |
+| Reads at run time   | the status URL, and `acc` (full history, for when the release last changed)                                                                                                                                             |
+| Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes                                                                                                                                             |
+| Node                | an exact literal, like the daily audit                                                                                                                                                                                  |
 
 ## Semgrep findings we accept, and why
 

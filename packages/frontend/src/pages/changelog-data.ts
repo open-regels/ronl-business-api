@@ -112,6 +112,126 @@ export const changelog: Changelog = {
   versions: [
     {
       format: 'commits',
+      version: '2026.12.5',
+      status: 'Released',
+      date: '25 dec 2026',
+      scope: ['frontend', 'pa-demo', 'ci'],
+      commits: [
+        {
+          sha: '8ceda60',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: 'E2E gate deploys the fixture bundle with all twelve RIP phases (#547)',
+          details: [
+            "The gate checks out linked-data-explorer at a fixed commit. That commit was from before the nine later RIP phases joined the bundle, so the gate stopped at the suite's own precondition. The pin moves to linked-data-explorer's current acc, which also brings the gate's LDE backend to 2026.12.7.",
+          ],
+        },
+        {
+          sha: 'f419be2',
+          author: 'Steven Gort',
+          type: 'test',
+          subject: 'E2E suite works the nine remaining RIP phases from start to end (#547)',
+          details: [
+            'R2.3, R3.1, R3.2, R4.1, R5.1 to R5.4 and R6.1 are now worked through on the Infra-board, as R2.1 already was: start the phase for a project that finished the previous one, complete every task, and find the project under Gereed. The routes are the ones Infra took in its own test on ACC. Forms are filled in from the definition the page receives, so a translated label or an added field needs no change in the tests.',
+            'The suite requires the nine processes on the engine. The new tests are skipped on production, whose rate limit is too low for them. The Playwright report no longer opens by itself after a run.',
+          ],
+        },
+        {
+          sha: 'c650dd4',
+          author: 'Steven Gort',
+          type: 'test',
+          subject: 'Two E2E tests no longer fail on timing (#547)',
+          details: [
+            'The ProcessView test reopened a project while its claim was still running, and the accessibility scan of the sign-in screen looked for text before the page had a body. Both now wait for what they need. Only the tests changed.',
+          ],
+        },
+        {
+          sha: 'c952861',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Each environment links to its own Operaton engine (#547)',
+          details: [
+            'The "Operaton Cockpit" card under Gereedschap opens the engine of the environment it is on: on ACC the new ACC engine, on PROD still the one PROD uses.',
+            "New required setting for the rba-frontend image: OPERATON_URL, the engine's base URL without /engine-rest (VITE_OPERATON_URL in a build). Set it before updating: without it the container refuses to start and names the setting. The ACC and PROD workflows check the value before a deploy.",
+            "Process models now have to be deployed to PROD separately, because each environment has its own engine; the promotion guide says so. The E2E suite refuses to write to PROD's engine unless that is confirmed.",
+          ],
+        },
+        {
+          sha: 'debaaee',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: 'Dependency gate checks the origin and hash of every npm package (#606)',
+          details: [
+            "The required check lockfile-review verifies what npm would install: every package in the lockfile must be the npm registry's own tarball of that name and version, with the hash the registry publishes. Each package.json is compared with the lockfile's copy, and a second lockfile or one that is not a regular file is refused. A lockfile edited by hand has to be regenerated with npm.",
+          ],
+        },
+        {
+          sha: '9ec0bcf',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: 'Site test of the ACC engine gets its web server image (#547)',
+          details: [
+            'The test stopped on its first run on GitHub, because one step did not receive the image name. A test now checks that every step using the setup does.',
+          ],
+        },
+        {
+          sha: 'f8f2e46',
+          author: 'Steven Gort',
+          type: 'ci',
+          subject: 'Site and status checks for the ACC engine, and its runbook (#547)',
+          details: [
+            "One workflow runs every test of the engine on a pull request, and validates its site daily together with the other sites on the same web server. The other reads the engine's public status daily and opens an issue when a deploy failed, the reconciler stopped, or the engine may be running without a login. The runbook covers going live, upgrades and going back, and changing passwords.",
+          ],
+        },
+        {
+          sha: '6877dd2',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: "Owner's script for the ACC engine's passwords and the switch (#547)",
+          details: [
+            'The script generates the passwords, sends them to the VM as protected parameters, checks the logins from outside, and switches the LDE or RBA backend on ACC to the new engine or back. It prints no password, and restarts a backend only after reading its settings back.',
+          ],
+        },
+        {
+          sha: 'ccdfb00',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'ACC engine can be set up on the VM without SSH (#547)',
+          details: [
+            'Three scripts write the passwords, create the accounts and put the site live through Azure. Each can be run again after an interruption, prints no password, and puts the previous file back when a step fails.',
+          ],
+        },
+        {
+          sha: 'e9b13f5',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Public site for the ACC engine, with the rule paths open (#547)',
+          details: [
+            'Without a login, visitors can read process, decision and deployment definitions and evaluate a decision, so published links to rules keep working. Everything else needs a login.',
+          ],
+        },
+        {
+          sha: 'dac0add',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Reconciler deploys the ACC engine from what is merged (#547)',
+          details: [
+            'A timer on the VM compares the merged compose file with what runs, every two minutes, and deploys the difference: a change to the engine is a merged pull request. Each deploy dumps the database first, and a failed deploy with the same images goes back by itself. A lower Operaton or PostgreSQL major version is refused, and an engine that answers without a login is stopped.',
+          ],
+        },
+        {
+          sha: '4f1ee31',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'ACC gets its own Operaton engine (#547)',
+          details: [
+            'What is deployed or started on ACC no longer lands in the engine PROD uses. The ACC engine runs Operaton 2.1.5 with its own PostgreSQL 16 database, requires a login from the first start, and is limited in memory and CPU because it shares its VM.',
+          ],
+        },
+      ],
+    },
+    {
+      format: 'commits',
       version: '2026.12.4',
       status: 'Released',
       date: '23 dec 2026',
@@ -1641,7 +1761,7 @@ export const changelog: Changelog = {
           type: 'feat',
           subject: 'Caddy keeps Operaton’s rules public and closes the rest of engine-rest',
           details: [
-            '`operaton-engine-rest.caddy`, imported into the operaton.open-regels.nl block, forwards reading definitions, their XML, deployments and resource data, and evaluating a decision as the read-only publicReader when the caller sends no credentials. Every other `/engine-rest` request is forwarded unchanged, so Operaton answers 401 without the caller’s own credentials. CORS (`*`, no credentials) only on the public paths; the old handles that answered every OPTIONS and put CORS with credentials on all of engine-rest are gone.',
+            '`operaton-engine-rest.caddy`, imported into the shared engine’s site block, forwards reading definitions, their XML, deployments and resource data, and evaluating a decision as the read-only publicReader when the caller sends no credentials. Every other `/engine-rest` request is forwarded unchanged, so Operaton answers 401 without the caller’s own credentials. CORS (`*`, no credentials) only on the public paths; the old handles that answered every OPTIONS and put CORS with credentials on all of engine-rest are gone.',
             'Caddy reads publicReader’s header from `caddy.env` (VM-only, gitignored) through `env_file`. The test harness runs Caddy 2.10.2, as on the VM, with the same import; `check-allowlist.sh` proves 55 rules, including path tricks, kept caller credentials and CORS.',
           ],
         },
@@ -1670,7 +1790,7 @@ export const changelog: Changelog = {
           type: 'chore',
           subject: 'Temporary access log for Operaton’s engine-rest',
           details: [
-            'Rollout step 1 of #415: log every `/engine-rest` request on operaton.open-regels.nl for 7 days, so no caller is missed before the engine requires a login. JSON to `/data/logs/operaton-engine-rest.log` in the caddy container; other paths are skipped and Authorization is redacted. Removed again in rollout step 8 (#424).',
+            'Rollout step 1 of #415: log every `/engine-rest` request on the shared engine’s site for 7 days, so no caller is missed before the engine requires a login. JSON to `/data/logs/operaton-engine-rest.log` in the caddy container; other paths are skipped and Authorization is redacted. Removed again in rollout step 8 (#424).',
           ],
         },
         {
@@ -8849,7 +8969,7 @@ export const changelog: Changelog = {
           type: 'feat',
           subject: 'Local Operaton container added for E2E process/task testing',
           details: [
-            'Adds an operaton service to docker-compose.yml (H2 file-based DB, host port 8081) so the E2E deep caseworker journey can exercise a real backend-backed flow without touching the real operaton.open-regels.nl engine.',
+            'Adds an operaton service to docker-compose.yml (H2 file-based DB, host port 8081) so the E2E deep caseworker journey can exercise a real backend-backed flow without touching the real shared engine.',
           ],
         },
         {

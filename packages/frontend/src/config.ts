@@ -25,6 +25,8 @@ export interface RbaConfig {
   readonly keycloakClientId: string;
   /** The Linked Data Explorer's public API, including /v1. */
   readonly ldeApiUrl: string;
+  /** The tier's Operaton engine and its web apps, without /engine-rest. */
+  readonly operatonUrl: string;
 }
 
 const GLOBAL = descriptor.global;

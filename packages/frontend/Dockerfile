@@ -49,7 +49,8 @@ RUN node scripts/runtime-config.mjs --check-dist dist --app runtime-config.json 
     --expect apiUrl=https://api.invalid/v1 \
     --expect keycloakUrl=https://keycloak.invalid \
     --expect ldeApiUrl=https://lde.invalid/v1 \
-    --forbid acc.api.open-regels.nl,api.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,api.invalid,keycloak.invalid,lde.invalid \
+    --expect operatonUrl=https://operaton.invalid \
+    --forbid acc.api.open-regels.nl,api.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.operaton.open-regels.nl,operaton.open-regels.nl,api.invalid,keycloak.invalid,lde.invalid,operaton.invalid \
  && node scripts/check-og.mjs image \
  && rm dist/staticwebapp.config.json
 

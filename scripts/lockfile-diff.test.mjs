@@ -2,7 +2,13 @@
 // no test runner, prints a PASS count, exits 1 on any failure. Runs in the
 // workflow that uses the script (zizmor.yml, job lockfile-review).
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -250,7 +256,7 @@ check(
 // ── Task 2: blocking rules, licences, install scripts ───────────────────────
 
 const bad = lock({
-  [nm("ok")]: pkg("ok", "1.0.0"),
+  [nm("ok")]: pkg("ok", "1.0.0", { bundleDependencies: ["bundled"] }),
   [nm("git")]: pkg("git", "1.0.0", {
     resolved: "git+ssh://git@github.com/x/git.git#abc",
   }),
@@ -471,9 +477,13 @@ const write = (name, data) => {
   writeFileSync(p, typeof data === "string" ? data : JSON.stringify(data));
   return p;
 };
+const noDeps = write("package.json", { name: "fixture" });
+mkdirSync(join(dir, "packages/w"), { recursive: true });
+write("packages/w/package.json", { name: "w" });
 const run = (...args) => {
+  const manifest = args.includes("--manifest") ? [] : ["--manifest", noDeps];
   try {
-    execFileSync(process.execPath, [SCRIPT, ...args], {
+    execFileSync(process.execPath, [SCRIPT, ...args, ...manifest], {
       stdio: "pipe",
       env: { ...process.env, GITHUB_ACTIONS: "" },
     });
@@ -905,6 +915,454 @@ check(
     .some((l) => /^\s*- \[x\]/.test(l)),
   false,
 );
+
+// ── What npm downloads: name, tarball and hash belong together ──────────────
+
+const rules = (doc, base) =>
+  L.blockingFindings(doc, base).map((f) => `${f.rule} ${f.key}`);
+const one = (name, version, extra) =>
+  lock({ [nm(name)]: pkg(name, version, extra) });
+const twoBase = lock({
+  [nm("a")]: pkg("a", "1.0.0"),
+  [nm("b")]: pkg("b", "1.0.0"),
+});
+const swapped = lock({
+  [nm("a")]: pkg("a", "1.0.0", {
+    resolved: reg("b", "1.0.0"),
+    integrity: "sha512-b-1.0.0",
+  }),
+  [nm("b")]: pkg("b", "1.0.0"),
+});
+check("the tarball of another package blocks", rules(swapped), [
+  `origin ${nm("a")}`,
+]);
+check(
+  "against the base, the change itself blocks too",
+  rules(swapped, twoBase),
+  [`origin ${nm("a")}`, `changed ${nm("a")}`],
+);
+check(
+  "the tarball of another version blocks",
+  rules(one("a", "1.0.0", { resolved: reg("a", "1.0.1") })),
+  [`origin ${nm("a")}`],
+);
+check("a scoped package has its own tarball", rules(one("@s/a", "1.0.0")), []);
+check(
+  "the unscoped package of the same name is another package",
+  rules(one("@s/a", "1.0.0", { resolved: reg("a", "1.0.0") })),
+  [`origin ${nm("@s/a")}`],
+);
+for (const [label, resolved] of [
+  ["a query", `${reg("a", "1.0.0")}?x=1`],
+  ["a fragment", `${reg("a", "1.0.0")}#x`],
+  ["a port", reg("a", "1.0.0").replace(".org/", ".org:8443/")],
+  [
+    "a user name",
+    reg("a", "1.0.0").replace("https://", "https://registry.npmjs.org@"),
+  ],
+  ["plain http", reg("a", "1.0.0").replace("https:", "http:")],
+  ["an encoded path", reg("a", "1.0.0").replace("/a/-/", "/%61/-/")],
+  ["a path with ..", "https://registry.npmjs.org/a/-/../../b/-/b-1.0.0.tgz"],
+  ["a local file", "file:a-1.0.0.tgz"],
+  ["no address", undefined],
+]) {
+  check(
+    `resolved with ${label} blocks`,
+    rules(one("a", "1.0.0", { resolved })),
+    [`origin ${nm("a")}`],
+  );
+}
+{
+  const version = "1.0.0/../../../b/-/b-1.0.0";
+  check(
+    "a version that is not a version blocks",
+    rules(
+      one("a", "1.0.0", {
+        version,
+        resolved: `https://registry.npmjs.org/a/-/a-${version}.tgz`,
+      }),
+    ),
+    [`origin ${nm("a")}`],
+  );
+}
+{
+  const other = one("a", "1.0.0", { integrity: "sha512-other" });
+  const found = L.blockingFindings(other, one("a", "1.0.0"));
+  check(
+    "another hash for the same version blocks",
+    found.map((f) => f.rule),
+    ["changed"],
+  );
+  check(
+    "the report shows the old and the new hash",
+    /sha512-a-1\.0\.0/.test(found[0].detail) &&
+      /sha512-other/.test(found[0].detail),
+    true,
+  );
+  check(
+    "a second copy with another hash blocks",
+    rules(
+      lock({
+        [nm("a")]: pkg("a", "1.0.0"),
+        [nm("x")]: pkg("x", "1.0.0"),
+        [`${nm("x")}/${nm("a")}`]: pkg("a", "1.0.0", {
+          integrity: "sha512-other",
+        }),
+      }),
+      one("a", "1.0.0"),
+    ),
+    [`changed ${nm("x")}/${nm("a")}`],
+  );
+}
+
+// Bundled packages are inside the tarball of the package that lists them.
+const inB = (version, extra = {}) => ({
+  version,
+  inBundle: true,
+  license: "MIT",
+  ...extra,
+});
+const bundle = lock({
+  [nm("p")]: pkg("p", "1.0.0", { bundleDependencies: ["q"] }),
+  [`${nm("p")}/${nm("q")}`]: inB("2.0.0", { dependencies: { r: "^3.0.0" } }),
+  [`${nm("p")}/${nm("r")}`]: inB("3.0.0"),
+  [`${nm("p")}/${nm("q")}/${nm("s")}`]: inB("4.0.0"),
+});
+check(
+  "listed, needed by a listed one, or inside one: bundled",
+  rules(bundle),
+  [],
+);
+check(
+  "inBundle without a package that bundles it blocks",
+  rules(
+    lock({
+      [nm("p")]: pkg("p", "1.0.0"),
+      [`${nm("p")}/${nm("q")}`]: inB("2.0.0"),
+      [nm("t")]: inB("1.0.0"),
+    }),
+  ),
+  [
+    `origin ${nm("p")}/${nm("q")}`,
+    `integrity ${nm("p")}/${nm("q")}`,
+    `origin ${nm("t")}`,
+    `integrity ${nm("t")}`,
+  ],
+);
+check(
+  "inBundle with an address follows the normal rules",
+  rules(one("a", "1.0.0", { inBundle: true, resolved: reg("b", "1.0.0") })),
+  [`origin ${nm("a")}`],
+);
+
+// Aliases: the directory has another name than the package in it.
+const alias = (dir, name, version, extra = {}) => ({
+  [nm(dir)]: pkg(name, version, { name, ...extra }),
+});
+const aliased = lock({ ...alias("a-cjs", "a", "1.0.0") });
+check("an alias has the tarball of its package", rules(aliased), []);
+check(
+  "an alias is listed under the name of its package",
+  [...L.collectPackages(aliased).keys()],
+  ["a"],
+);
+check("a new alias is reported", L.newAliases(lock({}), aliased), [
+  { alias: "a-cjs", name: "a", version: "1.0.0" },
+]);
+check("an alias that was there is not", L.newAliases(aliased, aliased), []);
+check(
+  "another package under an old name is reported, also when it is in the tree already",
+  L.newAliases(
+    twoBase,
+    lock({ ...alias("a", "b", "1.0.0"), [nm("b")]: pkg("b", "1.0.0") }),
+  ),
+  [{ alias: "a", name: "b", version: "1.0.0" }],
+);
+{
+  const rooted = (deps, entries) => {
+    const doc = lock(entries);
+    doc.packages[""].dependencies = deps;
+    return doc;
+  };
+  const base = rooted({ a: "^1.0.0" }, { [nm("a")]: pkg("a", "1.0.0") });
+  check(
+    "a direct dependency that becomes another package is a new one",
+    L.newDirectDependencies(
+      base,
+      rooted({ a: "npm:b@^1.0.0" }, alias("a", "b", "1.0.0")),
+    ),
+    [{ name: "b", manifest: "(root)", field: "dependencies", alias: "a" }],
+  );
+  check(
+    "also when only the lock file says so",
+    L.newDirectDependencies(
+      base,
+      rooted({ a: "^1.0.0" }, alias("a", "b", "1.0.0")),
+    ).map((d) => d.name),
+    ["b"],
+  );
+}
+
+// Entries that are not a tarball.
+const linkTo = (resolved, target = {}) =>
+  lock({ [nm("w")]: { resolved, link: true }, ...target });
+check(
+  "a link to a directory in the lock file passes",
+  rules(linkTo("packages/w", { "packages/w": { name: "w" } })),
+  [],
+);
+check(
+  "a new link is reported",
+  L.newLinks(lock({}), linkTo("packages/w", { "packages/w": {} })),
+  [{ name: "w", target: "packages/w" }],
+);
+check("a link to an unknown directory blocks", rules(linkTo("packages/w")), [
+  `link ${nm("w")}`,
+]);
+check(
+  "a link out of the project blocks",
+  rules(linkTo("../w", { "../w": {} })),
+  [`link ${nm("w")}`, "path ../w"],
+);
+check(
+  "a link to another package blocks",
+  rules(linkTo("node_modules/a", { [nm("a")]: pkg("a", "1.0.0") })),
+  [`link ${nm("w")}`],
+);
+check(
+  "a key that leads elsewhere blocks",
+  rules(lock({ "node_modules/x/../a": pkg("a", "1.0.0") })),
+  ["path node_modules/x/../a", "origin node_modules/x/../a"],
+);
+check(
+  "a package with its own lock file blocks",
+  rules(one("a", "1.0.0", { hasShrinkwrap: true })),
+  [`shrinkwrap ${nm("a")}`],
+);
+throws(
+  'rejects a "dependencies" section, which version 3 does not have',
+  () =>
+    L.parseLockfile(
+      JSON.stringify({ lockfileVersion: 3, packages: {}, dependencies: {} }),
+      "h",
+    ),
+  L.InputError,
+  /dependencies/,
+);
+
+// ── package.json decides what the direct dependencies are ──────────────────
+{
+  const rooted = (fields, entries = {}) => {
+    const doc = lock(entries);
+    Object.assign(doc.packages[""], fields);
+    return doc;
+  };
+  const found = (doc, manifest) =>
+    L.manifestFindings(doc, new Map([["", manifest]])).map(
+      (f) => `${f.rule} ${f.key} ${f.detail}`,
+    );
+  const deps = { a: "^1.0.0", b: "^1.0.0" };
+  check(
+    "the same dependencies pass, in any order",
+    found(rooted({ dependencies: deps }), {
+      dependencies: { b: "^1.0.0", a: "^1.0.0" },
+    }),
+    [],
+  );
+  check(
+    "empty fields count as absent",
+    found(rooted({ devDependencies: {} }), {
+      dependencies: {},
+      optionalDependencies: {},
+    }),
+    [],
+  );
+  check(
+    "npm drops a dependency that is optional too",
+    found(
+      rooted({ dependencies: { a: "1" }, optionalDependencies: { b: "1" } }),
+      {
+        dependencies: { a: "1", b: "1" },
+        optionalDependencies: { b: "1" },
+      },
+    ),
+    [],
+  );
+  for (const field of [
+    "dependencies",
+    "devDependencies",
+    "optionalDependencies",
+    "peerDependencies",
+  ]) {
+    check(
+      `${field}: one that the lock file does not list blocks`,
+      found(rooted({}), {
+        [field]: { a: "^1.0.0" },
+      }),
+      [
+        `manifest package.json ${field}: \`a\` is \`^1.0.0\` here and missing in the lock file`,
+      ],
+    );
+  }
+  check(
+    "another range blocks",
+    found(rooted({ dependencies: { a: "^1.0.0" } }), {
+      dependencies: { a: "^2.0.0" },
+    }),
+    [
+      "manifest package.json dependencies: `a` is `^2.0.0` here and `^1.0.0` in the lock file",
+    ],
+  );
+  check(
+    "one that only the lock file lists blocks",
+    found(rooted({ dependencies: { a: "1" } }), {}),
+    [
+      "manifest package.json dependencies: `a` is missing here and `1` in the lock file",
+    ],
+  );
+  throws(
+    "a field that is not an object is refused",
+    () => found(rooted({}), { dependencies: ["a"] }),
+    L.InputError,
+    /dependencies/,
+  );
+
+  const entries = { [nm("a")]: pkg("a", "1.0.0") };
+  const base = write("m-base.json", rooted({}, {}));
+  const head = write("m-head.json", rooted({}, entries));
+  const manifest = write("m-package.json", {
+    name: "fixture",
+    dependencies: { a: "^1.0.0" },
+  });
+  const report = join(dir, "m-report.md");
+  check(
+    "the command blocks on it",
+    run(base, head, "--config", cfg, "--out", report, "--manifest", manifest),
+    1,
+  );
+  check(
+    "and names the new direct dependency",
+    /New direct dependencies[^]*- `a` in `\(root\)` \(dependencies\)/.test(
+      readFileSync(report, "utf8"),
+    ),
+    true,
+  );
+  check(
+    "exit 2 without the file",
+    run(okBase, okHead, "--config", cfg, "--manifest", join(dir, "gone.json")),
+    2,
+  );
+  check(
+    "exit 2 on an invalid file",
+    run(
+      okBase,
+      okHead,
+      "--config",
+      cfg,
+      "--manifest",
+      write("m-bad.json", "{"),
+    ),
+    2,
+  );
+  let status = 0;
+  try {
+    execFileSync(process.execPath, [SCRIPT, okBase, okHead, "--config", cfg], {
+      stdio: "pipe",
+    });
+  } catch (err) {
+    status = err.status;
+  }
+  check("exit 2 without the option", status, 2);
+
+  // A workspace has a package.json of its own, next to the one of the root.
+  const ws = manifests(
+    {},
+    { "packages/a": { name: "@fixture/a", dependencies: { x: "1" } } },
+  );
+  const read = (files) =>
+    L.readManifests(
+      ws,
+      "p/package.json",
+      (path) => files[path.replace(/\\/g, "/")],
+    );
+  const manifestsOf = read({
+    "p/package.json": "{}",
+    "p/packages/a/package.json": '{"dependencies":{"x":"2"}}',
+  });
+  check(
+    "the package.json of a workspace is compared too",
+    L.manifestFindings(ws, manifestsOf).map((f) => f.key),
+    ["packages/a/package.json"],
+  );
+  // Two workspaces, through the command: every one is compared, and one
+  // without its package.json cannot be.
+  const several = (...paths) =>
+    write(
+      `m-${paths.length}.json`,
+      manifests({}, Object.fromEntries(paths.map((p) => [p, { name: p }]))),
+    );
+  mkdirSync(join(dir, "packages/x"), { recursive: true });
+  write("packages/x/package.json", { devDependencies: { a: "^1.0.0" } });
+  const both = several("packages/w", "packages/x");
+  check(
+    "a difference in any workspace blocks the command",
+    run(both, both, "--config", cfg, "--out", report),
+    1,
+  );
+  check(
+    "and is shown with its path",
+    /\*\*manifest\*\* `packages\/x\/package\.json`: devDependencies: `a`/.test(
+      readFileSync(report, "utf8"),
+    ),
+    true,
+  );
+  const gone = several("packages/w", "packages/x", "packages/gone");
+  check(
+    "exit 2 when a workspace has no package.json",
+    run(gone, gone, "--config", cfg),
+    2,
+  );
+  check(
+    "the direct dependencies are those of package.json",
+    [
+      ...L.directDependencies(
+        L.withManifests(
+          rooted({ dependencies: { b: "1" } }),
+          new Map([["", { devDependencies: { a: "1" } }]]),
+        ),
+      ).keys(),
+    ],
+    ["a"],
+  );
+}
+
+// ── bundleDependencies belongs to the published version ─────────────────────
+{
+  const plain = one("a", "1.0.0");
+  const lists = (names) => one("a", "1.0.0", { bundleDependencies: names });
+  check(
+    "a changed bundle of the same version blocks",
+    rules(lists(["b"]), plain),
+    [`bundle ${nm("a")}`],
+  );
+  check("a removed one too", rules(plain, lists(["b"])), [`bundle ${nm("a")}`]);
+  check(
+    "also with the other spelling",
+    rules(one("a", "1.0.0", { bundledDependencies: ["b"] }), plain),
+    [`bundle ${nm("a")}`],
+  );
+  check(
+    "the order does not matter",
+    rules(lists(["c", "b"]), lists(["b", "c"])),
+    [],
+  );
+  check("an empty list is no list", rules(lists([]), plain), []);
+  check(
+    "a new version may differ",
+    rules(one("a", "1.1.0", { bundleDependencies: ["b"] }), plain),
+    [],
+  );
+}
 
 // ── summary (later tasks insert their checks ABOVE this line) ───────────────
 if (failures.length) {

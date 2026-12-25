@@ -397,10 +397,14 @@ test.describe('ProcessView — controlled marks', () => {
 
     // Claim ours through the screen, so its assignee is the logged-in user's own id.
     await page.locator('.pb-taken-item', { hasText: mineName }).first().click();
+    // Wait for the answer, not for the button to go: it reads "Claimen…" as soon
+    // as it is clicked, and reopening before the claim is done reads the old assignee.
+    const claimed = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.url().endsWith(`/task/${mineTask.id}/claim`),
+      { timeout: 15_000 }
+    );
     await page.getByRole('button', { name: 'Taak claimen' }).click();
-    await expect(page.getByRole('button', { name: 'Taak claimen' })).toHaveCount(0, {
-      timeout: 15_000,
-    });
+    expect((await claimed).ok(), 'the claim succeeded').toBe(true);
 
     // Reopen through Mijn dag, not page.reload(): the token lives in memory, so a
     // full reload logs the test out. ProjectDetail fetches the open tasks again

@@ -1,0 +1,116 @@
+# Harness for ../operaton-acc.caddy (#547): the site file in front of a real
+# engine on PostgreSQL, with the images and settings of ../compose.yml and test
+# passwords. Throwaway: up, check, down -v. Never part of the local dev stack.
+# CADDY_IMAGE is CPRMV's (deployment/vm/acc/compose.yml on its acc branch).
+#
+#   export CADDY_IMAGE=caddy:2.11.9-alpine@sha256:...
+#   docker compose -p opacc -f deployment/operaton-acc/test/docker-compose.yml up -d
+#   sh deployment/operaton-acc/test/check-site.sh
+#   docker compose -p opacc -f deployment/operaton-acc/test/docker-compose.yml down -v
+#
+# Two Caddys, because the reader file is read at start-up: one with it, one
+# without.
+name: opacc
+
+x-caddy: &caddy
+  image: ${CADDY_IMAGE:?set CADDY_IMAGE to CPRMV's acc Caddy image}
+  depends_on:
+    - operaton-acc
+
+x-volumes:
+  - &caddyfile ./Caddyfile:/etc/caddy/Caddyfile:ro
+  - &site ../operaton-acc.caddy:/etc/caddy/sites.d/operaton-acc.caddy:ro
+  - &wellknown ../../vm/caddy/static/operaton/acc/.well-known:/etc/caddy/sites.d/operaton-acc/static/.well-known:ro
+  # The key security.txt names: the one copy in the repository.
+  - &gpg ../../vm/caddy/static/gpg.asc:/etc/caddy/sites.d/operaton-acc/static/gpg.asc:ro
+  - &status ./fixtures/status:/etc/caddy/sites.d/operaton-acc/status:ro
+
+services:
+  operaton-acc-postgres:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    environment:
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: harness-db
+      POSTGRES_DB: operaton
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U operaton']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+    memswap_limit: 512m
+
+  # Named as on the VM: the site file proxies to operaton-acc:8080. Its security
+  # settings are those of ../compose.yml (compose.test.mjs holds them equal).
+  operaton-acc:
+    image: operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
+    depends_on:
+      operaton-acc-postgres:
+        condition: service_healthy
+    environment:
+      TZ: Europe/Amsterdam
+      DB_DRIVER: org.postgresql.Driver
+      DB_URL: jdbc:postgresql://operaton-acc-postgres:5432/operaton
+      DB_USERNAME: operaton
+      DB_PASSWORD: harness-db
+      # Not `demo`: check-site.sh asserts that demo:demo is refused.
+      OPERATON_BPM_ADMINUSER_PASSWORD: harness-admin
+      JAVA_OPTS: >-
+        -XX:MaxRAMPercentage=70.0
+        -Doperaton.bpm.run.auth.enabled=true
+        -Doperaton.bpm.authorization.enabled=true
+        -Doperaton.bpm.run.cors.enabled=false
+        -Doperaton.bpm.run.example.enabled=false
+        -Doperaton.bpm.generic-properties.properties.loginMaxAttempts=2147483647
+        -Doperaton.bpm.generic-properties.properties.loginDelayBase=0
+      DEBUG: 'false'
+    # The limits of ../compose.yml, held equal by compose.test.mjs.
+    cpus: 1.5
+    mem_limit: 2g
+    memswap_limit: 2g
+    # For check-engine.sh, which seeds the fixtures straight into the engine.
+    ports:
+      - '127.0.0.1:8570:8080'
+
+  # One-shot, run by check-site.sh: the script the VM uses.
+  accounts:
+    profiles: [accounts]
+    image: curlimages/curl:8.22.0@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777
+    depends_on:
+      - operaton-acc
+    entrypoint: ['sh', '/provision-accounts.sh']
+    volumes:
+      - ../../vm/operaton/provision-accounts.sh:/provision-accounts.sh:ro
+    environment:
+      OPERATON_URL: http://operaton-acc:8080/engine-rest
+      OPERATON_ADMIN_USER: demo
+      OPERATON_ADMIN_PASSWORD: harness-admin
+      # rbaBackendAcc: a name the VM has, for the login-lock checks.
+      SERVICE_ACCOUNTS: rbaBackend ldeBackend rbaBackendAcc
+      PW_RBABACKEND: rbaBackend
+      PW_RBABACKENDACC: rbaBackendAcc
+      PW_LDEBACKEND: ldeBackend
+      EXISTING_ADMIN_MEMBERS: ''
+      PUBLIC_READER_PASSWORD: publicReader
+
+  # With the reader file, as the VM should be.
+  caddy-reader:
+    <<: *caddy
+    volumes:
+      [
+        *caddyfile,
+        *site,
+        *wellknown,
+        *gpg,
+        *status,
+        './fixtures/public-reader:/etc/caddy/sites.d/operaton-acc/public-reader:ro',
+      ]
+    ports:
+      - '127.0.0.1:8571:443'
+
+  # Without it: the glob matches nothing.
+  caddy-missing:
+    <<: *caddy
+    volumes: [*caddyfile, *site, *wellknown, *gpg, *status]
+    ports:
+      - '127.0.0.1:8572:443'

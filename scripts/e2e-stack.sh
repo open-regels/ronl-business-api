@@ -107,6 +107,7 @@ frontend() {
     -e API_URL=http://localhost:3002/v1 \
     -e KEYCLOAK_URL=http://localhost:8080 \
     -e LDE_API_URL=http://localhost:3001/v1 \
+    -e OPERATON_URL=http://localhost:8081 \
     "$FRONTEND_IMAGE" node serve.mjs --root dist --app runtime-config.json --port 5173
 }
 

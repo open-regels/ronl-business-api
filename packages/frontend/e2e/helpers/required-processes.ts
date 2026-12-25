@@ -1,4 +1,4 @@
-import { isLocalTarget, OPERATON_URL, targetLabel, operatonFetch } from './target';
+import { OPERATON_URL, targetLabel, operatonFetch } from './target';
 
 export interface RequiredProcess {
   processDefinitionKey: string;
@@ -6,24 +6,23 @@ export interface RequiredProcess {
 }
 
 interface ProcessSpec {
-  /** Key as deployed from linked-data-explorer/e2e-fixtures onto the local engine. */
+  /** Key as deployed from linked-data-explorer/e2e-fixtures, on every target. */
   fixtureKey: string;
-  /** Key as deployed on a shared tier, from public/examples, with the E2E labels stripped. */
-  deployedKey: string;
   /** Tenant the definition must run under. The same on every target, by design. */
   tenantId: string;
 }
 
 /**
- * The eleven process definitions ronl-business-api's E2E suite requires. Kept
+ * The twenty process definitions ronl-business-api's E2E suite requires. Kept
  * in sync with linked-data-explorer's own e2e-fixtures/manifest.json by hand —
  * see docs/superpowers/specs/2026-08-14-tenant-mandatory-adoption-design.md
  * Section C for why this is two small manifests rather than one shared file.
  *
- * Exactly one thing varies per target: the sub-process KEY. The fixtures carry
- * a deliberate `...E2E` suffix so a fixture gets its own Operaton key, distinct
- * from the deployed example (see the manifest's `source` notes); a shared tier
- * runs the plain key from public/examples.
+ * The keys are the fixtures' own on every target (#547): a sub-process fixture
+ * carries a deliberate `...E2E` suffix, so it gets its own Operaton key, distinct
+ * from the deployed example (see the manifest's `source` notes). On ACC, LDE's
+ * backend deploys the bundle and keeps it in step; `npm run e2e:deploy-fixtures`
+ * puts it on a local engine.
  *
  * Tenancy does NOT vary. Every tier is meant to mirror localhost: these
  * processes are tenant-scoped everywhere, and an untenanted copy on a tier is
@@ -43,49 +42,77 @@ interface ProcessSpec {
 const PROCESS_SPECS: ProcessSpec[] = [
   {
     fixtureKey: 'AwbShellProcess',
-    deployedKey: 'AwbShellProcess',
     tenantId: 'flevoland',
   },
   {
     fixtureKey: 'TreeFellingPermitSubProcessE2E',
-    deployedKey: 'TreeFellingPermitSubProcess',
     tenantId: 'flevoland',
   },
   {
     fixtureKey: 'RipR21Process',
-    deployedKey: 'RipR21Process',
     tenantId: 'flevoland',
   },
   // process-view.spec.ts starts its own R2.2 project (the infra board's
   // Mijn dag) and its own R2.4 (a parallel split, for the marks and bars): #560.
   {
     fixtureKey: 'RipR22Process',
-    deployedKey: 'RipR22Process',
     tenantId: 'flevoland',
   },
   {
     fixtureKey: 'RipR24Process',
-    deployedKey: 'RipR24Process',
+    tenantId: 'flevoland',
+  },
+  // rip-phases-journey.spec.ts works each of these from start to end (#547).
+  {
+    fixtureKey: 'RipR23Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR31Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR32Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR41Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR51Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR52Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR53Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR54Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR61Process',
     tenantId: 'flevoland',
   },
   {
     fixtureKey: 'ThuisbatterijSubsidieAanvraagProcess',
-    deployedKey: 'ThuisbatterijSubsidieAanvraagProcess',
     tenantId: 'flevoland',
   },
   {
     fixtureKey: 'ThuisbatterijSubsidieDecisionSubProcessE2E',
-    deployedKey: 'ThuisbatterijSubsidieDecisionSubProcess',
     tenantId: 'flevoland',
   },
   {
     fixtureKey: 'AwbZorgtoeslagProcess',
-    deployedKey: 'AwbZorgtoeslagProcess',
     tenantId: 'toeslagen',
   },
   {
     fixtureKey: 'ZorgtoeslagProvisionalSubProcessE2E',
-    deployedKey: 'ZorgtoeslagProvisionalSubProcess',
     tenantId: 'toeslagen',
   },
   // Deployed from linked-data-explorer's examples/organizations/heusden/
@@ -93,18 +120,16 @@ const PROCESS_SPECS: ProcessSpec[] = [
   // variant of this bundle.
   {
     fixtureKey: 'HeusdenpasAanvraagProcess',
-    deployedKey: 'HeusdenpasAanvraagProcess',
     tenantId: 'heusden',
   },
   {
     fixtureKey: 'HeusdenpasBeoordelingSubProcess',
-    deployedKey: 'HeusdenpasBeoordelingSubProcess',
     tenantId: 'heusden',
   },
 ];
 
 export const REQUIRED_PROCESSES: RequiredProcess[] = PROCESS_SPECS.map((spec) => ({
-  processDefinitionKey: isLocalTarget ? spec.fixtureKey : spec.deployedKey,
+  processDefinitionKey: spec.fixtureKey,
   tenantId: spec.tenantId,
 }));
 

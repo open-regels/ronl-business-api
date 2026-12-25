@@ -3,7 +3,7 @@
 import { InputError } from "./lockfile-diff.mjs";
 import * as G from "./dependency-gate.mjs";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -508,10 +508,11 @@ const lock = (pkgs) => ({ lockfileVersion: 3, packages: { "": {}, ...pkgs } });
     },
   });
   check(
-    "changedVersions skips link/inBundle/non-registry entries",
+    "changedVersions skips links and other origins",
     G.changedVersions(base, head),
     [
       { name: "a", version: "1.1.0" },
+      { name: "bund", version: "1.0.0" },
       { name: "c", version: "2.0.0" },
     ],
   );
@@ -843,7 +844,7 @@ const leftPad = {
   maintainers: [{ name: "a" }, { name: "b" }],
   license: "MIT",
   repository: { url: "git+https://github.com/pad/left-pad.git" },
-  versions: { "3.2.5": {} },
+  versions: { "3.2.5": { dist: { integrity: "sha512-x" } } },
 };
 {
   const facts = await G.gatherFacts({
@@ -1054,8 +1055,12 @@ const cli = (args, env = {}) =>
   const emptyLock = join(dir, "lock.json");
   writeFileSync(emptyLock, '{"lockfileVersion":3,"packages":{"":{}}}');
   const gateOut = join(dir, "gate.md");
+  const manifest = join(dir, "package.json");
+  writeFileSync(manifest, "{}");
+  const twoLocks = [emptyLock, emptyLock, "--register", good];
+  check("--manifest is required", cli(twoLocks).status, 2);
   const noNumber = cli(
-    [emptyLock, emptyLock, "--register", good, "--out", gateOut],
+    [...twoLocks, "--manifest", manifest, "--out", gateOut],
     { PR_AUTHOR: "renovate[bot]", PR_NUMBER: "" },
   );
   check(
@@ -1120,13 +1125,18 @@ const cli = (args, env = {}) =>
     "https://api.github.com/repos/o/r/issues/21": { state: "open" },
   };
   const seen = [];
+  // Workspaces are read next to the package.json of the root.
+  const root = mkdtempSync(join(dir, "root-"));
+  mkdirSync(join(root, "packages/backend"), { recursive: true });
+  files.manifest = join(root, "package.json");
+  writeFileSync(files.manifest, "{}");
+  writeFileSync(
+    join(root, "packages/backend/package.json"),
+    JSON.stringify({ dependencies: { "left-pad": "^3" } }),
+  );
   const args = [
-    files.base,
-    files.head,
-    "--config",
-    files.config,
-    "--register",
-    files.register,
+    ...[files.base, files.head, "--manifest", files.manifest],
+    ...["--config", files.config, "--register", files.register],
   ];
   const env = { GITHUB_REPOSITORY: "o/r", PR_AUTHOR: "someone" };
   const result = await G.run(args, env, NOW, {
@@ -1170,6 +1180,186 @@ const cli = (args, env = {}) =>
   ok(
     "run: a registry 404 is exit 2, never clean",
     err instanceof InputError && /registry left-pad/.test(err.message),
+  );
+}
+
+// ── The package npm downloads: alias, bundle and hash ──────────────────────
+{
+  const base = lock({ "node_modules/a": reg("a", "1.0.0") });
+  const bundler = {
+    "node_modules/p": reg("p", "1.0.0", { bundleDependencies: ["q"] }),
+    "node_modules/p/node_modules/q": { version: "2.0.0", inBundle: true },
+  };
+  check(
+    "changedVersions names the package behind an alias, and the bundled ones",
+    G.changedVersions(
+      base,
+      lock({
+        "node_modules/a": reg("a", "1.0.0"),
+        "node_modules/a-cjs": reg("a", "0.9.0", { name: "a" }),
+        ...bundler,
+      }),
+    ),
+    [
+      { name: "a", version: "0.9.0" },
+      { name: "p", version: "1.0.0" },
+      { name: "q", version: "2.0.0", bundled: true },
+    ],
+  );
+  const packument = (
+    version,
+    integrity,
+    time = "2026-01-01T00:00:00Z",
+    extra = {},
+  ) => ({
+    time: { [version]: time },
+    versions: { [version]: { dist: { integrity }, ...extra } },
+  });
+  const url = (n) => `https://registry.npmjs.org/${n}`;
+  const files = Object.fromEntries(
+    ["base", "head", "config", "register", "manifest"].map((n) => [
+      n,
+      join(dir, `id-${n}.json`),
+    ]),
+  );
+  writeFileSync(
+    files.config,
+    JSON.stringify({ allowLicenses: ["MIT"], minReleaseAgeDays: 14 }),
+  );
+  const gate = (head, routes, overrides = [], manifest = {}) => {
+    writeFileSync(files.manifest, JSON.stringify(manifest));
+    writeFileSync(files.base, JSON.stringify(base));
+    writeFileSync(
+      files.head,
+      JSON.stringify(lock({ "node_modules/a": reg("a", "1.0.0"), ...head })),
+    );
+    writeFileSync(
+      files.register,
+      JSON.stringify({ dependencies: [], cooldownOverrides: overrides }),
+    );
+    return G.run(
+      [
+        ...[files.base, files.head, "--manifest", files.manifest],
+        ...["--config", files.config, "--register", files.register],
+      ],
+      { GITHUB_REPOSITORY: "o/r", PR_AUTHOR: "someone" },
+      NOW,
+      { fetchImpl: fakeFetch(routes), sleep: noSleep },
+    );
+  };
+  // The workspace of the fixtures, next to the package.json of the root.
+  mkdirSync(join(dir, "packages/w"), { recursive: true });
+  writeFileSync(
+    join(dir, "packages/w/package.json"),
+    JSON.stringify({ name: "w", dependencies: { c: "^1.0.0" } }),
+  );
+  const aliasHead = {
+    "node_modules/wrap-cjs": reg("wrap", "7.0.0", { name: "wrap" }),
+  };
+  check(
+    "an alias is looked up under the name of its package",
+    (await gate(aliasHead, { [url("wrap")]: packument("7.0.0", "sha512-x") }))
+      .code,
+    0,
+  );
+  const wrong = await gate(aliasHead, {
+    [url("wrap")]: packument("7.0.0", "sha512-y"),
+  });
+  ok(
+    "a hash that is not the one in the registry blocks",
+    wrong.code === 1 &&
+      wrong.report.includes("`sha512-x`") &&
+      wrong.report.includes("`sha512-y`"),
+  );
+  const issue = {
+    "https://api.github.com/repos/o/r/issues/5": { state: "open" },
+  };
+  const cover = (name, version) => [
+    { package: name, version, reason: "why", issue: 5 },
+  ];
+  check(
+    "an override does not reach a wrong hash",
+    (
+      await gate(
+        aliasHead,
+        { [url("wrap")]: packument("7.0.0", "sha512-y"), ...issue },
+        cover("wrap", "7.0.0"),
+      )
+    ).code,
+    1,
+  );
+  check(
+    "an override does not reach a version the registry does not have",
+    (
+      await gate(
+        aliasHead,
+        { [url("wrap")]: packument("6.0.0", "sha512-x"), ...issue },
+        cover("wrap", "7.0.0"),
+      )
+    ).code,
+    1,
+  );
+  const direct = await gate(
+    { "node_modules/c": reg("c", "1.0.0") },
+    { [url("c")]: packument("1.0.0", "sha512-x") },
+    [],
+    { dependencies: { c: "^1.0.0" } },
+  );
+  ok(
+    "a direct dependency that only package.json lists needs an entry",
+    direct.code === 1 &&
+      /no entry in dependency-register.json for `c` in `\(root\)`/.test(
+        direct.report,
+      ),
+  );
+  const lists = { bundleDependencies: ["q"] };
+  const p = { [url("p")]: packument("1.0.0", "sha512-x", undefined, lists) };
+  const workspace = await gate(
+    { "packages/w": { name: "w" }, "node_modules/c": reg("c", "1.0.0") },
+    { [url("c")]: packument("1.0.0", "sha512-x") },
+  );
+  ok(
+    "also when it is the package.json of a workspace",
+    workspace.code === 1 &&
+      /no entry in dependency-register.json for `c` in `packages\/w`/.test(
+        workspace.report,
+      ),
+  );
+  const unlisted = await gate(bundler, {
+    [url("p")]: packument("1.0.0", "sha512-x"),
+    [url("q")]: packument("2.0.0"),
+  });
+  ok(
+    "a bundle that the registry does not list blocks",
+    unlisted.code === 1 &&
+      /`p` `1.0.0`: the lock file says it bundles `q`, the registry nothing/.test(
+        unlisted.report,
+      ),
+  );
+  check(
+    "a bundled package needs no hash",
+    (await gate(bundler, { ...p, [url("q")]: packument("2.0.0") })).code,
+    0,
+  );
+  check(
+    "a young bundled package blocks",
+    (
+      await gate(bundler, {
+        ...p,
+        [url("q")]: packument("2.0.0", undefined, "2026-11-26T00:00:00Z"),
+      })
+    ).code,
+    1,
+  );
+  check(
+    "a bundled package that is not in the registry blocks",
+    (await gate(bundler, p)).code,
+    1,
+  );
+  const excepted = await gate(bundler, { ...p, ...issue }, cover("q", "2.0.0"));
+  ok(
+    "an override reaches that one, because it only exists inside the bundle",
+    excepted.code === 0 && /not in the registry/.test(excepted.report),
   );
 }
 

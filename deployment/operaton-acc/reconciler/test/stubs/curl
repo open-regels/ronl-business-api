@@ -1,0 +1,24 @@
+#!/bin/sh
+# Test stub for `curl`, used by reconcile.bats: answers
+# `curl -w '%{http_code}' .../engine-rest/version` with the HTTP status in
+# $STUB_DIR/version_status_<release> for the release last brought up, else in
+# $STUB_DIR/version_status, else 401, as an engine whose login is on does. With
+# no release brought up, or while $STUB_DIR/version_refused holds a number above
+# 0 (one less after each call), the connection is refused: curl then writes 000
+# and exits 7.
+printf 'curl %s\n' "$*" >>"$STUB_DIR/calls.log"
+
+refused=$(cat "$STUB_DIR/version_refused" 2>/dev/null || echo 0)
+if [ ! -f "$STUB_DIR/last_up" ] || [ "$refused" -gt 0 ]; then
+  [ "$refused" -gt 0 ] && echo "$((refused - 1))" >"$STUB_DIR/version_refused"
+  printf '000'
+  exit 7
+fi
+case " $* " in
+*/engine-rest/version" "*)
+  f=$STUB_DIR/version_status_$(cat "$STUB_DIR/last_up")
+  [ -f "$f" ] || f=$STUB_DIR/version_status
+  printf '%s' "$(cat "$f" 2>/dev/null || echo 401)"
+  ;;
+*) printf '404' ;;
+esac

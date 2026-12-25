@@ -323,7 +323,8 @@ Drive an R2.1 project to the approval task with
 ```bash
 BACKEND_URL=https://acc.api.open-regels.nl \
 KEYCLOAK_URL=https://acc.keycloak.open-regels.nl \
-OPERATON_URL=https://operaton.open-regels.nl/engine-rest \
+OPERATON_URL=https://acc.operaton.open-regels.nl/engine-rest \
+OPERATON_USERNAME=demo OPERATON_PASSWORD='<acc engine password>' \
 START_USER=test-infra-flevoland START_PASSWORD='<acc password>' \
   bash scripts/rip-r21-to-approval.sh
 ```

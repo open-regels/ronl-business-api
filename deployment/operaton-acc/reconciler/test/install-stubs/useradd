@@ -1,0 +1,4 @@
+#!/bin/sh
+# Test stub for `useradd`, used by install.bats: logs the call to $STUB_DIR/calls.log.
+printf 'useradd %s\n' "$*" >>"$STUB_DIR/calls.log"
+touch "$STUB_DIR/user_exists"

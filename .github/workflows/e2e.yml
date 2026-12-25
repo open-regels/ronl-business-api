@@ -61,7 +61,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          node --test scripts/e2e-plan.test.mjs scripts/e2e-stack.test.mjs scripts/e2e-gitlab-stub.test.mjs
+          node --test scripts/e2e-plan.test.mjs scripts/e2e-stack.test.mjs scripts/e2e-gitlab-stub.test.mjs scripts/e2e-target.test.mjs
           # --no-renames: a move counts its old and its new path.
           git diff --no-renames --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
           node scripts/e2e-plan.mjs < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
@@ -155,7 +155,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: open-regels/linked-data-explorer
-          ref: 02353e00dd44cba05e3ff30ca61511c696966e84
+          ref: fc75fcc9b444fb8e310d3f18908c3509dbade575
           path: lde
           persist-credentials: false
 
@@ -171,7 +171,7 @@ jobs:
       - name: Start the LDE stack
         id: lde
         if: steps.plan.outputs.run == 'true'
-        uses: open-regels/linked-data-explorer/.github/actions/lde-stack@02353e00dd44cba05e3ff30ca61511c696966e84 # acc
+        uses: open-regels/linked-data-explorer/.github/actions/lde-stack@fc75fcc9b444fb8e310d3f18908c3509dbade575 # acc
         with:
           realm: config/keycloak/ronl-realm.json
           # The realm's login theme (loginTheme: ronl), for the accessibility specs.

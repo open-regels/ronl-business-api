@@ -48,6 +48,7 @@ docker run -d --name "$name" -p 127.0.0.1:18084:8080 \
   -e API_URL=https://api.smoke.invalid/v1 \
   -e KEYCLOAK_URL=https://keycloak.smoke.invalid \
   -e LDE_API_URL=https://lde.smoke.invalid/v1 \
+  -e OPERATON_URL=https://operaton.smoke.invalid \
   "$image" >/dev/null || exit 1
 
 deadline=$(($(date +%s) + timeout))
@@ -71,7 +72,8 @@ for pair in '"apiUrl":"https://api.smoke.invalid/v1"' \
   '"keycloakUrl":"https://keycloak.smoke.invalid"' \
   '"keycloakRealm":"ronl"' \
   '"keycloakClientId":"ronl-business-api"' \
-  '"ldeApiUrl":"https://lde.smoke.invalid/v1"'; do
+  '"ldeApiUrl":"https://lde.smoke.invalid/v1"' \
+  '"operatonUrl":"https://operaton.smoke.invalid"'; do
   printf '%s' "$config" | grep -qF "$pair" || fail "/config.js does not hold $pair"
 done
 
@@ -133,6 +135,7 @@ docker stop "$name" >/dev/null || fail 'docker stop failed'
 docker run -d --name "$name2" \
   -e KEYCLOAK_URL=https://keycloak.smoke.invalid \
   -e LDE_API_URL=https://lde.smoke.invalid/v1 \
+  -e OPERATON_URL=https://operaton.smoke.invalid \
   "$image" >/dev/null || fail 'could not start the image without API_URL'
 deadline=$(($(date +%s) + 15))
 while [ "$(docker inspect -f '{{.State.Running}}' "$name2" 2>/dev/null)" = true ] &&

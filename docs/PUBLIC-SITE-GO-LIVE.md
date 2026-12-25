@@ -373,6 +373,9 @@ The live-test scripts gained real coverage in this delta (`test-smoke-live.sh`,
 `test-m2m-routes.sh`, `test-edocs-live.sh`, `test-doccle-live.sh`), but **none has a `prod`
 preset** — `TARGET` accepts only `local|acc` and hard-errors otherwise. To point one at
 PROD, override `BASE_URL` / `KEYCLOAK_URL` explicitly rather than passing `TARGET=prod`.
+For `test-m2m-routes.sh`, also set `LIFECYCLE_KEY=ZorgtoeslagProvisionalSubProcess`: its
+default is a fixture key that PROD's engine may not have, and the write part is then
+skipped without failing.
 
 ## Rollback
 

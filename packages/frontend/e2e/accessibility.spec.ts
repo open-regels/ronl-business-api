@@ -69,9 +69,10 @@ test.describe('Accessibility — axe-core, one scan per page type', () => {
     await page.goto('/auth', { waitUntil: 'commit' });
     // Not locator.waitFor: since Playwright 1.64 it waits for the pending
     // authorize navigation, which the 204 above never lets finish. A page
-    // function is not held up by it, and neither is the axe scan.
+    // function is not held up by it, and neither is the axe scan. After only the
+    // commit the document can still be without a body: wait on, do not throw.
     await page.waitForFunction(
-      () => document.body.innerText.includes('Verbinding maken...'),
+      () => document.body?.innerText.includes('Verbinding maken...') ?? false,
       null,
       {
         timeout: 15_000,

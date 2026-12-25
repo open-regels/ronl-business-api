@@ -1,0 +1,198 @@
+name: Operaton ACC site
+
+# Checks deployment/operaton-acc/ (#547), ACC's own Operaton engine: the compose
+# project, the scripts, and the Caddy site file as CPRMV's Caddy on vm-cprmv-acc
+# loads it, next to ACC Keycloak's. The site file is validated against CPRMV's
+# acc Caddyfile and the Caddy image CPRMV pins, fetched at run time, never
+# copied: CPRMV's acc branch can change underneath an unchanged file here, so
+# this also runs daily, and a failing daily run opens an issue. Derived from
+# keycloak-acc-site.yml.
+on:
+  schedule:
+    # 05:53 UTC, daily. Off the hour, like the other daily checks, because
+    # GitHub queues scheduled workflows at the top of it.
+    - cron: '53 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/operaton-acc-site.yml'
+      - 'deployment/operaton-acc/**'
+      # provision-accounts.sh and the checks the harness shares.
+      - 'deployment/vm/operaton/**'
+      # check-site.sh holds the rules equal to these.
+      - 'deployment/vm/caddy/operaton-engine-rest.caddy'
+      # The security.txt site.sh places and the harness serves.
+      - 'deployment/vm/caddy/static/operaton/acc/**'
+      # On the same Caddy, so validated together.
+      - 'deployment/keycloak-acc/keycloak-acc.caddy'
+  push:
+    branches: [acc, main]
+    paths:
+      - '.github/workflows/operaton-acc-site.yml'
+      - 'deployment/operaton-acc/**'
+      # provision-accounts.sh and the checks the harness shares.
+      - 'deployment/vm/operaton/**'
+      # check-site.sh holds the rules equal to these.
+      - 'deployment/vm/caddy/operaton-engine-rest.caddy'
+      # The security.txt site.sh places and the harness serves.
+      - 'deployment/vm/caddy/static/operaton/acc/**'
+      # On the same Caddy, so validated together.
+      - 'deployment/keycloak-acc/keycloak-acc.caddy'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The reconciler that deploys compose.yml on the VM, the scripts for the steps
+  # on the VM (vm/) and the owner's script. Not on the daily run: that one watches
+  # CPRMV's acc, which cannot change these tests' outcome, and its tracking issue
+  # is about the site file.
+  operaton-acc-reconciler:
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out bats-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bats-core/bats-core
+          ref: eb7f42f8d608ac693d7a4b67474f6714ea68cfc5 # v1.14.0
+          # The action only accepts a path inside the workspace.
+          path: bats-core
+          persist-credentials: false
+
+      - name: Shellcheck the scripts and the stubs
+        working-directory: deployment/operaton-acc
+        run: shellcheck *.sh vm/*.sh test/*.sh reconciler/*.sh reconciler/test/stubs/* reconciler/test/install-stubs/*
+
+      - name: Tests of the reconciler, the VM scripts and the owner's script
+        # jq, git, flock (util-linux), curl and coreutils are on the runner image.
+        # The tests commit in temporary repositories, so git needs an identity.
+        # vm.bats runs as root, as its scripts do on the VM: one test gives a
+        # directory to another user.
+        run: |
+          git config --global user.email ci@example.invalid
+          git config --global user.name ci
+          ./bats-core/install.sh "$RUNNER_TEMP/bats"
+          "$RUNNER_TEMP/bats/bin/bats" deployment/operaton-acc/reconciler/test deployment/operaton-acc/test/owner.bats
+          sudo "$RUNNER_TEMP/bats/bin/bats" deployment/operaton-acc/test/vm.bats
+
+  # Not "audit": that is zizmor.yml's required check, and required checks
+  # match by name (see dependency-audit.yml).
+  operaton-acc-site:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # To open, update and close the tracking issue below, on a scheduled run.
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out CPRMV's acc branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: open-regels/cprmv
+          ref: acc
+          path: cprmv
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # An exact literal, like upstream-certs.yml; Renovate maintains it.
+          node-version: '24.23.0'
+
+      - name: Validate the site file with CPRMV's Caddyfile and Caddy image
+        id: validate
+        # bash, not the default: GitHub runs a step without `shell:` as
+        # `bash -e`, without pipefail, and `| tee` then hid every failure of
+        # the script, so a broken CPRMV reported green (test/workflow.test.mjs).
+        shell: bash
+        run: |
+          {
+            echo "### Checked against CPRMV acc"
+            echo "Commit: \`$(git -C cprmv rev-parse HEAD)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          sh deployment/operaton-acc/test/validate-with-cprmv.sh "$PWD/cprmv" | tee validate.log
+          grep '^caddy_image=' validate.log >> "$GITHUB_OUTPUT"
+          grep '^caddy_image=' validate.log | sed 's/^caddy_image=/Caddy image: `/; s/$/`/' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test the compose project and this workflow's validation step
+        if: ${{ always() }}
+        run: node --test deployment/operaton-acc/test/compose.test.mjs deployment/operaton-acc/test/workflow.test.mjs
+
+      - name: Start the harness
+        id: harness
+        if: ${{ always() && steps.validate.outputs.caddy_image != '' }}
+        env:
+          CADDY_IMAGE: ${{ steps.validate.outputs.caddy_image }}
+        run: docker compose -p opacc -f deployment/operaton-acc/test/docker-compose.yml up -d
+
+      - name: Check what is public, what needs a login, static files and headers
+        if: ${{ always() && steps.harness.outcome == 'success' }}
+        # check-site.sh runs docker compose itself.
+        env:
+          CADDY_IMAGE: ${{ steps.validate.outputs.caddy_image }}
+        run: sh deployment/operaton-acc/test/check-site.sh
+
+      - name: Harness logs
+        if: ${{ failure() && steps.harness.outcome != 'skipped' }}
+        env:
+          CADDY_IMAGE: ${{ steps.validate.outputs.caddy_image }}
+        run: docker compose -p opacc -f deployment/operaton-acc/test/docker-compose.yml logs --tail 100
+
+      - name: Stop the harness
+        if: ${{ always() && steps.harness.outcome != 'skipped' }}
+        env:
+          CADDY_IMAGE: ${{ steps.validate.outputs.caddy_image }}
+        run: docker compose -p opacc -f deployment/operaton-acc/test/docker-compose.yml down -v
+
+      - name: Open, update or close the tracking issue
+        if: ${{ always() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+          TITLE: 'Operaton ACC site file no longer fits CPRMV acc'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          existing=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq "[.[] | select(.title == \"$TITLE\")] | .[0].number // empty")
+          {
+            echo "Opened by the daily Operaton ACC site check on $(date -u '+%Y-%m-%d %H:%M UTC')."
+            echo
+            echo "\`deployment/operaton-acc/operaton-acc.caddy\` failed against CPRMV's \`acc\` branch:"
+            echo "its Caddyfile, its Caddy image, ACC Keycloak's site file next to it, or the harness."
+            echo "The VM loads this file into CPRMV's Caddy, so a reload there may now fail. See the"
+            echo "run, and \`deployment/operaton-acc/README.md\`."
+            echo
+            echo "Run: $RUN_URL"
+          } > body.md
+          if [ "$JOB_STATUS" = "success" ]; then
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "The site file fits CPRMV acc again as of $(date -u '+%Y-%m-%d'). Closing. Run: $RUN_URL"
+              gh issue close "$existing"
+              echo "Closed #$existing"
+            else
+              echo "Clean, and no open issue to close."
+            fi
+          else
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file body.md
+              echo "Updated #$existing"
+            else
+              gh issue create --title "$TITLE" --body-file body.md --label bug
+              echo "Opened a new issue"
+            fi
+          fi

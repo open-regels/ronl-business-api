@@ -1,9 +1,15 @@
 # Operaton on the VM
 
-`prod/docker-compose.yml` is the Operaton engine on the VM (`operaton.open-regels.nl`), shared by ACC and PROD
-until PROD moves to its own engine. It runs **Operaton 1.0.0**. The upgrade is #423, and the VM applying this
+`prod/docker-compose.yml` is the Operaton engine on the VM (`operaton.open-regels.nl`): PROD's engine. ACC
+shared it until 25 December 2026. It runs **Operaton 1.0.0**. The upgrade is #423, and the VM applying this
 directory itself is #196. Until then, everything here is applied **by hand**, and merging changes nothing on
 the VM.
+
+**ACC has an engine of its own** (#547), `acc.operaton.open-regels.nl`:
+[`deployment/operaton-acc/`](../../operaton-acc/README.md), which is also its runbook. Nothing on this page
+applies to that engine, except that it uses `provision-accounts.sh` and the scripts in `test/` from here: a
+change to those counts for both. The ACC accounts below are no longer used, but
+stay until the owner removes them: going back to this engine needs them.
 
 Since #415 the engine's REST API requires a login, except for reading the rules:
 
@@ -26,13 +32,13 @@ call them is linked-data-explorer#163.
 
 ## Accounts
 
-| Account                           | Group            | Used by                                            |
-| --------------------------------- | ---------------- | -------------------------------------------------- |
-| `rbaBackendAcc`, `rbaBackendProd` | `operaton-admin` | the RBA backend, its worker and the AI assistant   |
-| `ldeBackendAcc`, `ldeBackendProd` | `operaton-admin` | the LDE backend and its worker                     |
-| `demo`                            | `operaton-admin` | operators: curl, RIP scripts, e2e against ACC/PROD |
-| the four personal accounts        | `operaton-admin` | Cockpit and Tasklist                               |
-| `publicReader`                    | none             | Caddy only, for the public rule paths              |
+| Account                           | Group            | Used by                                          |
+| --------------------------------- | ---------------- | ------------------------------------------------ |
+| `rbaBackendAcc`, `rbaBackendProd` | `operaton-admin` | the RBA backend, its worker and the AI assistant |
+| `ldeBackendAcc`, `ldeBackendProd` | `operaton-admin` | the LDE backend and its worker                   |
+| `demo`                            | `operaton-admin` | operators: curl, RIP scripts, e2e against PROD   |
+| the four personal accounts        | `operaton-admin` | Cockpit and Tasklist                             |
+| `publicReader`                    | none             | Caddy only, for the public rule paths            |
 
 Account IDs are camelCase: Operaton rejects dashes (`[a-zA-Z0-9]+`). Passwords never go in this repository.
 

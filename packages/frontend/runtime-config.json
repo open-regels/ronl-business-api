@@ -10,6 +10,7 @@
       "type": "name",
       "default": "ronl-business-api"
     },
-    { "key": "ldeApiUrl", "variable": "LDE_API_URL", "type": "url" }
+    { "key": "ldeApiUrl", "variable": "LDE_API_URL", "type": "url" },
+    { "key": "operatonUrl", "variable": "OPERATON_URL", "type": "url" }
   ]
 }

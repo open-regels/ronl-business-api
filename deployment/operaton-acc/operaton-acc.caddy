@@ -1,0 +1,154 @@
+# ACC's own Operaton engine on vm-cprmv-acc (#547). CPRMV's Caddy loads this
+# file from /etc/caddy/sites.d/operaton-acc.caddy, with the files it serves and
+# the reader file under /etc/caddy/sites.d/operaton-acc/. Self-contained: it
+# defines and imports no snippets, so a change to CPRMV's Caddyfile cannot
+# collide with it.
+#
+# The engine-rest rules are those of the shared engine,
+# deployment/vm/caddy/operaton-engine-rest.caddy (#415), with the same matchers:
+# - Reading the rules and evaluating a decision is public. A request on those
+#   paths WITHOUT an Authorization header is forwarded as the read-only Operaton
+#   user publicReader.
+# - Everything else under /engine-rest is forwarded unchanged: without the
+#   caller's own credentials, Operaton answers 401.
+# - CORS only on the public paths, without credentials.
+# - A path under /engine-rest with a `;`, an empty segment (`//`), or a `.` or
+#   `..` segment is refused with 400, with a login or without.
+#
+# publicReader's login comes from a file that exists on the VM only,
+# /etc/caddy/sites.d/operaton-acc/public-reader, one line:
+#   header_up Authorization "Basic <base64 of publicReader:password>"
+# It fails closed: the glob only warns when it matches nothing, so without the
+# file the public paths are forwarded without a login and answer 401. A plain
+# import of a missing file would stop Caddy, and CPRMV's and Keycloak's sites
+# with it. Every file named public-reader* is read, so keep no copies beside it.
+# A DIRECTORY named public-reader does stop Caddy from loading, and Docker
+# creates one when the source of a bind mount is missing.
+#
+# Validate before every reload, with CPRMV's Caddyfile and every other site
+# file. Tested by test/check-site.sh and test/validate-with-cprmv.sh.
+acc.operaton.open-regels.nl {
+	# security.txt and the key it names, from the static directory on the VM.
+	handle /.well-known/* {
+		root * /etc/caddy/sites.d/operaton-acc/static
+		file_server
+	}
+	handle /*.asc {
+		root * /etc/caddy/sites.d/operaton-acc/static
+		file_server
+	}
+
+	# The reconciler's status (#547, #196), which it writes into status/ after
+	# every run. Public by design, as CPRMV's: no secret goes in.
+	handle /deploy-status.json {
+		root * /etc/caddy/sites.d/operaton-acc/status
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	# Refused with 400, with a login or without: a path under /engine-rest that
+	# holds a `;`, an empty segment (`//`), or a `.` or `..` segment. Dots inside a
+	# name are fine.
+	# Keep this first, and keep it a test on {http.request.uri.path}: the path
+	# decoded (%3B and %2e count too) and before cleaning. path_regexp only limits
+	# it to /engine-rest: the web apps keep their `;jsessionid`.
+	@er_matrix {
+		path_regexp ^/engine-rest
+		vars_regexp er_matrix {http.request.uri.path} ";|//|(?:^|/)\.{1,2}(?:/|$)"
+	}
+	handle @er_matrix {
+		respond 400
+	}
+
+	# Reading the rules: definitions and their XML, deployments and their resources.
+	# Exact shapes, anchored, so sub-resources that return instance data
+	# (statistics, form-variables, start forms, ...) are never public.
+	@public_read {
+		method GET
+		path_regexp public_read ^/engine-rest/(?:(?:process-definition|decision-definition|decision-requirements-definition)(?:/count)?|(?:process-definition|decision-definition|decision-requirements-definition)/(?:key/[^/]+(?:/tenant-id/[^/]+)?|[^/]+)(?:/xml)?|deployment(?:/count)?|deployment/[^/]+(?:/resources(?:/[^/]+(?:/data)?)?)?)$
+		not path */statistics
+		not header Authorization *
+	}
+
+	# Evaluating a decision: the published implementedBy links point here.
+	@public_evaluate {
+		method POST
+		path_regexp public_evaluate ^/engine-rest/decision-definition/(?:key/[^/]+(?:/tenant-id/[^/]+)?|[^/]+)/evaluate$
+		not header Authorization *
+	}
+
+	# Browser preflight, for the public paths only.
+	@public_preflight {
+		method OPTIONS
+		path_regexp public_preflight ^/engine-rest/(?:process-definition|decision-definition|decision-requirements-definition|deployment)(?:/.*)?$
+	}
+
+	@engine_rest path /engine-rest/*
+
+	handle @public_preflight {
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Methods "GET, POST, OPTIONS"
+		header Access-Control-Allow-Headers "Content-Type"
+		header Access-Control-Max-Age "3600"
+		respond "" 204
+	}
+
+	handle @public_read {
+		header Access-Control-Allow-Origin "*"
+		reverse_proxy operaton-acc:8080 {
+			header_up Host {host}
+			import /etc/caddy/sites.d/operaton-acc/public-reader*
+			# The engine's own CORS header, if it sends one: Caddy sets the single
+			# Access-Control-Allow-Origin above; a second copy makes browsers reject both.
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Credentials
+		}
+	}
+
+	handle @public_evaluate {
+		header Access-Control-Allow-Origin "*"
+		reverse_proxy operaton-acc:8080 {
+			header_up Host {host}
+			import /etc/caddy/sites.d/operaton-acc/public-reader*
+			# The engine's own CORS header, if it sends one: Caddy sets the single
+			# Access-Control-Allow-Origin above; a second copy makes browsers reject both.
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Credentials
+		}
+	}
+
+	handle @engine_rest {
+		reverse_proxy operaton-acc:8080 {
+			header_up Host {host}
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Credentials
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+		}
+	}
+
+	# All other routes (Cockpit, Tasklist, Admin): the headers of the shared
+	# engine's site, (enhanced_security_headers) in deployment/vm/caddy/Caddyfile.
+	handle {
+		header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		header X-Content-Type-Options "nosniff"
+		header X-Frame-Options "DENY"
+		header X-XSS-Protection "1; mode=block"
+		header Referrer-Policy "same-origin"
+		header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()"
+		header Cross-Origin-Embedder-Policy "require-corp"
+		header Cross-Origin-Opener-Policy "same-origin"
+		header Cross-Origin-Resource-Policy "same-origin"
+		# The web apps send some of these themselves, and a header sent twice is
+		# read unpredictably: Caddy's are the only ones.
+		reverse_proxy operaton-acc:8080 {
+			header_down -Strict-Transport-Security
+			header_down -X-Content-Type-Options
+			header_down -X-Frame-Options
+			header_down -X-XSS-Protection
+			header_down -Referrer-Policy
+		}
+	}
+
+	encode gzip
+}

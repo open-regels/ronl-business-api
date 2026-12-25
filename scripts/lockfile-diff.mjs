@@ -9,8 +9,9 @@
  * and says which of those happened (ICTU recommendation 9;
  * open-regels/linked-data-explorer#248).
  *
- * Reads the lockfiles only: it never runs npm and never installs, like the
- * daily audit (--package-lock-only) and the release SBOM.
+ * Reads the lockfiles and the package.json files (of the root and of every
+ * workspace) only: it never runs npm and never installs, like the daily audit
+ * (--package-lock-only) and the release SBOM.
  *
  * The same file in linked-data-explorer, ttl-editor and ronl-business-api;
  * each repository's policy is lockfile-review.json at its root.
@@ -18,12 +19,14 @@
  *
  * Usage:
  *   node scripts/lockfile-diff.mjs <base-lockfile> <head-lockfile>
+ *     --manifest <package.json of head>
  *     [--config lockfile-review.json] [--out report.md] [--comment comment.md]
  *
- * Exit: 0 nothing blocking, 1 a blocking finding, 2 a lockfile or the config
- * could not be used — which must never read as clean.
+ * Exit: 0 nothing blocking, 1 a blocking finding, 2 a lockfile, a package.json
+ * or the config could not be used — which must never read as clean.
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const REGISTRY = "https://registry.npmjs.org/";
@@ -47,6 +50,11 @@ export function parseLockfile(text, label) {
   if (!doc.packages || typeof doc.packages !== "object") {
     throw new InputError(`${label} has no "packages" map`);
   }
+  if (doc.dependencies !== undefined) {
+    throw new InputError(
+      `${label} has a "dependencies" section, which version 3 does not have`,
+    );
+  }
   return doc;
 }
 
@@ -66,6 +74,87 @@ export function installedEntries(doc) {
 /** "node_modules/a/node_modules/@s/b" -> "@s/b" */
 export function nameOf(key) {
   return key.slice(key.lastIndexOf(NODE_MODULES) + NODE_MODULES.length);
+}
+
+/**
+ * The package an entry installs. npm records `name` only when it differs from
+ * the directory, which is what an alias is: "wrap-ansi-cjs" holds wrap-ansi.
+ */
+export function packageOf(key, entry) {
+  return typeof entry.name === "string" && entry.name
+    ? entry.name
+    : nameOf(key);
+}
+
+const NAME = /^(?:@[a-z0-9~_-][a-z0-9._~-]*\/)?[a-z0-9~_-][a-z0-9._~-]*$/i;
+const VERSION = /^\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?(?:\+[0-9a-z.-]+)?$/i;
+
+/** The one address the npm registry has for a version, or null when either part is malformed. */
+export function tarballOf(name, version) {
+  if (!NAME.test(name) || typeof version !== "string" || !VERSION.test(version))
+    return null;
+  return `${REGISTRY}${name}/-/${name.slice(name.indexOf("/") + 1)}-${version}.tgz`;
+}
+
+/**
+ * The lockfile key `name` resolves to from the package at `fromKey`, the way
+ * Node looks it up: its own node_modules first, then each one further up, to
+ * the root. Null when the lockfile has no such package.
+ */
+export function resolveFrom(packages, fromKey, name) {
+  let dir = fromKey;
+  for (;;) {
+    const key = dir ? `${dir}/node_modules/${name}` : `node_modules/${name}`;
+    if (packages[key]) return key;
+    if (!dir) return null;
+    const i = dir.lastIndexOf("/node_modules/");
+    if (i >= 0) dir = dir.slice(0, i);
+    else if (dir.startsWith("node_modules/")) dir = "";
+    else dir = dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "";
+  }
+}
+
+/**
+ * Whether a package is inside the tarball of another one, by npm's own rule
+ * (getBundler in @npmcli/arborist): the package around it lists it in
+ * bundleDependencies, or is bundled itself, or a bundled neighbour needs it.
+ */
+function insideBundle(packages, key, seen = new Set()) {
+  const at = key.lastIndexOf(`/${NODE_MODULES}`);
+  if (at < 0 || seen.has(key)) return false;
+  seen.add(key);
+  const parent = key.slice(0, at);
+  if (insideBundle(packages, parent, seen)) return true;
+  const name = nameOf(key);
+  const listed = packages[parent]?.bundleDependencies;
+  if (Array.isArray(listed) && listed.includes(name)) return true;
+  if (!Array.isArray(listed)) return false;
+  return Object.entries(packages).some(
+    ([from, entry]) =>
+      from.startsWith(`${parent}/${NODE_MODULES}`) &&
+      [
+        entry.dependencies,
+        entry.optionalDependencies,
+        entry.peerDependencies,
+      ].some((deps) => deps && Object.hasOwn(deps, name)) &&
+      resolveFrom(packages, from, name) === key &&
+      insideBundle(packages, from, seen),
+  );
+}
+
+/**
+ * A bundled package: npm records it without an address and a hash, because the
+ * tarball around it has both. With an address of its own it is a normal package,
+ * whatever `inBundle` says.
+ */
+export function isBundled(doc, key) {
+  const entry = doc.packages[key];
+  return (
+    entry.inBundle === true &&
+    entry.resolved === undefined &&
+    entry.integrity === undefined &&
+    insideBundle(doc.packages, key)
+  );
 }
 
 /** SPDX text, the legacy { type } object, or null when none is recorded. */
@@ -106,7 +195,7 @@ export function compareVersions(a, b) {
 export function collectPackages(doc) {
   const acc = new Map();
   for (const [key, entry] of installedEntries(doc)) {
-    const name = nameOf(key);
+    const name = packageOf(key, entry);
     const rec = acc.get(name) ?? {
       versions: new Set(),
       paths: {},
@@ -209,28 +298,143 @@ export function diffPackages(base, head) {
   };
 }
 
+const segmentsOk = (path) =>
+  !path.includes("\\") &&
+  path.split("/").every((part) => part && part !== "." && part !== "..");
+
 /**
- * The two rules that fail the check, over the whole head lockfile: a bad
- * entry fails however it arrived. A bundled dependency (inBundle) ships
- * inside its parent's tarball, which carries the integrity; npm records
- * neither resolved nor integrity for it.
+ * The names a package bundles, sorted, from any spelling npm accepts (its
+ * normalize step): bundledDependencies, `true` for every dependency, an object.
  */
-export function blockingFindings(doc) {
-  const findings = [];
+export function bundleOf(manifest) {
+  const listed = manifest.bundleDependencies ?? manifest.bundledDependencies;
+  if (listed === true) return Object.keys(manifest.dependencies ?? {}).sort();
+  if (!listed || typeof listed !== "object") return [];
+  return (
+    Array.isArray(listed) ? listed.map(String) : Object.keys(listed)
+  ).sort();
+}
+
+/** `a`, `b`, or "nothing". */
+export const namesOrNothing = (names) =>
+  names.length ? names.map(code).join(", ") : "nothing";
+
+const versionOf = (key, entry) => `${packageOf(key, entry)}@${entry.version}`;
+
+/** name@version -> the "address hash" pairs a lockfile records for it. */
+function recorded(doc) {
+  const out = new Map();
   for (const [key, entry] of installedEntries(doc)) {
-    if (entry.inBundle) continue;
-    const from = entry.resolved;
-    if (typeof from !== "string" || !from.startsWith(REGISTRY)) {
-      const detail = from
-        ? `resolved from ${code(from)}`
-        : "no resolved origin recorded";
-      findings.push({ rule: "origin", key, detail });
+    if (isBundled(doc, key)) continue;
+    const id = versionOf(key, entry);
+    out.set(
+      id,
+      (out.get(id) ?? new Set()).add(`${entry.resolved} ${entry.integrity}`),
+    );
+  }
+  return out;
+}
+
+/**
+ * The rules that fail the check, over the whole head lockfile: a bad entry
+ * fails however it arrived.
+ *
+ * - origin: `resolved` is the npm registry's tarball of exactly the package
+ *   and version the entry names. npm installs what `resolved` points at.
+ * - integrity: there is a hash.
+ * - changed (with a base): a published version never changes, so neither may
+ *   its address or hash.
+ * - bundle (with a base): nor may the list of what it bundles. npm leaves out
+ *   what is on that list, expecting it in the tarball.
+ * - link: a link leads to a directory of this project that the lockfile
+ *   describes, such as a workspace.
+ * - path: no key leads out of its own directory.
+ * - shrinkwrap: a package with a lockfile of its own decides itself what npm
+ *   installs under it.
+ *
+ * A bundled package has no address and hash (see isBundled).
+ */
+export function blockingFindings(doc, baseDoc) {
+  const findings = [];
+  const before = baseDoc ? recorded(baseDoc) : new Map();
+  const bundles = new Map(
+    baseDoc
+      ? installedEntries(baseDoc).map(([k, e]) => [
+          versionOf(k, e),
+          bundleOf(e),
+        ])
+      : [],
+  );
+  for (const [key, entry] of Object.entries(doc.packages)) {
+    if (key === "") continue;
+    const add = (rule, detail) => findings.push({ rule, key, detail });
+    if (!segmentsOk(key)) add("path", "not a plain path");
+    if (entry.link) {
+      const to = entry.resolved;
+      if (
+        typeof to !== "string" ||
+        to.includes(NODE_MODULES) ||
+        !segmentsOk(to) ||
+        !doc.packages[to]
+      ) {
+        add("link", `leads to ${code(to)}, not to a directory of this project`);
+      }
+      continue;
     }
-    if (!entry.integrity) {
-      findings.push({ rule: "integrity", key, detail: "no integrity hash" });
+    if (!key.includes(NODE_MODULES)) continue;
+    if (entry.hasShrinkwrap) add("shrinkwrap", "has a lockfile of its own");
+    const id = versionOf(key, entry);
+    const bundled = bundles.get(id);
+    if (bundled && bundled.join() !== bundleOf(entry).join()) {
+      add(
+        "bundle",
+        `${code(id)} bundled ${namesOrNothing(bundled)} and now ${namesOrNothing(bundleOf(entry))}`,
+      );
+    }
+    if (isBundled(doc, key)) continue;
+    const from = entry.resolved;
+    if (typeof from !== "string" || !from)
+      add("origin", "no resolved origin recorded");
+    else if (from !== tarballOf(packageOf(key, entry), entry.version)) {
+      add(
+        "origin",
+        `resolved from ${code(from)}, not the npm registry's tarball of ${code(id)}`,
+      );
+    }
+    if (!entry.integrity) add("integrity", "no integrity hash");
+    const was = before.get(id);
+    if (was && !was.has(`${from} ${entry.integrity}`)) {
+      add(
+        "changed",
+        `${code(id)} was ${[...was].map(code).join(", ")} and is now ${code(`${from} ${entry.integrity}`)}`,
+      );
     }
   }
   return findings;
+}
+
+/** Aliases that head has and base does not: a directory that holds a package of another name. */
+export function newAliases(baseDoc, headDoc) {
+  const aliases = (doc) =>
+    installedEntries(doc)
+      .map(([key, e]) => ({
+        alias: nameOf(key),
+        name: packageOf(key, e),
+        version: e.version,
+      }))
+      .filter((a) => a.alias !== a.name);
+  const id = (a) => `${a.alias}\u0000${a.name}`;
+  const seen = new Set(aliases(baseDoc).map(id));
+  return aliases(headDoc).filter((a) => !seen.has(id(a)) && seen.add(id(a)));
+}
+
+/** Links to a directory of this project that head has and base does not. */
+export function newLinks(baseDoc, headDoc) {
+  return Object.entries(headDoc.packages)
+    .filter(
+      ([key, e]) => e.link && baseDoc.packages[key]?.resolved !== e.resolved,
+    )
+    .map(([key, e]) => ({ name: nameOf(key), target: e.resolved }));
 }
 
 /** SPDX, simply: AND binds tighter than OR; parentheses ignored. */
@@ -286,24 +490,121 @@ const DIRECT_FIELDS = [
   "peerDependencies",
 ];
 
+/** The project itself ("") and its workspaces: what has a package.json in this repository. */
+const localEntries = (doc) =>
+  Object.entries(doc.packages).filter(
+    ([key, entry]) => !key.includes(NODE_MODULES) && !entry.link,
+  );
+
+const manifestPath = (key) =>
+  key === "" ? "package.json" : `${key}/package.json`;
+
+/**
+ * The dependency fields as npm writes them to the lockfile: no empty ones, and
+ * a name in optionalDependencies is no longer in dependencies.
+ */
+function dependencyFields(manifest, label) {
+  const out = {};
+  for (const field of DIRECT_FIELDS) {
+    const deps = manifest[field] ?? {};
+    if (typeof deps !== "object" || Array.isArray(deps)) {
+      throw new InputError(`${label}: "${field}" must be an object`);
+    }
+    out[field] = { ...deps };
+  }
+  for (const name of Object.keys(out.optionalDependencies))
+    delete out.dependencies[name];
+  return out;
+}
+
+/** The package.json of the project at `path` and those of its workspaces, by lockfile key. */
+export function readManifests(doc, path, read) {
+  const manifests = new Map();
+  for (const [key] of localEntries(doc)) {
+    const file = key === "" ? path : join(dirname(path), manifestPath(key));
+    const text = read(file, "package.json");
+    let manifest;
+    try {
+      manifest = JSON.parse(text);
+    } catch (err) {
+      throw new InputError(`${file} is not valid JSON: ${err.message}`);
+    }
+    if (!manifest || typeof manifest !== "object")
+      throw new InputError(`${file} is not an object`);
+    manifests.set(key, manifest);
+  }
+  if (!manifests.has(""))
+    throw new InputError("the lockfile has no entry for the project itself");
+  return manifests;
+}
+
+/** Differences between the dependencies of a package.json and the lockfile's copy of them. */
+export function manifestFindings(doc, manifests) {
+  const findings = [];
+  const show = (deps, name) =>
+    Object.hasOwn(deps, name) ? code(deps[name]) : "missing";
+  for (const [key, manifest] of manifests) {
+    const file = manifestPath(key);
+    const here = dependencyFields(manifest, file);
+    const locked = dependencyFields(
+      doc.packages[key],
+      `the lock file's copy of ${file}`,
+    );
+    for (const field of DIRECT_FIELDS) {
+      const names = new Set([
+        ...Object.keys(here[field]),
+        ...Object.keys(locked[field]),
+      ]);
+      for (const name of [...names].sort()) {
+        const [a, b] = [show(here[field], name), show(locked[field], name)];
+        if (a === b) continue;
+        findings.push({
+          rule: "manifest",
+          key: file,
+          detail: `${field}: ${code(name)} is ${a} here and ${b} in the lock file`,
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+/** The lockfile with the dependencies of every package.json in place of its own copy. */
+export function withManifests(doc, manifests) {
+  const packages = { ...doc.packages };
+  for (const [key, manifest] of manifests) {
+    packages[key] = {
+      ...packages[key],
+      ...dependencyFields(manifest, manifestPath(key)),
+    };
+  }
+  return { ...doc, packages };
+}
+
 /**
  * Every direct dependency the lockfile records, as name → [{manifest,
  * field}]. The lockfile keeps its own copy of each package.json: "" for the
- * root and one entry per workspace path, so this reads the manifests without
- * reading a single package.json. Workspace packages depending on each other
- * are not dependencies in this sense and are left out.
+ * root and one entry per workspace path. Of a head lockfile, pass
+ * withManifests(): package.json decides what is direct. Workspace packages
+ * depending on each other are not dependencies in this sense and are left out.
+ * `name` is the package that is installed; `alias` is the declared name when
+ * that is another one.
  */
 export function directDependencies(doc) {
-  const manifests = Object.entries(doc.packages).filter(
-    ([key, entry]) => !key.includes(NODE_MODULES) && !entry.link,
-  );
+  const manifests = localEntries(doc);
   const local = new Set(manifests.map(([, entry]) => entry.name));
   const direct = new Map();
   for (const [key, entry] of manifests) {
     for (const field of DIRECT_FIELDS) {
-      for (const name of Object.keys(entry[field] ?? {})) {
-        if (local.has(name)) continue;
+      for (const [declared, spec] of Object.entries(entry[field] ?? {})) {
+        const at = resolveFrom(doc.packages, key, declared);
+        const locked = at && !doc.packages[at].link ? doc.packages[at] : null;
+        if (local.has(declared) && !locked) continue;
+        const name = locked
+          ? packageOf(at, locked)
+          : (/^npm:(@?[^@]+)/.exec(spec)?.[1] ?? declared);
         const where = { manifest: key === "" ? "(root)" : key, field };
+        if (name !== declared) where.alias = declared;
         direct.set(name, [...(direct.get(name) ?? []), where]);
       }
     }
@@ -404,7 +705,14 @@ function list(title, lines) {
 }
 
 /** The Markdown report: verdict, blocking findings, prompts, then changes. */
-export function renderReport({ blocking, diff, review, newDirect = [] }) {
+export function renderReport({
+  blocking,
+  diff,
+  review,
+  newDirect = [],
+  aliases = [],
+  links = [],
+}) {
   const runtime = (items) => items.filter((p) => !p.dev).length;
   const verdict = blocking.length
     ? `**✗ ${plural(blocking.length, "blocking finding")}** — the check fails.`
@@ -436,11 +744,23 @@ export function renderReport({ blocking, diff, review, newDirect = [] }) {
             "(ICTU recommendation 1).",
           "",
           ...newDirect.map(
-            (d) => `- ${code(d.name)} in ${code(d.manifest)} (${d.field})`,
+            (d) =>
+              `- ${code(d.name)} in ${code(d.manifest)} (${d.field})` +
+              (d.alias ? `, installed as ${code(d.alias)}` : ""),
           ),
           "",
         ]
       : []),
+    ...list(
+      "New aliases",
+      aliases.map(
+        (a) => `- ${code(a.alias)} is ${code(a.name)} ${code(a.version)}`,
+      ),
+    ),
+    ...list(
+      "New links to a directory of this project",
+      links.map((l) => `- ${code(l.name)} → ${code(l.target)}`),
+    ),
     ...list(
       "Downgrades",
       review.downgrades.map(
@@ -557,7 +877,7 @@ function main(argv) {
   if (positional.length !== 2) {
     throw new InputError(
       "usage: lockfile-diff.mjs <base-lockfile> <head-lockfile> " +
-        "[--config file] [--out file] [--comment file]",
+        "--manifest package.json [--config file] [--out file] [--comment file]",
     );
   }
   const read = (path, label) => {
@@ -567,6 +887,9 @@ function main(argv) {
       throw new InputError(`cannot read ${label} ${path}: ${err.code}`);
     }
   };
+  const manifestFile = option("--manifest");
+  if (!manifestFile)
+    throw new InputError("--manifest is needed: the package.json of head");
   const configPath = option("--config") ?? "lockfile-review.json";
   const config = parseConfig(read(configPath, "config"), configPath);
   const [basePath, headPath] = positional;
@@ -576,9 +899,25 @@ function main(argv) {
   const head = collectPackages(headDoc);
   const diff = diffPackages(base, head);
   const review = reviewFindings(base, head, diff, config.allow);
-  const blocking = blockingFindings(headDoc);
-  const newDirect = newDirectDependencies(baseDoc, headDoc);
-  const report = renderReport({ blocking, diff, review, newDirect });
+  const manifests = readManifests(headDoc, manifestFile, read);
+  const blocking = [
+    ...manifestFindings(headDoc, manifests),
+    ...blockingFindings(headDoc, baseDoc),
+  ];
+  const newDirect = newDirectDependencies(
+    baseDoc,
+    withManifests(headDoc, manifests),
+  );
+  const aliases = newAliases(baseDoc, headDoc);
+  const links = newLinks(baseDoc, headDoc);
+  const report = renderReport({
+    blocking,
+    diff,
+    review,
+    newDirect,
+    aliases,
+    links,
+  });
   const out = option("--out");
   if (out) writeFileSync(out, report);
   else process.stdout.write(`${report}\n`);

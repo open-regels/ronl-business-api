@@ -26,7 +26,7 @@
 #   RIP_KEYS       comma-separated process-definition keys
 #                  (default: every RipR* key deployed on the engine, discovered)
 #
-# ACC: OPERATON_URL=https://operaton.open-regels.nl/engine-rest \
+# ACC: OPERATON_URL=https://acc.operaton.open-regels.nl/engine-rest \
 #        OPERATON_USERNAME=<admin> OPERATON_PASSWORD=<password> bash scripts/rip-purge-instances.sh
 # Think twice before doing that — ACC history is not yours alone.
 #

@@ -363,8 +363,8 @@ jobs:
   # A reviewer is shown `prettier ^3.9.7 -> ^3.9.8`; what moves is
   # package-lock.json, and nobody reads that diff. Required on acc: it runs
   # on every pull request, because this workflow has no paths filter, and
-  # succeeds at once when the lockfile is unchanged -- so it can be required
-  # without the never-reports trap.
+  # succeeds at once when the lockfile and every package.json are unchanged --
+  # so it can be required without the never-reports trap.
   #
   # Two jobs, for the trust boundary: this one runs code from the head ref
   # (the script and the lockfile) with a READ-ONLY token; the comment job
@@ -415,6 +415,24 @@ jobs:
           node scripts/dependency-gate.mjs --check-register
       - name: Test the lockfile completeness check
         run: node scripts/check-lockfile-complete.test.mjs
+      - name: Test the check for regular files
+        run: node --test scripts/check-regular-files.test.mjs
+      - name: The root package-lock.json is the only npm lockfile
+        # npm also reads npm-shrinkwrap.json, and prefers it to
+        # package-lock.json. The workspaces share the lockfile of the root.
+        run: |
+          found=$(git ls-files -- '*package-lock.json' '*npm-shrinkwrap.json')
+          if [ "$found" != package-lock.json ]; then
+            printf '❌ Expected package-lock.json as the only npm lockfile, and found:\n%s\n' "$found"
+            exit 1
+          fi
+      - name: Every reviewed file is a regular file
+        # Git compares the target of a symbolic link; npm and the scripts below
+        # read what it points to. The shell expands packages/* as npm does for
+        # the workspaces, so it finds one behind a linked directory too.
+        run: |
+          sh scripts/check-regular-files.sh package-lock.json lockfile-review.json \
+            dependency-register.json package.json packages/*/package.json
       - name: Compare package-lock.json with the base
         id: diff
         env:
@@ -430,14 +448,16 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          # Only a lockfile change runs the gate. A pull request that edits
-          # dependency-register.json alone gets the structural check above,
-          # not the evidence check: an entry is judged when its dependency is
-          # new, which always moves the lockfile. On purpose; see "New
-          # dependencies: the register gate" in SECURITY-PIPELINE.md.
-          if git diff --quiet "$BASE_SHA" HEAD -- package-lock.json; then
+          # Only a change to the lockfile or a package.json (of the root or a
+          # workspace: a dependency can be added to that file alone) runs the
+          # gate. A pull request that edits dependency-register.json alone gets
+          # the structural check above, not the evidence check: an entry is
+          # judged when its dependency is new, which always moves one of those.
+          # On purpose; see "New dependencies: the register gate" in
+          # SECURITY-PIPELINE.md.
+          if git diff --quiet "$BASE_SHA" HEAD -- package-lock.json ':(glob)**/package.json'; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "package-lock.json is unchanged by this pull request." >> "$GITHUB_STEP_SUMMARY"
+            echo "package-lock.json and every package.json are unchanged by this pull request." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -451,6 +471,7 @@ jobs:
           fi
           status=0
           node scripts/lockfile-diff.mjs "$RUNNER_TEMP/base-lock.json" package-lock.json \
+            --manifest package.json \
             --config lockfile-review.json \
             --out "$RUNNER_TEMP/report.md" || status=$?
           # The gate runs whatever the diff said, so one comment shows both
@@ -458,6 +479,7 @@ jobs:
           # gate writes its own "could not run" section, saying why.
           gate_status=0
           node scripts/dependency-gate.mjs "$RUNNER_TEMP/base-lock.json" package-lock.json \
+            --manifest package.json \
             --config lockfile-review.json \
             --out "$RUNNER_TEMP/gate.md" || gate_status=$?
           if [ ! -f "$RUNNER_TEMP/gate.md" ]; then
@@ -502,13 +524,11 @@ jobs:
     needs: lockfile-review
     # !cancelled(), not always(): a red check still gets the comment that says
     # why, but a run superseded by a newer push does not overwrite the newer
-    # report with its own (#248 final review). A report must exist: an empty
-    # body would fail the job and leave the previous comment standing. Same-
-    # repo branches only: a fork's token is read-only, and its summary suffices.
+    # report with its own (#248 final review). Without a report the job writes a
+    # text of its own, so the comment always agrees with the check. Same-repo
+    # branches only: a fork's token is read-only, and its summary suffices.
     if: >-
       !cancelled() && github.event_name == 'pull_request' &&
-      needs.lockfile-review.outputs.changed == 'true' &&
-      needs.lockfile-review.outputs.report != '' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     permissions:
@@ -522,12 +542,24 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           REPORT: ${{ needs.lockfile-review.outputs.report }}
+          RESULT: ${{ needs.lockfile-review.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           marker='<!-- lockfile-review -->'
+          # Without a report: the check stopped before the comparison, or
+          # nothing it compares differs from the base. The second needs a text
+          # only when an earlier push left a comment.
+          create=true
+          if [ -z "$REPORT" ] && [ "$RESULT" = success ]; then
+            create=false
+            REPORT=$(printf '%s\n### Lockfile review\n\nThis pull request does not change package-lock.json or a package.json.' "$marker")
+          elif [ -z "$REPORT" ]; then
+            REPORT=$(printf '%s\n### Lockfile review\n\n**✗ The lockfile review could not run** — the check fails. See the [job log](%s).' "$marker" "$RUN_URL")
+          fi
           id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n1)
           if [ -n "$id" ]; then
             gh api --method PATCH "repos/$REPO/issues/comments/$id" -f body="$REPORT" > /dev/null
-          else
+          elif [ "$create" = true ]; then
             gh api --method POST "repos/$REPO/issues/$PR/comments" -f body="$REPORT" > /dev/null
           fi

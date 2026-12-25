@@ -77,13 +77,14 @@ test('the backend names no host outside the runner', () => {
   }
 });
 
-test('the frontend serves on 5173 with its three addresses', () => {
+test('the frontend serves on 5173 with its four addresses', () => {
   const frontend = line('rba-e2e-frontend');
   for (const part of [
     '--network host',
     '-e API_URL=http://localhost:3002/v1',
     '-e KEYCLOAK_URL=http://localhost:8080',
     '-e LDE_API_URL=http://localhost:3001/v1',
+    '-e OPERATON_URL=http://localhost:8081 ',
   ]) {
     assert.ok(frontend.includes(part), part);
   }
