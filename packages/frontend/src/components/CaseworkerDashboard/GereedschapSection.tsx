@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getConfig } from '../../config';
 import { businessApi } from '../../services/api';
 import type { KeycloakUser } from '@ronl/shared';
 
@@ -62,7 +63,10 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     id: 'operaton',
     label: 'Operaton Cockpit',
     description: 'Procesbeheer en monitoring van BPMN-instanties.',
-    url: 'https://operaton.open-regels.nl/',
+    // Each tier has its own engine (#547).
+    get url() {
+      return getConfig().operatonUrl;
+    },
     icon: '⚙️',
     roles: ['admin'],
     statusWidget: true,

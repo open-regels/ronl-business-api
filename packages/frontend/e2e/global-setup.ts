@@ -141,10 +141,11 @@ export default async function globalSetup() {
               'under its tenant, the shared decisions without one.',
             ]
           : [
-              'A shared tier runs the de-labelled bundle from',
-              'linked-data-explorer/packages/frontend/public/examples/<tenant>/ — the same',
-              'content as the fixtures, without the E2E annotation and without the',
-              '`...E2E` sub-process key. Redeploy that bundle under the tenant shown above.',
+              'Every tier runs the fixture bundle, linked-data-explorer/e2e-fixtures/manifest.json.',
+              'On ACC the LDE backend deploys it, at start-up and every 15 minutes: read',
+              '`e2eFixtures` in its /v1/health, and check that it names the engine above.',
+              'Nothing does that on PROD, and npm run e2e:deploy-fixtures refuses it: import the',
+              "missing bundle from that folder in PROD's LDE Modeler, under the tenant shown above.",
             ]),
         '',
       ].join('\n')
@@ -174,7 +175,8 @@ export default async function globalSetup() {
               'the zorgtoeslag rules set, not with the fixture bundle (`sharedDecisions.external`).',
             ]
           : [
-              'On a shared tier these are deployed once and shared by every tenant.',
+              'On ACC the LDE backend deploys them with the fixture bundle (`e2eFixtures` in its',
+              '/v1/health), except zorgtoeslag_resultaat, which is published from ttl-editor.',
               'Check Cockpit: a decision listed under an Organization is the failure mode',
               'here, not an absent one.',
             ]),

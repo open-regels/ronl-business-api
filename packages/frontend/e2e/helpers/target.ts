@@ -10,7 +10,7 @@
  *   FRONTEND_URL=https://acc.mijn.open-regels.nl \
  *   BACKEND_URL=https://acc.api.open-regels.nl \
  *   KEYCLOAK_URL=https://acc.keycloak.open-regels.nl \
- *   OPERATON_URL=https://operaton.open-regels.nl/engine-rest \
+ *   OPERATON_URL=https://acc.operaton.open-regels.nl/engine-rest \
  *     npm run test:e2e --workspace=@ronl/frontend
  *
  * Note that the browser talks to whichever FRONTEND_URL is given, and that
@@ -68,10 +68,9 @@ export function operatonFetch(url: string, init: RequestInit = {}): Promise<Resp
 }
 
 /**
- * Local means the fixture bundle from linked-data-explorer/e2e-fixtures is
- * what's deployed — which matters because those fixtures deliberately carry
- * their own `...E2E` sub-process keys, distinct from the keys a shared tier
- * runs. See REQUIRED_PROCESSES in required-processes.ts.
+ * Local means your own dev stack: shorter timeouts, and instructions for
+ * starting it. What must be deployed does not differ: every target runs the
+ * fixture bundle, see REQUIRED_PROCESSES in required-processes.ts.
  */
 export const isLocalTarget = isLoopback(FRONTEND_URL);
 
@@ -83,12 +82,15 @@ export const isLocalTarget = isLoopback(FRONTEND_URL);
 export const checkLde = isLocalTarget || Boolean(process.env.LDE_URL);
 
 /**
- * Production hosts, named exactly. operaton.open-regels.nl is deliberately
- * NOT in this list: ACC and PROD share one engine (see
- * docs/promote-ACC-to-PROD.md section 4.4), so its hostname says nothing
- * about which tier is under test.
+ * Production hosts, named exactly. ACC has its own engine (#547), so
+ * operaton.open-regels.nl is PROD's: see docs/promote-ACC-to-PROD.md section 4.4.
  */
-const PRODUCTION_HOSTS = ['mijn.open-regels.nl', 'api.open-regels.nl', 'keycloak.open-regels.nl'];
+const PRODUCTION_HOSTS = [
+  'mijn.open-regels.nl',
+  'api.open-regels.nl',
+  'keycloak.open-regels.nl',
+  'operaton.open-regels.nl',
+];
 
 function host(url: string): string {
   try {
@@ -98,9 +100,15 @@ function host(url: string): string {
   }
 }
 
-export const isProductionTarget = [FRONTEND_URL, BACKEND_URL, KEYCLOAK_URL].some((url) =>
-  PRODUCTION_HOSTS.includes(host(url))
-);
+const productionHosts = [FRONTEND_URL, BACKEND_URL, KEYCLOAK_URL, OPERATON_URL]
+  .map(host)
+  .filter((h) => PRODUCTION_HOSTS.includes(h));
+
+/** True when any address is production's, the engine's included. */
+export const isProductionTarget = productionHosts.length > 0;
+
+/** True when the frontend under test is production's, whatever the rest is. */
+export const isProductionFrontend = PRODUCTION_HOSTS.includes(host(FRONTEND_URL));
 
 export const targetLabel = isLocalTarget ? 'local dev stack' : host(FRONTEND_URL);
 
@@ -114,11 +122,18 @@ export function assertTargetAllowed(): void {
     throw new Error(
       [
         '',
-        `Refusing to run the E2E journeys against production (${targetLabel}).`,
+        `Refusing to run the E2E journeys against production (${productionHosts.join(', ')}).`,
         '',
         'These specs submit applications and complete caseworker tasks — against',
         'production that is real case data in the audit log, not a test artefact.',
         '',
+        ...(productionHosts.every((h) => h === host(OPERATON_URL))
+          ? [
+              "Only the engine is production's. ACC has its own (#547); to test ACC, use:",
+              '  OPERATON_URL=https://acc.operaton.open-regels.nl/engine-rest',
+              '',
+            ]
+          : []),
         'If you genuinely mean it, set CONFIRM_PROD=1, the same gate',
         'scripts/test-smoke-live.sh uses.',
         '',

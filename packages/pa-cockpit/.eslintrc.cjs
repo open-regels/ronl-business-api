@@ -17,7 +17,7 @@ module.exports = {
       'error',
       {
         selector:
-          "MemberExpression[object.type='MemberExpression'][object.object.type='MetaProperty'][property.name=/^VITE_(API_URL|KEYCLOAK_URL|LDE_API_URL)$/]",
+          "MemberExpression[object.type='MemberExpression'][object.object.type='MetaProperty'][property.name=/^VITE_(API_URL|KEYCLOAK_URL|LDE_API_URL|OPERATON_URL)$/]",
         message: 'Read the address from config.js at start-up (#552), not from import.meta.env.',
       },
     ],

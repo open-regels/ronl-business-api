@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setRuntimeConfig, TEST_CONFIG } from '../../test/runtimeConfig';
 import GereedschapSection from './GereedschapSection';
 
 const mockBusinessApi = vi.hoisted(() => ({
@@ -18,6 +19,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setRuntimeConfig(TEST_CONFIG);
   vi.clearAllMocks();
 });
 
@@ -89,6 +91,22 @@ describe('GereedschapSection', () => {
       '_blank',
       'noopener,noreferrer'
     );
+  });
+});
+
+describe('GereedschapSection Operaton link', () => {
+  it("opens the tier's own engine, from config.js", async () => {
+    setRuntimeConfig({ ...TEST_CONFIG, operatonUrl: 'https://engine.example' });
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const user = userEvent.setup();
+    render(<GereedschapSection user={{ sub: '1', roles: ['admin'] } as never} />);
+
+    const card = (await screen.findByText('Operaton Cockpit')).closest(
+      'div.bg-white'
+    ) as HTMLElement;
+    await user.click(within(card).getByRole('button', { name: 'Openen' }));
+
+    expect(openSpy).toHaveBeenCalledWith('https://engine.example', '_blank', 'noopener,noreferrer');
   });
 });
 

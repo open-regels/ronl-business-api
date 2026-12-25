@@ -83,7 +83,8 @@ jobs:
             echo "It fails when a file under \`deployment/vm/caddy/static/\` lacks Contact, Expires or Canonical,"
             echo "expires within 45 days, or is not what the site serves. To renew: set a new Expires (less than"
             echo "a year ahead) in every file, merge, and copy them to \`~/caddy/static/\` on the VM"
-            echo "(\`deployment/vm/caddy/README.md\`, \"Add security.txt file\")."
+            echo "(\`deployment/vm/caddy/README.md\`, \"Add security.txt file\"). The two ACC sites are on"
+            echo "\`vm-cprmv-acc\`: see \`deployment/keycloak-acc/README.md\` and \`deployment/operaton-acc/README.md\`."
             echo
             cat "$REPORT" 2>/dev/null || echo '_The check produced no report; see the run._'
             echo

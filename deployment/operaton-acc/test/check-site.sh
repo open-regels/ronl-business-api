@@ -212,7 +212,7 @@ for state in "reader $READER" "missing $MISSING"; do
   done
 
   echo "--- $name: static files and headers"
-  for f in "/.well-known/security.txt $here/../static/.well-known/security.txt" \
+  for f in "/.well-known/security.txt $deployment/vm/caddy/static/operaton/acc/.well-known/security.txt" \
     "/gpg.asc $deployment/vm/caddy/static/gpg.asc" \
     "/deploy-status.json $here/fixtures/status/deploy-status.json"; do
     p=${f%% *} file=${f#* }

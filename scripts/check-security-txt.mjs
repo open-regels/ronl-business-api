@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Checks the platform VM's security.txt files (RFC 9116): each copy under
 // deployment/vm/caddy/static/ (<dir>/.well-known/security.txt, where <dir> is
-// the Caddyfile's `root` for that host) and the one its Canonical URL serves. Run daily by .github/workflows/security-txt.yml.
+// the Caddyfile's `root` for that host; keycloak/acc and operaton/acc are the
+// sites on vm-cprmv-acc) and the one its Canonical URL serves. Run daily by
+// .github/workflows/security-txt.yml.
 //
 // Why it exists (#512): all seven files carried `Expires: 2026-03-21` and
 // nothing noticed for eight months. By RFC 9116 an expired file is not valid,

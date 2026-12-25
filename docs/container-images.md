@@ -75,6 +75,6 @@ The smoke test in `scripts/smoke-backend.sh` is a working minimal environment: P
 
 ## The frontend's settings
 
-`API_URL`, `KEYCLOAK_URL` and `LDE_API_URL` are required; `KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID` are optional. The container refuses to start, naming the setting, when one is missing or not a valid address. `packages/frontend/README.md` ("Production Configuration") describes them.
+`API_URL`, `KEYCLOAK_URL`, `LDE_API_URL` and `OPERATON_URL` are required; `KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID` are optional. The container refuses to start, naming the setting, when one is missing or not a valid address. `packages/frontend/README.md` ("Production Configuration") describes them. `OPERATON_URL` was added after v2026.12.4 (#547): the address of the engine's web apps as a browser reaches it, without `/engine-rest`. Set it before taking a newer image.
 
 Tenant paths such as `/amsterdam` open the right tenant, but the image serves them the root page: a shared link shows the generic title and description, not the tenant's (#554).

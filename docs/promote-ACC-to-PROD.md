@@ -575,20 +575,30 @@ every Flevoland person to sign in once more afterwards. Check PROD's
 and `EDOCS_PASSWORD` are set; with `true` (the state on 6 October) nothing is
 required yet. See `docs/EDOCS-GO-LIVE.md`, _People act as themselves_.
 
-### 4.4 Operaton — nothing to do
+### 4.4 Operaton — each tier has its own engine
 
-ACC and PROD point at the **same** engine (`OPERATON_BASE_URL` is
-`https://operaton.open-regels.nl/engine-rest` on both), so the twelve RIP process
-models are already deployed.
+Since 25 December 2026 (#547) ACC runs on `https://acc.operaton.open-regels.nl`
+and PROD stays on `https://operaton.open-regels.nl` (`OPERATON_BASE_URL`, with
+`/engine-rest`). **A process model, form or decision deployed on ACC is not on
+PROD.** Deploy it to PROD's engine separately, before the promotion that needs
+it, through PROD's Linked Data Explorer. ACC's fixture sync does not reach PROD.
+What was on the shared engine before the switch, the twelve RIP process models
+among them, is still there. `deployment/operaton-acc/README.md` is the runbook
+of ACC's engine.
 
-`/v1/m2m` uses that same engine on every tier (#262): `OPERATON_M2M_BASE_URL`,
+The e2e suite expects the fixture bundle (`e2e-fixtures/` in linked-data-explorer)
+on PROD's engine too, and since the switch nothing keeps it in step there.
+Deploying the ordinary `AwbShellProcess` to PROD replaces the fixture's version,
+and that journey then runs another sub-process than the suite expects.
+
+`/v1/m2m` uses the tier's own engine (#262): `OPERATON_M2M_BASE_URL`,
 `OPERATON_M2M_USERNAME` and `OPERATON_M2M_PASSWORD` are **not set**. Until
 3 October 2026 both tiers set them to the separate `operaton-doc` engine, which
 is also what the backend fell back to when they were absent. If PROD still
 carries them, delete them; a value there now means "a different engine on
-purpose". The backend deploys no BPMN itself. Side effect worth
-remembering: RIP instances started from ACC live in the same engine,
-tenant-scoped.
+purpose". The backend deploys no BPMN itself. RIP instances started from ACC
+before the switch are still in PROD's engine, tenant-scoped, and PROD's worker
+may pick up their tasks.
 
 ### 4.5 Static Web Apps, DNS and secrets for the two new sites
 
@@ -1137,7 +1147,7 @@ travels as a PR like everything else.
 | 14  | Requiring a push-only check on `main` wedges the PR                                                                         | Require only `audit`                                                |
 | 15  | Ruleset created with `require_extra_approval_for_unattributed_changes` defaulting to `true`                                 | Set `false` explicitly; read back                                   |
 | 16  | A test flakes in a production CI run under parallel load                                                                    | Re-run in isolation before concluding                               |
-| 17  | ACC and PROD share one Operaton engine                                                                                      | Known; read RIP counts with that in mind                            |
+| 17  | Each tier has its own Operaton engine (#547): a process model deployed on ACC is not on PROD                                | Deploy it to PROD's engine separately, before promoting (§4.4)      |
 | 18  | Older docs are wrong in places (#71's merge claim; PUBLIC-SITE-GO-LIVE §5 apex, §7b rate-limit caveat, §7c "already false") | This document supersedes them for tomorrow; correct them in Phase 8 |
 
 ---

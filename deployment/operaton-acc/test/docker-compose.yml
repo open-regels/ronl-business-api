@@ -20,7 +20,7 @@ x-caddy: &caddy
 x-volumes:
   - &caddyfile ./Caddyfile:/etc/caddy/Caddyfile:ro
   - &site ../operaton-acc.caddy:/etc/caddy/sites.d/operaton-acc.caddy:ro
-  - &wellknown ../static/.well-known:/etc/caddy/sites.d/operaton-acc/static/.well-known:ro
+  - &wellknown ../../vm/caddy/static/operaton/acc/.well-known:/etc/caddy/sites.d/operaton-acc/static/.well-known:ro
   # The key security.txt names: the one copy in the repository.
   - &gpg ../../vm/caddy/static/gpg.asc:/etc/caddy/sites.d/operaton-acc/static/gpg.asc:ro
   - &status ./fixtures/status:/etc/caddy/sites.d/operaton-acc/status:ro
