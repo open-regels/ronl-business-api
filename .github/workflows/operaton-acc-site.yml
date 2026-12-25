@@ -21,6 +21,8 @@ on:
       - 'deployment/vm/operaton/**'
       # check-site.sh holds the rules equal to these.
       - 'deployment/vm/caddy/operaton-engine-rest.caddy'
+      # The security.txt site.sh places and the harness serves.
+      - 'deployment/vm/caddy/static/operaton/acc/**'
       # On the same Caddy, so validated together.
       - 'deployment/keycloak-acc/keycloak-acc.caddy'
   push:
@@ -32,6 +34,8 @@ on:
       - 'deployment/vm/operaton/**'
       # check-site.sh holds the rules equal to these.
       - 'deployment/vm/caddy/operaton-engine-rest.caddy'
+      # The security.txt site.sh places and the harness serves.
+      - 'deployment/vm/caddy/static/operaton/acc/**'
       # On the same Caddy, so validated together.
       - 'deployment/keycloak-acc/keycloak-acc.caddy'
 

@@ -46,7 +46,7 @@ Make sure these are running:
 
 - ✅ Keycloak: http://localhost:8080
 - ✅ Business API: http://localhost:3002
-- ✅ Operaton: https://operaton.open-regels.nl
+- ✅ Operaton: http://localhost:8081
 
 ### 1. Install Dependencies
 
@@ -212,8 +212,11 @@ address built into its JavaScript (#552). It reads them at start-up from
 | `keycloakRealm`    | `KEYCLOAK_REALM`     | `VITE_KEYCLOAK_REALM`         | `ronl`              |
 | `keycloakClientId` | `KEYCLOAK_CLIENT_ID` | `VITE_KEYCLOAK_CLIENT_ID`     | `ronl-business-api` |
 | `ldeApiUrl`        | `LDE_API_URL`        | `VITE_LDE_API_URL`            | none: required      |
+| `operatonUrl`      | `OPERATON_URL`       | `VITE_OPERATON_URL`           | none: required      |
 
-`apiUrl` and `ldeApiUrl` include `/v1`. Every address must be an absolute
+`apiUrl` and `ldeApiUrl` include `/v1`. `operatonUrl` is the address of the
+engine's web apps, without `/engine-rest`: the Operaton Cockpit link on the
+Gereedschap screen opens it, so it must be one a browser can reach. Every address must be an absolute
 http(s) URL without credentials, query or fragment.
 
 - **Dev server:** `npm run dev` serves `/config.js` from `.env.development`.
@@ -305,4 +308,4 @@ All components working together:
 - ✅ Frontend (Port 5173)
 - ✅ Keycloak (Port 8080)
 - ✅ Business API (Port 3002)
-- ✅ Operaton (operaton.open-regels.nl)
+- ✅ Operaton (Port 8081)

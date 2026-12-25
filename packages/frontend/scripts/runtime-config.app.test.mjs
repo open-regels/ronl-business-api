@@ -38,6 +38,7 @@ check(
       ['keycloakRealm', 'KEYCLOAK_REALM', 'name', 'ronl'],
       ['keycloakClientId', 'KEYCLOAK_CLIENT_ID', 'name', 'ronl-business-api'],
       ['ldeApiUrl', 'LDE_API_URL', 'url', null],
+      ['operatonUrl', 'OPERATON_URL', 'url', null],
     ],
   ]
 );
@@ -65,6 +66,7 @@ check(
     keycloakRealm: 'ronl',
     keycloakClientId: 'ronl-business-api',
     ldeApiUrl: 'https://acc.backend.linkeddata.open-regels.nl/v1',
+    operatonUrl: 'https://acc.operaton.open-regels.nl',
   }
 );
 
@@ -77,6 +79,7 @@ check(
     keycloakRealm: 'ronl',
     keycloakClientId: 'ronl-business-api',
     ldeApiUrl: 'https://backend.linkeddata.open-regels.nl/v1',
+    operatonUrl: 'https://operaton.open-regels.nl',
   }
 );
 
@@ -97,6 +100,7 @@ const complete = {
   VITE_API_URL: 'https://api.example.org/v1',
   VITE_KEYCLOAK_URL: 'https://keycloak.example.org',
   VITE_LDE_API_URL: 'https://lde.example.org/v1',
+  VITE_OPERATON_URL: 'https://operaton.example.org',
 };
 
 const withoutLde = { ...complete };
@@ -106,6 +110,14 @@ check(
   'a missing VITE_LDE_API_URL is refused by name',
   missingLde !== null && missingLde.some((p) => p.includes('VITE_LDE_API_URL')),
   true
+);
+
+const withoutOperaton = { ...complete };
+delete withoutOperaton.VITE_OPERATON_URL;
+check(
+  'a missing VITE_OPERATON_URL is refused by name, and is the only problem',
+  problemsFor(withoutOperaton),
+  ['VITE_OPERATON_URL is required but not set']
 );
 
 const emptyApi = problemsFor({ ...complete, VITE_API_URL: '' });

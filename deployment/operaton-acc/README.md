@@ -23,7 +23,7 @@ duty. The design is `docs/superpowers/specs/2026-12-24-operaton-acc-engine-desig
 | `compose.yml`               | `/opt/operaton-acc/releases/<release>/compose.yml`; `current` points at the running one | the reconciler        | the engine and its PostgreSQL       |
 | `.env.example`              | `/opt/operaton-acc/.env` (mode 0600)                                                    | `vm/secrets.sh`       | two passwords                       |
 | `operaton-acc.caddy`        | `/etc/caddy/sites.d/operaton-acc.caddy`                                                 | `vm/site.sh`          | the public site                     |
-| `static/`                   | `/etc/caddy/sites.d/operaton-acc/static/`                                               | `vm/site.sh`          | `security.txt` and `gpg.asc`        |
+| `../vm/caddy/static/`       | `/etc/caddy/sites.d/operaton-acc/static/`                                               | `vm/site.sh`          | `security.txt` and `gpg.asc`        |
 | `reconciler/`               | `/usr/local/lib/operaton-acc/`, `/etc/systemd/system/`                                  | `install.sh`          | the reconciler and its timer        |
 | `vm/`                       | (runs from a temporary clone)                                                           | `owner.sh`, or you    | the steps on the VM                 |
 | `owner.sh`                  | (runs on the owner's machine)                                                           |                       | passwords, and switching ACC        |
@@ -32,6 +32,9 @@ duty. The design is `docs/superpowers/specs/2026-12-24-operaton-acc-engine-desig
 | (VM only)                   | `/etc/caddy/sites.d/operaton-acc/status/deploy-status.json`                             | the reconciler        | the public status                   |
 | (VM only)                   | `/opt/operaton-acc/backups/`                                                            | the reconciler        | database dumps, the newest five     |
 | (VM only)                   | `/opt/operaton-acc/hold`                                                                | you or the reconciler | the hold file: hands off            |
+
+`security.txt` is `operaton/acc/.well-known/security.txt` in that directory: the daily check
+(`.github/workflows/security-txt.yml`) finds it and compares it with what the site serves.
 
 The containers are `operaton-acc` and `operaton-acc-postgres`. CPRMV's Caddy is
 `cprmv-acc-caddy-1`. On the VM itself the engine answers on `http://127.0.0.1:8082/engine-rest`.
@@ -121,8 +124,8 @@ journalctl -u operaton-acc-reconcile.service -n 50 --no-pager
 The status is public and holds no secrets. The journal is not filtered: read it before you paste
 it anywhere.
 
-`.github/workflows/operaton-acc-status.yml` checks the status and opens an issue when something is
-off. Until ACC has been switched it runs by hand only:
+`.github/workflows/operaton-acc-status.yml` checks the status daily at 06:29 UTC and opens an issue
+when something is off. To run it by hand:
 
 ```sh
 # Your machine
@@ -968,7 +971,7 @@ curl -s https://acc.api.open-regels.nl/v1/health |
 The uptime has started again. Sign in on ACC: the Infra-board shows twelve deployed phases.
 
 **9. The e2e suite (owner).** Merge this repository's follow-up pull request for the new engine
-first. It also puts the status check on a daily schedule. Then, in the checkout:
+first. Then, in the checkout:
 
 ```sh
 # Your machine, in the repository

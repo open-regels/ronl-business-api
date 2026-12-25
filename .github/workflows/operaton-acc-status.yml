@@ -1,6 +1,6 @@
 name: Operaton ACC status
 
-# Checks the public status of the reconciler of ACC's own Operaton engine
+# Checks, daily, the public status of the reconciler of ACC's own Operaton engine
 # (scripts/check-operaton-acc-status.mjs, #547): that no engine without a login
 # may be open, that the VM runs the release acc defines, with the image digests
 # compose.yml pins, that the reconciler's timer runs, and that the installed
@@ -9,8 +9,10 @@ name: Operaton ACC status
 # not from the branch this runs on: acc is the default branch, but a run on a
 # pull request or a dispatch from another branch must still compare with acc.
 on:
-  # No schedule until the engine is live (#547): the pull request that follows
-  # the switch adds it, 06:29 UTC daily.
+  schedule:
+    # 06:29 UTC, daily. Off the hour, like the other daily checks, because
+    # GitHub queues scheduled workflows at the top of it.
+    - cron: '29 6 * * *'
   workflow_dispatch:
   # So a change to the check is exercised before it is merged. The issue step
   # is skipped on a pull request; see its `if:`.

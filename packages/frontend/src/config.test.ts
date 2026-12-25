@@ -34,6 +34,7 @@ describe('getConfig', () => {
       'keycloakRealm',
       'keycloakClientId',
       'ldeApiUrl',
+      'operatonUrl',
     ]);
   });
 

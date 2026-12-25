@@ -48,14 +48,17 @@ case "$TARGET_LC" in
   acc)
     DEFAULT_BASE_URL="https://acc.api.open-regels.nl"
     DEFAULT_KEYCLOAK_URL="https://acc.keycloak.open-regels.nl"
-    # ACC's M2M surface uses ACC's main engine (#262). Both keys below are
-    # deployed there, and on operaton-doc, which it used before. AwbCompletenessCheck:
+    # ACC's M2M surface uses ACC's own engine (#262, #547), where LDE's backend
+    # keeps the fixture bundle. AwbCompletenessCheck:
     # one input, and a catch-all rule under FIRST hit policy, so any value
     # evaluates cleanly rather than erroring.
     DEFAULT_DECISION_KEY="AwbCompletenessCheck"
     DEFAULT_DECISION_VARS='{"variables": {"productType": "TreeFellingPermit"}}'
-    # The deployed bundle carries the non-E2E spelling.
-    DEFAULT_LIFECYCLE_KEY="ZorgtoeslagProvisionalSubProcess"
+    # Against PROD (BASE_URL and KEYCLOAK_URL overridden), also set
+    # LIFECYCLE_KEY=ZorgtoeslagProvisionalSubProcess: nothing keeps the fixture
+    # bundle on PROD's engine, and a key that does not start only skips the
+    # write lifecycle, it does not fail.
+    DEFAULT_LIFECYCLE_KEY="ZorgtoeslagProvisionalSubProcessE2E"
     ;;
   *)
     echo "ERROR: unknown TARGET='$TARGET' (expected 'local' or 'acc')."

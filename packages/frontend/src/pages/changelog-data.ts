@@ -1641,7 +1641,7 @@ export const changelog: Changelog = {
           type: 'feat',
           subject: 'Caddy keeps Operaton’s rules public and closes the rest of engine-rest',
           details: [
-            '`operaton-engine-rest.caddy`, imported into the operaton.open-regels.nl block, forwards reading definitions, their XML, deployments and resource data, and evaluating a decision as the read-only publicReader when the caller sends no credentials. Every other `/engine-rest` request is forwarded unchanged, so Operaton answers 401 without the caller’s own credentials. CORS (`*`, no credentials) only on the public paths; the old handles that answered every OPTIONS and put CORS with credentials on all of engine-rest are gone.',
+            '`operaton-engine-rest.caddy`, imported into the shared engine’s site block, forwards reading definitions, their XML, deployments and resource data, and evaluating a decision as the read-only publicReader when the caller sends no credentials. Every other `/engine-rest` request is forwarded unchanged, so Operaton answers 401 without the caller’s own credentials. CORS (`*`, no credentials) only on the public paths; the old handles that answered every OPTIONS and put CORS with credentials on all of engine-rest are gone.',
             'Caddy reads publicReader’s header from `caddy.env` (VM-only, gitignored) through `env_file`. The test harness runs Caddy 2.10.2, as on the VM, with the same import; `check-allowlist.sh` proves 55 rules, including path tricks, kept caller credentials and CORS.',
           ],
         },
@@ -1670,7 +1670,7 @@ export const changelog: Changelog = {
           type: 'chore',
           subject: 'Temporary access log for Operaton’s engine-rest',
           details: [
-            'Rollout step 1 of #415: log every `/engine-rest` request on operaton.open-regels.nl for 7 days, so no caller is missed before the engine requires a login. JSON to `/data/logs/operaton-engine-rest.log` in the caddy container; other paths are skipped and Authorization is redacted. Removed again in rollout step 8 (#424).',
+            'Rollout step 1 of #415: log every `/engine-rest` request on the shared engine’s site for 7 days, so no caller is missed before the engine requires a login. JSON to `/data/logs/operaton-engine-rest.log` in the caddy container; other paths are skipped and Authorization is redacted. Removed again in rollout step 8 (#424).',
           ],
         },
         {
@@ -8849,7 +8849,7 @@ export const changelog: Changelog = {
           type: 'feat',
           subject: 'Local Operaton container added for E2E process/task testing',
           details: [
-            'Adds an operaton service to docker-compose.yml (H2 file-based DB, host port 8081) so the E2E deep caseworker journey can exercise a real backend-backed flow without touching the real operaton.open-regels.nl engine.',
+            'Adds an operaton service to docker-compose.yml (H2 file-based DB, host port 8081) so the E2E deep caseworker journey can exercise a real backend-backed flow without touching the real shared engine.',
           ],
         },
         {

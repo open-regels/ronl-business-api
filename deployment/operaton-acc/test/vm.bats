@@ -502,7 +502,7 @@ untouched() {
   [ "$status" -eq 0 ]
   [ "$(last_line)" = DONE ]
   cmp "$(NEW)" "$SITE"
-  cmp "$REPO/deployment/operaton-acc/static/.well-known/security.txt" "$DIR/static/.well-known/security.txt"
+  cmp "$REPO/deployment/vm/caddy/static/operaton/acc/.well-known/security.txt" "$DIR/static/.well-known/security.txt"
   cmp "$REPO/deployment/vm/caddy/static/gpg.asc" "$DIR/static/gpg.asc"
   local f
   for f in "$SITE" "$DIR/static/.well-known/security.txt" "$DIR/static/gpg.asc"; do

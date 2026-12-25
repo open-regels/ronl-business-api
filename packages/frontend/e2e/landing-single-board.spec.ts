@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { isLocalTarget, isProductionTarget } from './helpers/target';
+import { isLocalTarget, isProductionFrontend } from './helpers/target';
 
 // A tenant with one board gets its own landing page at /<id>. It has two
 // medewerker buttons: the outlined top-bar "Inloggen" and the hero CTA
@@ -70,7 +70,7 @@ for (const tenant of TENANTS) {
     test.describe('link preview', () => {
       test.skip(isLocalTarget, 'tenant pages exist only in a deployed build');
 
-      const card = `og-image-${tenant.id}-${isProductionTarget ? 'prod' : 'acc'}.png`;
+      const card = `og-image-${tenant.id}-${isProductionFrontend ? 'prod' : 'acc'}.png`;
 
       for (const path of [`/${tenant.id}`, `/${tenant.id}/`]) {
         test(`${path} serves the ${tenant.id} card`, async ({ request }) => {

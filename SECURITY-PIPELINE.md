@@ -305,7 +305,8 @@ the citizen timeline went blank on ACC and PROD, and nothing reported it (#446).
 ## security.txt, daily
 
 The platform VM's `security.txt` files (RFC 9116) are in
-`deployment/vm/caddy/static/`, one per site the VM serves. All seven of them
+`deployment/vm/caddy/static/`, one per site the VM serves, and one each for ACC's
+Keycloak and Operaton on `vm-cprmv-acc`. All seven that existed then
 expired on 21 March 2026, and nothing noticed until 29 November (#512): by RFC
 9116 an expired file is not valid, so for eight months the sites published no
 usable security contact. Since #512 they name the role address
@@ -367,7 +368,8 @@ is read from the VM, not assumed from the pin.
 ACC's own Operaton engine (#547) is on the same VM, behind the same Caddy.
 `.github/workflows/operaton-acc-site.yml` checks `deployment/operaton-acc/` at 05:53 UTC daily,
 on demand, and on a change to it or to what it shares: `deployment/vm/operaton/`,
-`deployment/vm/caddy/operaton-engine-rest.caddy` and ACC Keycloak's site file.
+`deployment/vm/caddy/operaton-engine-rest.caddy`, `deployment/vm/caddy/static/operaton/acc/`
+and ACC Keycloak's site file.
 
 |                     |                                                                                                                                                                                                     |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -385,8 +387,7 @@ bats-core at the same ref as `keycloak-acc-reconciler` above: update both by han
 
 The reconciler of that engine writes its status to
 `https://acc.operaton.open-regels.nl/deploy-status.json`. `.github/workflows/operaton-acc-status.yml`
-compares it with a checkout of `acc`, as the Keycloak check does. It runs on demand only until the
-engine is live; the daily schedule (06:29 UTC) comes with the pull request after the switch.
+compares it with a checkout of `acc`, as the Keycloak check does, at 06:29 UTC daily and on demand.
 
 |                     |                                                                                                                                                                                                                         |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

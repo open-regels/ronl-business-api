@@ -545,7 +545,7 @@ And:
 - the ACC e2e suite, including the accessibility scans:
   ```sh
   FRONTEND_URL=https://acc.mijn.open-regels.nl BACKEND_URL=https://acc.api.open-regels.nl \
-    KEYCLOAK_URL=https://acc.keycloak.open-regels.nl OPERATON_URL=https://operaton.open-regels.nl/engine-rest \
+    KEYCLOAK_URL=https://acc.keycloak.open-regels.nl OPERATON_URL=https://acc.operaton.open-regels.nl/engine-rest \
     npm run test:e2e --workspace=@ronl/frontend
   ```
 - the `security.txt` workflow against the live host: `gh workflow run security-txt.yml`, then

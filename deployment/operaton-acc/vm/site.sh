@@ -127,7 +127,7 @@ scratch_validate() { # scratch_validate SITE_FILE
 [ -n "$p" ] || [ "$(id -u)" -eq 0 ] || die "run as root"
 if [ $# -ne 1 ] || [ -z "$1" ]; then die "usage: site.sh CHECKOUT"; fi
 new_site=$1/deployment/operaton-acc/operaton-acc.caddy
-security_txt=$1/deployment/operaton-acc/static/.well-known/security.txt
+security_txt=$1/deployment/vm/caddy/static/operaton/acc/.well-known/security.txt
 gpg=$1/deployment/vm/caddy/static/gpg.asc
 for f in "$new_site" "$security_txt" "$gpg"; do
   [ -f "$f" ] || die "no $f"
