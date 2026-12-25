@@ -2,6 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 import { loginAsMedewerker } from './helpers/auth';
 import { recordPendingCleanup } from './helpers/operaton-cleanup';
 import { watchForRateLimit } from './helpers/rate-limit';
+import {
+  completeTaskDocuments,
+  deleteInstance,
+  fillField,
+  instanceFinished,
+  liveCount,
+  nextStep,
+  type Field,
+} from './helpers/rip-journey';
 import { OPERATON_URL, operatonFetch, targetLabel } from './helpers/target';
 
 /**
@@ -41,14 +50,6 @@ import { OPERATON_URL, operatonFetch, targetLabel } from './helpers/target';
  * does NOT move when this test completes — which is why nothing here asserts
  * against it.
  */
-
-/** How to fill one form-js field, keyed by the field id in the .form file. */
-type Field =
-  | { id: string; kind: 'text'; value: string }
-  | { id: string; kind: 'datetime' }
-  | { id: string; kind: 'select'; option: RegExp }
-  | { id: string; kind: 'radio'; option: RegExp }
-  | { id: string; kind: 'check' };
 
 interface TaskSpec {
   /** Matches the task name as Operaton reports it. */
@@ -204,105 +205,6 @@ const TASK_SPECS: TaskSpec[] = [
 ];
 
 /**
- * Fills one form-js field.
- *
- * Every id is matched with "ends with" because form-js prefixes a random
- * per-render token: `fjs-form-<token>-Field_ProjectNumber`. Selects need the
- * separate `-display` element — the labelled input is a visually hidden,
- * zero-size value holder that cannot be clicked. Both quirks are the same ones
- * documented in caseworker-journey.spec.ts.
- */
-async function fillField(page: Page, field: Field) {
-  const input = page.locator(`[id$="-${field.id}"]`).first();
-
-  switch (field.kind) {
-    case 'text':
-      await input.fill(field.value);
-      return;
-    case 'datetime': {
-      // Typing into a form-js datetime is unreliable: the input is a flatpickr
-      // whose id gets a `-date` suffix, it expects mm/dd/yyyy, and a filled
-      // value is not necessarily committed to form state — the field then
-      // submits empty and validation blocks with no error rendered anywhere,
-      // which showed up as a run that stalled on a form that looked complete.
-      // Clicking a day is what flatpickr actually commits. Today always exists
-      // and is always valid, and no field here constrains which date it is.
-      const container = page
-        .locator('.fjs-form-field')
-        .filter({ has: page.locator(`[id$="-${field.id}-date"]`) })
-        .first();
-      await container.locator('input.flatpickr-input').click();
-      await container.locator('.flatpickr-day.today').first().click();
-      return;
-    }
-    case 'check':
-      await input.check();
-      return;
-    case 'select':
-      // The visible trigger is `-display`; the labelled input is a
-      // visually-hidden value holder that cannot be clicked. Options are plain
-      // divs — form-js gives them no `option` role, so getByRole finds nothing
-      // and the click hangs until the test times out.
-      await page.locator(`[id$="-${field.id}-display"]`).first().click();
-      await page.locator('.fjs-dropdownlist-item', { hasText: field.option }).first().click();
-      return;
-    case 'radio':
-      await page.getByRole('radio', { name: field.option }).first().check();
-      return;
-  }
-}
-
-/**
- * Gives the task the eDOCS document it asks for, when it asks for one: Uitvoeren
- * PSU cannot be completed without its PSU-presentatie. Call it once the form is
- * there, because the form appears only after the documents are read; a task
- * without the block then asks for none (as in models from before
- * linked-data-explorer#362).
- *
- * Picks from the projectmap when that lists a document, so a run adds nothing
- * to eDOCS. Otherwise it uploads a small text file, which a project without a
- * projectmap needs. Against a live eDOCS that file stays in its library.
- */
-async function linkTaskDocument(page: Page, name: string): Promise<void> {
-  const block = page.locator('.ripdoc-task');
-  if ((await block.count()) === 0) return;
-
-  const listed = block.locator('fieldset.ripdoc-ws');
-  const failed = block.locator('.ripdoc-error');
-  await expect(
-    listed.or(failed).first(),
-    `the projectmap for "${name}" neither listed nor failed`
-  ).toBeVisible({ timeout: 30_000 });
-
-  const rows = listed.getByRole('radio');
-  if ((await rows.count()) > 0) {
-    // click, not check: the radio turns on only after the link is stored.
-    await rows.first().click();
-  } else {
-    await block.locator('input[type="file"]').setInputFiles({
-      name: 'e2e-psu-presentatie.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('E2E — automated run, safe to delete'),
-    });
-  }
-  await expect(
-    block.getByText('Alles compleet.'),
-    `the document for "${name}" was not linked`
-  ).toBeVisible({ timeout: 30_000 });
-}
-
-/** Reads the live badge on a Faseladder row, e.g. "40 1 LIVE" -> 1. */
-async function liveCount(page: Page, phase: RegExp, column: 'klaar' | 'gereed'): Promise<number> {
-  const row = page.locator('table tr', { hasText: phase }).first();
-  const cells = row.locator('td');
-  // Columns: Fase | Status | Trekker | Sluit met | Klaar | WIP | Gereed
-  const cell = cells.nth(column === 'klaar' ? 4 : 6);
-  const badge = cell.locator('.pb-live-badge');
-  if ((await badge.count()) === 0) return 0;
-  return Number((await badge.innerText()).replace(/\D+/g, ''));
-}
-
-/**
  * Opens the Faseladder and returns the live baselines this spec measures
  * against, taken from the GET /rip/phases/counts response the table is built
  * from.
@@ -375,100 +277,6 @@ async function activeR21Instances(): Promise<Array<{ id: string; businessKey: st
   );
   if (!res.ok) throw new Error(`Operaton returned ${res.status} listing R2.1 instances`);
   return (await res.json()) as Array<{ id: string; businessKey: string | null }>;
-}
-
-/**
- * Whether the engine has positively finished with this instance.
- *
- * Reads history rather than inferring completion from an absent runtime
- * instance. The version this replaces returned "finished" whenever the runtime
- * lookup came back not-ok, so one transient error from the engine ended the
- * journey six tasks in and reported it as an orderly finish — absence of
- * evidence read as evidence of completion.
- */
-async function instanceFinished(instanceId: string): Promise<boolean> {
-  const res = await operatonFetch(`${OPERATON}/history/process-instance/${instanceId}`);
-  if (!res.ok) return false;
-  return ((await res.json()) as { state?: string }).state === 'COMPLETED';
-}
-
-/**
- * Waits until the engine either has another task for us or has finished.
- *
- * Asking only "is it running?" is not enough: for a moment after the final
- * task the instance is still running while it completes its end event, and a
- * test that reads that as "more work coming" waits out its timeout on a task
- * that will never exist. Asking only "is there a task?" is not enough either,
- * because of the automatic Relatics step. Both questions, polled together.
- */
-async function nextStep(instanceId: string, timeoutMs = 90_000): Promise<'task' | 'done'> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    // A task first: if one exists there is work to do regardless of anything
-    // else the engine reports.
-    const tasks = await operatonFetch(`${OPERATON}/task/count?processInstanceId=${instanceId}`);
-    if (tasks.ok && ((await tasks.json()) as { count: number }).count > 0) return 'task';
-    if (await instanceFinished(instanceId)) return 'done';
-    if (Date.now() > deadline) {
-      throw new Error(
-        `instance ${instanceId} has neither an open task nor a COMPLETED history entry after ` +
-          `${timeoutMs}ms — most likely stalled on the Relatics external task with no worker ` +
-          `consuming it`
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-}
-
-/**
- * Removes every trace of the instance this test created, pass or fail.
- *
- * Both halves matter. Deleting the runtime instance stops the next run's
- * precondition tripping over it. Deleting the *historic* record stops the
- * Faseladder's "Gereed" and "Klaar" live counters climbing by one per run —
- * which is not a tidiness point: those counters are product state that someone
- * reads to see how much work has been done, and a test that inflates them is
- * lying to whoever looks next. Twenty-four runs during development moved R2.1
- * Gereed by twenty-four before this was added.
- *
- * Unconditional rather than routed through operaton-cleanup's prompt. That
- * prompt lives in globalTeardown and is skipped whenever stdin is not a TTY,
- * so every piped or CI run left its record behind — which is exactly how the
- * counters drifted in the first place.
- *
- * A completed instance is gone from runtime already, so a 404 on the runtime
- * DELETE is the normal case and stays quiet; the history DELETE is the one
- * that does the work.
- *
- * Everything else is reported. Cleanup failures are how strays accumulate, and
- * a silent catch makes a failed delete indistinguishable from a successful
- * one — the run goes green either way and the leftover only surfaces later, as
- * a skipped run blocked by an instance nobody remembers creating. Reported
- * rather than thrown: this runs in afterEach, and a cleanup problem should not
- * overwrite the result of the journey that just ran.
- */
-async function deleteInstance(id: string): Promise<void> {
-  await del(`${OPERATON}/process-instance/${id}?skipCustomListeners=true`, 'runtime', [404]);
-  await del(`${OPERATON}/history/process-instance/${id}`, 'history', []);
-}
-
-/** One DELETE, quiet on the statuses it expects, loud on anything else. */
-async function del(url: string, what: string, expected: number[]): Promise<void> {
-  let res: Response;
-  try {
-    res = await operatonFetch(url, { method: 'DELETE' });
-  } catch (err) {
-    console.warn(
-      `[rip-r21-journey] ${what} cleanup could not reach the engine: ${(err as Error).message}. ` +
-        `The instance is still there and will block the next run.`
-    );
-    return;
-  }
-  if (res.ok || expected.includes(res.status)) return;
-  console.warn(
-    `[rip-r21-journey] ${what} cleanup failed with HTTP ${res.status} for ${url}. ` +
-      `The instance is still there and will block the next run.`
-  );
 }
 
 /** Opens the running instance's project detail via the Mijn dag queue. */
@@ -752,7 +560,7 @@ test.describe('RIP fase 1 (R2.1)', () => {
           timeout: 20_000,
         });
 
-        await linkTaskDocument(page, name);
+        await completeTaskDocuments(page, name);
         for (const field of spec!.fields) await fillField(page, field);
 
         // Waiting on the "Taak voltooid." message would never work: onCompleted

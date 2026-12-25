@@ -13,7 +13,7 @@ interface ProcessSpec {
 }
 
 /**
- * The eleven process definitions ronl-business-api's E2E suite requires. Kept
+ * The twenty process definitions ronl-business-api's E2E suite requires. Kept
  * in sync with linked-data-explorer's own e2e-fixtures/manifest.json by hand —
  * see docs/superpowers/specs/2026-08-14-tenant-mandatory-adoption-design.md
  * Section C for why this is two small manifests rather than one shared file.
@@ -60,6 +60,43 @@ const PROCESS_SPECS: ProcessSpec[] = [
   },
   {
     fixtureKey: 'RipR24Process',
+    tenantId: 'flevoland',
+  },
+  // rip-phases-journey.spec.ts works each of these from start to end (#547).
+  {
+    fixtureKey: 'RipR23Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR31Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR32Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR41Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR51Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR52Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR53Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR54Process',
+    tenantId: 'flevoland',
+  },
+  {
+    fixtureKey: 'RipR61Process',
     tenantId: 'flevoland',
   },
   {

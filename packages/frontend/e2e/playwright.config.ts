@@ -27,21 +27,14 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   // 'list' for live terminal feedback; 'html' for a full, readable report,
-  // opened in the browser automatically after every run (open: 'always' —
-  // no follow-up command to remember or get wrong). outputFolder is pinned
+  // which never opens by itself: `npm run test:e2e:report` shows the last
+  // run's. outputFolder is pinned
   // to the repo root explicitly: `npm run test:e2e --workspace=@ronl/frontend`
   // runs with cwd=packages/frontend regardless of where it's invoked from,
   // so without this the report would land under packages/frontend instead
-  // (see `npm run test:e2e:report` if you need to re-open a past run
-  // without re-testing — its path is pinned to match). In CI (the E2E gate,
-  // #265) nothing opens: the report is uploaded instead.
-  reporter: [
-    ['list'],
-    [
-      'html',
-      { open: process.env.CI ? 'never' : 'always', outputFolder: '../../../playwright-report' },
-    ],
-  ],
+  // (the path of `npm run test:e2e:report` is pinned to match). In CI (the
+  // E2E gate, #265) the report is uploaded.
+  reporter: [['list'], ['html', { open: 'never', outputFolder: '../../../playwright-report' }]],
   globalSetup: './global-setup.ts',
   globalTeardown: './global-teardown.ts',
 
