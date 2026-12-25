@@ -17,15 +17,16 @@
  * docs/superpowers/specs/2026-11-27-dependency-register-gate-design.md (not
  * copied here); "spec §" below means its sections.
  *
- * Reads the lockfiles and the register, and asks the npm registry and the
- * GitHub API; installs nothing. Runs in the lockfile-review job of
- * zizmor.yml, after lockfile-diff.mjs.
+ * Reads the lockfiles, the package.json files and the register, and asks the
+ * npm registry and the GitHub API; installs nothing. Runs in the
+ * lockfile-review job of zizmor.yml, after lockfile-diff.mjs.
  *
  * The same file in linked-data-explorer, ttl-editor and ronl-business-api.
  * Copied from linked-data-explorer 67bd0ae.
  *
  * Usage:
  *   node scripts/dependency-gate.mjs <base-lockfile> <head-lockfile>
+ *     --manifest <package.json of head>
  *     [--config lockfile-review.json] [--register dependency-register.json]
  *     [--out gate.md] [--comment gate-comment.md]
  *   node scripts/dependency-gate.mjs --check-register [--register file]
@@ -51,17 +52,25 @@ import {
   InputError,
   MARKER,
   REGISTRY,
+  bundleOf,
   code,
-  collectPackages,
-  diffPackages,
   installedEntries,
+  isBundled,
   licenceAllowed,
   nameOf,
+  namesOrNothing,
   newDirectDependencies,
+  packageOf,
   parseConfig,
   parseLockfile,
+  readManifests,
+  resolveFrom,
+  tarballOf,
   truncateForComment,
+  withManifests,
 } from "./lockfile-diff.mjs";
+
+export { resolveFrom };
 
 const DAY_MS = 86400000;
 const MIN_WHY = 40;
@@ -317,7 +326,12 @@ export function evaluateNewDependency(dep, entry, signals, lockedVersion, ctx) {
 /**
  * Cooldown (spec §4.5): every changed version must be at least `minDays` old.
  * Young versions pass as exceptions for a Renovate security PR or a committed
- * cooldownOverride with an open issue; a missing publish time blocks.
+ * cooldownOverride with an open issue.
+ *
+ * A missing publish time blocks, and no exception reaches it: npm would have to
+ * download a version the registry does not have. Only a bundled package can
+ * exist without being published, inside a tarball that is checked itself, so
+ * there a cooldownOverride does help.
  */
 export function evaluateCooldown(
   changed,
@@ -329,9 +343,23 @@ export function evaluateCooldown(
 ) {
   const blocking = [];
   const exceptions = [];
-  for (const { name, version } of changed) {
+  for (const { name, version, bundled } of changed) {
+    const override = overrides.find(
+      (o) => o.package === name && o.version === version,
+    );
+    const problem = override ? issueProblem(override.issue, ctx) : null;
     const published = publishedAt.get(`${name}@${version}`);
     const ms = published ? new Date(published).getTime() : NaN;
+    if (Number.isNaN(ms) && bundled && override && !problem) {
+      exceptions.push({
+        name,
+        version,
+        published: null,
+        via: `bundled, override: ${code(override.reason)}`,
+        issue: override.issue,
+      });
+      continue;
+    }
     if (Number.isNaN(ms)) {
       blocking.push(
         `${code(name)} ${code(version)}: no publish time to check the cooldown against`,
@@ -347,10 +375,6 @@ export function evaluateCooldown(
       published: new Date(ms).toISOString().slice(0, 10),
       ageDays,
     };
-    const override = overrides.find(
-      (o) => o.package === name && o.version === version,
-    );
-    const problem = override ? issueProblem(override.issue, ctx) : null;
     if (ctx.renovateSecurity) {
       exceptions.push({ ...base, via: "Renovate security update" });
     } else if (override && !problem) {
@@ -432,7 +456,12 @@ function evidenceTable(row) {
 }
 
 /** The "Dependency gate" section of the comment and job summary. */
-export function renderGate({ rows, cooldown, renovateSecurity }) {
+export function renderGate({
+  rows,
+  cooldown,
+  published = [],
+  renovateSecurity,
+}) {
   const lines = ["#### Dependency gate", ""];
   if (renovateSecurity) {
     lines.push(
@@ -452,6 +481,14 @@ export function renderGate({ rows, cooldown, renovateSecurity }) {
     for (const w of row.warnings) lines.push(`- warning: ${flat(w)}`);
     if (row.blocking.length || row.warnings.length) lines.push("");
   }
+  if (published.length) {
+    lines.push(
+      "##### Different from the registry",
+      "",
+      ...published.map((h) => `- ✗ ${flat(h)}`),
+      "",
+    );
+  }
   lines.push("##### Cooldown", "");
   if (cooldown.blocking.length === 0)
     lines.push("Every changed version is old enough or excepted.");
@@ -460,7 +497,7 @@ export function renderGate({ rows, cooldown, renovateSecurity }) {
     lines.push("", "##### Cooldown exceptions", "");
     for (const x of cooldown.exceptions) {
       lines.push(
-        `- ${code(x.name)} ${code(x.version)} — published ${x.published}, ${x.ageDays} days old — ${flat(x.via ?? "")}${x.issue ? ` (#${x.issue})` : ""}`,
+        `- ${code(x.name)} ${code(x.version)} — ${x.published ? `published ${x.published}, ${x.ageDays} days old` : "not in the registry"} — ${flat(x.via ?? "")}${x.issue ? ` (#${x.issue})` : ""}`,
       );
     }
   }
@@ -528,38 +565,92 @@ export function combineComment(report, gate, gateStatus) {
 
 export const packumentUrl = (name) => `${REGISTRY}${name.replace("/", "%2f")}`;
 
+/** Per package version in a lockfile: its hashes, and whether every copy is bundled. */
+function versionsIn(doc) {
+  const out = new Map();
+  for (const [key, entry] of installedEntries(doc)) {
+    const name = packageOf(key, entry);
+    const { version } = entry;
+    const bundled = isBundled(doc, key);
+    // Anything else does not come from the registry; lockfile-diff.mjs blocks it.
+    if (!bundled && entry.resolved !== tarballOf(name, version)) continue;
+    const id = `${name}@${version}`;
+    const seen = out.get(id) ?? {
+      name,
+      version,
+      hashes: new Set(),
+      bundles: new Set(),
+      bundled: true,
+    };
+    if (!bundled) {
+      seen.bundled = false;
+      seen.hashes.add(String(entry.integrity));
+      seen.bundles.add(namesOrNothing(bundleOf(entry)));
+    }
+    out.set(id, seen);
+  }
+  return out;
+}
+
 /**
- * Package versions the head lockfile adds or changes: the versions of an added
- * package, and the `to` versions of an updated one that base did not have.
- * Workspace links, bundled copies and anything not resolved from the npm
- * registry have no publish time to check and are left out.
+ * Package versions the head lockfile adds or changes, under the name of the
+ * package, not of an alias. `bundled` marks one that exists only inside the
+ * tarball of another package.
  */
 export function changedVersions(baseDoc, headDoc) {
-  const diff = diffPackages(collectPackages(baseDoc), collectPackages(headDoc));
-  const fromRegistry = new Set();
-  for (const [key, entry] of installedEntries(headDoc)) {
-    if (entry.inBundle || !String(entry.resolved ?? "").startsWith(REGISTRY)) {
-      continue;
-    }
-    fromRegistry.add(`${nameOf(key)}@${entry.version}`);
-  }
-  const out = [];
-  const add = (name, versions) => {
-    for (const version of versions) {
-      if (fromRegistry.has(`${name}@${version}`)) out.push({ name, version });
-    }
-  };
-  for (const a of diff.added) add(a.name, a.versions);
-  for (const u of diff.updated) {
-    add(
-      u.name,
-      u.to.filter((v) => !u.from.includes(v)),
+  const base = versionsIn(baseDoc);
+  return [...versionsIn(headDoc)]
+    .filter(([id, v]) => !base.has(id) || (base.get(id).bundled && !v.bundled))
+    .map(([, { name, version, bundled }]) => ({
+      name,
+      version,
+      ...(bundled ? { bundled } : {}),
+    }))
+    .sort(
+      (x, y) =>
+        x.name.localeCompare(y.name) || x.version.localeCompare(y.version),
     );
+}
+
+/**
+ * Whether the hash of every changed version is the one the registry publishes,
+ * and the list of what it bundles too. npm can take a package from its cache by
+ * hash alone, so a hash of another package would install that one. Old versions
+ * have only a sha1 there. `published` holds the registry's manifest per version.
+ */
+export function evaluatePublished(changed, headDoc, published) {
+  const locked = versionsIn(headDoc);
+  const blocking = [];
+  for (const { name, version, bundled } of changed) {
+    if (bundled) continue;
+    const id = `${name}@${version}`;
+    const manifest = published.get(id) ?? {};
+    const dist = manifest.dist ?? {};
+    const expected =
+      dist.integrity ??
+      (dist.shasum
+        ? `sha1-${Buffer.from(dist.shasum, "hex").toString("base64")}`
+        : null);
+    for (const hash of locked.get(id).hashes) {
+      if (!expected)
+        blocking.push(
+          `${code(name)} ${code(version)}: the registry has no hash for it`,
+        );
+      else if (hash !== expected) {
+        blocking.push(
+          `${code(name)} ${code(version)}: the lock file has ${code(hash)}, the registry ${code(expected)}`,
+        );
+      }
+    }
+    const bundles = namesOrNothing(bundleOf(manifest));
+    for (const listed of locked.get(id).bundles) {
+      if (listed === bundles) continue;
+      blocking.push(
+        `${code(name)} ${code(version)}: the lock file says it bundles ${listed}, the registry ${bundles}`,
+      );
+    }
   }
-  return out.sort(
-    (x, y) =>
-      x.name.localeCompare(y.name) || x.version.localeCompare(y.version),
-  );
+  return blocking;
 }
 
 export const RENOVATE = "renovate[bot]";
@@ -711,24 +802,6 @@ export function lockEntryOf(headDoc, name, manifest) {
 }
 
 /**
- * The lockfile key `name` resolves to from the package at `fromKey`, the way
- * Node looks it up: its own node_modules first, then each one further up, to
- * the root. Null when the lockfile has no such package.
- */
-export function resolveFrom(packages, fromKey, name) {
-  let dir = fromKey;
-  for (;;) {
-    const key = dir ? `${dir}/node_modules/${name}` : `node_modules/${name}`;
-    if (packages[key]) return key;
-    if (!dir) return null;
-    const i = dir.lastIndexOf("/node_modules/");
-    if (i >= 0) dir = dir.slice(0, i);
-    else if (dir.startsWith("node_modules/")) dir = "";
-    else dir = dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "";
-  }
-}
-
-/**
  * The packages with an install script among `startKey` and everything it
  * pulls in (dependencies and optional dependencies, resolved as Node does),
  * as name@version. tsx brings its own esbuild that way
@@ -747,7 +820,8 @@ export function installScriptsIn(doc, startKey) {
     seen.add(key);
     const entry = doc.packages[key];
     if (!entry || entry.link) continue;
-    if (entry.hasInstallScript) found.add(`${nameOf(key)}@${entry.version}`);
+    if (entry.hasInstallScript)
+      found.add(`${packageOf(key, entry)}@${entry.version}`);
     for (const field of ["dependencies", "optionalDependencies"]) {
       for (const dep of Object.keys(entry[field] ?? {})) {
         const next = resolveFrom(doc.packages, key, dep);
@@ -770,15 +844,27 @@ export async function gatherFacts({ wanted, changed, issues, env, opts }) {
     ...new Set([...wanted.keys(), ...changed.map((c) => c.name)]),
   ].sort();
   const times = new Map();
+  const manifests = new Map();
   const evidence = new Map();
   await mapLimited(names, 8, async (name) => {
     let packument;
     try {
       packument = await fetchJson(packumentUrl(name), {}, opts);
     } catch (err) {
+      // A package that exists only inside a bundle need not be in the registry.
+      const uses = changed.filter((c) => c.name === name);
+      if (
+        err.status === 404 &&
+        !wanted.has(name) &&
+        uses.every((c) => c.bundled)
+      )
+        return;
       throw new InputError(`registry ${name}: ${err.message}`);
     }
     times.set(name, packument.time ?? {});
+    for (const c of changed.filter((x) => x.name === name)) {
+      manifests.set(`${name}@${c.version}`, packument.versions?.[c.version]);
+    }
     for (const version of wanted.get(name) ?? []) {
       evidence.set(`${name}@${version}`, evidenceFrom(packument, version));
     }
@@ -828,7 +914,7 @@ export async function gatherFacts({ wanted, changed, issues, env, opts }) {
       }
     });
   }
-  return { times, evidence, repos, issueStates };
+  return { times, manifests, evidence, repos, issueStates };
 }
 
 export async function run(args, env, now = new Date(), opts = {}) {
@@ -853,20 +939,27 @@ export async function run(args, env, now = new Date(), opts = {}) {
   if (positional.length !== 2) {
     throw new InputError(
       "usage: dependency-gate.mjs <base-lockfile> <head-lockfile> " +
-        "[--config file] [--register file] [--out file] [--comment file] | --check-register [--register file]",
+        "--manifest package.json [--config file] [--register file] [--out file] [--comment file] | --check-register [--register file]",
     );
   }
+  const manifestFile = optionOf(args, "--manifest");
+  if (!manifestFile)
+    throw new InputError("--manifest is needed: the package.json of head");
   const configPath = optionOf(args, "--config") ?? "lockfile-review.json";
   const config = parseConfig(read(configPath, "config"), configPath);
   const [basePath, headPath] = positional;
   const baseDoc = parseLockfile(read(basePath, "base lockfile"), basePath);
-  const headDoc = parseLockfile(read(headPath, "head lockfile"), headPath);
+  const headLock = parseLockfile(read(headPath, "head lockfile"), headPath);
+  const headDoc = withManifests(
+    headLock,
+    readManifests(headLock, manifestFile, read),
+  );
   const register = existsSync(registerPath)
     ? parseRegister(read(registerPath, "register"), registerPath)
     : { dependencies: [], cooldownOverrides: [] };
   const renovateSecurity = await renovateSecurityOf(env, opts);
   const newDirect = newDirectDependencies(baseDoc, headDoc).map((d) => {
-    const [key, entry] = lockEntryOf(headDoc, d.name, d.manifest);
+    const [key, entry] = lockEntryOf(headDoc, d.alias ?? d.name, d.manifest);
     return { ...d, lockKey: key, lockedVersion: entry?.version ?? "" };
   });
   const changed = changedVersions(baseDoc, headDoc);
@@ -877,7 +970,7 @@ export async function run(args, env, now = new Date(), opts = {}) {
       new Set([...(wanted.get(d.name) ?? []), d.lockedVersion]),
     );
   }
-  const { times, evidence, repos, issueStates } = await gatherFacts({
+  const { times, manifests, evidence, repos, issueStates } = await gatherFacts({
     wanted,
     changed,
     issues: referencedIssues(register, newDirect, changed),
@@ -923,9 +1016,12 @@ export async function run(args, env, now = new Date(), opts = {}) {
     register.cooldownOverrides,
     ctx,
   );
-  const report = renderGate({ rows, cooldown, renovateSecurity });
+  const published = evaluatePublished(changed, headDoc, manifests);
+  const report = renderGate({ rows, cooldown, published, renovateSecurity });
   const blocking =
-    rows.some((r) => r.blocking.length) || cooldown.blocking.length > 0;
+    rows.some((r) => r.blocking.length) ||
+    cooldown.blocking.length > 0 ||
+    published.length > 0;
   return { code: blocking ? 1 : 0, report };
 }
 

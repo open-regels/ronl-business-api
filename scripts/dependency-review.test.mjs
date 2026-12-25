@@ -91,6 +91,19 @@ check(
   ],
 );
 
+check(
+  "an alias is listed as the package it installs, with its version",
+  R.packagesFromLockfile({
+    lockfileVersion: 3,
+    packages: {
+      "": { name: "fixture" },
+      "packages/web": { dependencies: { "a-cjs": "npm:a@^1.0.0" } },
+      "packages/web/node_modules/a-cjs": { name: "a", version: "1.2.0" },
+    },
+  }).map((p) => [p.name, p.version]),
+  [["a", "1.2.0"]],
+);
+
 // ── registry and GitHub evidence ────────────────────────────────────────────
 
 const packument = {

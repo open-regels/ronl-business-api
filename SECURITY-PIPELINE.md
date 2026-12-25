@@ -244,19 +244,44 @@ in a _Cooldown exceptions_ section of the comment and job summary. The
 quarterly review lists open overrides, replacements and the previous quarter's
 security exceptions until they are dealt with.
 
-Two limits are known: the job runs the pull request's own copy of the gate, and
-the rulesets require no approvals, so a pull request can weaken the gate by
-editing it; and a lockfile entry hand-marked `"inBundle": true` skips the
-origin, integrity and cooldown checks. Both show in the diff.
+The same job also fails on:
 
-The evidence check runs only when `package-lock.json` changes. A pull request
-that edits `dependency-register.json` alone gets the structural check
-(`--check-register`: every entry is well-formed), not the comparison with the
-npm registry, the GitHub API and the lockfile. This is intended: the gate
-judges an entry when its dependency is new to a manifest, and that pull request
-always moves the lockfile. An entry rewritten later, for a dependency already
-there, rests on the reviewer reading the diff, and the quarterly review measures
-every direct dependency against the criteria again.
+- a package whose address in the lockfile is not the npm registry's own tarball
+  of the name and version it is listed under, or that has no integrity hash.
+  Only a package that is inside the tarball of another one, which lists it in
+  `bundleDependencies`, may be without both; its version gets the cooldown
+  check like any other;
+- another address, hash or `bundleDependencies` for a version that was already
+  there, or a hash or `bundleDependencies` of a new version that differs from
+  what the registry publishes;
+- a link to anything but a directory of this repository that the lockfile
+  describes, such as a workspace, or a package with a lockfile of its own;
+- dependencies in `package.json` that differ from the lockfile's copy of them.
+  Every workspace is compared with its own `package.json`, and those files
+  decide which dependencies are direct;
+- a second npm lockfile, or an `npm-shrinkwrap.json`, anywhere in the
+  repository;
+- a `package.json`, `package-lock.json`, `lockfile-review.json` or
+  `dependency-register.json` that is not a regular file in git, but a symbolic
+  link for example;
+- a lockfile, `package.json` or register it cannot read.
+
+New aliases (a directory that holds a package of another name) and new links are
+listed for the reviewer and do not fail the check. When the check stops before
+the comparison, the comment says that it could not run and links to the job log.
+
+One limit is known: the job runs the pull request's own copy of the gate, and
+the rulesets require no approvals, so a pull request can weaken the gate by
+editing it. That shows in the diff.
+
+The evidence check runs only when `package-lock.json` or a `package.json`
+changes. A pull request that edits `dependency-register.json` alone gets the
+structural check (`--check-register`: every entry is well-formed), not the
+comparison with the npm registry, the GitHub API and the lockfile. This is
+intended: the gate judges an entry when its dependency is new to a manifest, and
+that pull request always changes one of those files. An entry rewritten later,
+for a dependency already there, rests on the reviewer reading the diff, and the
+quarterly review measures every direct dependency against the criteria again.
 
 ## Upstream certificates, daily
 

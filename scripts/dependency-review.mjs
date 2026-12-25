@@ -49,10 +49,12 @@ export function packagesFromLockfile(doc) {
   const rows = [];
   for (const [name, places] of directDependencies(doc)) {
     const manifests = [...new Set(places.map((p) => p.manifest))].sort();
+    // An alias is installed in the directory of its declared name.
+    const paths = places.map((p) => `node_modules/${p.alias ?? name}`);
     const installed =
-      doc.packages[`node_modules/${name}`] ??
+      paths.map((path) => doc.packages[path]).find(Boolean) ??
       places
-        .map((p) => doc.packages[`${p.manifest}/node_modules/${name}`])
+        .map((p, i) => doc.packages[`${p.manifest}/${paths[i]}`])
         .find(Boolean) ??
       {};
     rows.push({
