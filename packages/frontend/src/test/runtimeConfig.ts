@@ -12,6 +12,7 @@ export const TEST_CONFIG: Readonly<RbaConfig> = Object.freeze({
   keycloakClientId: 'ronl-business-api',
   ldeApiUrl: 'http://localhost:3001/v1',
   operatonUrl: 'http://localhost:8081',
+  crmUrl: 'https://crm.invalid',
 });
 
 /** Sets (or, with `undefined`, removes) the global config.js would set. */

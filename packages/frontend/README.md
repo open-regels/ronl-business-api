@@ -213,10 +213,14 @@ address built into its JavaScript (#552). It reads them at start-up from
 | `keycloakClientId` | `KEYCLOAK_CLIENT_ID` | `VITE_KEYCLOAK_CLIENT_ID`     | `ronl-business-api` |
 | `ldeApiUrl`        | `LDE_API_URL`        | `VITE_LDE_API_URL`            | none: required      |
 | `operatonUrl`      | `OPERATON_URL`       | `VITE_OPERATON_URL`           | none: required      |
+| `crmUrl`           | `CRM_URL`            | `VITE_CRM_URL`                | no CRM              |
 
 `apiUrl` and `ldeApiUrl` include `/v1`. `operatonUrl` is the address of the
 engine's web apps, without `/engine-rest`: the Operaton Cockpit link on the
-Gereedschap screen opens it, so it must be one a browser can reach. Every address must be an absolute
+Gereedschap screen opens it, so it must be one a browser can reach. `crmUrl` is the address of the CRM
+(linked-data-explorer's compose profile `crm`). Set, Flevoland's landing page shows
+a CRM card that opens it; not set, the default `https://crm.invalid` stands for no
+CRM and there is no card. Every address must be an absolute
 http(s) URL without credentials, query or fragment.
 
 - **Dev server:** `npm run dev` serves `/config.js` from `.env.development`.

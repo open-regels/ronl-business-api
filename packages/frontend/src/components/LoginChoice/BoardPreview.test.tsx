@@ -8,6 +8,7 @@ describe('BoardPreview', () => {
     ['pa', 'pv-pa'],
     ['infra', 'pv-infra'],
     ['woo', 'pv-woo'],
+    ['crm', 'pv-crm'],
     ['case', 'pv-case'],
   ] as const)('renders the %s preview variant', (kind, className) => {
     const { container } = render(<BoardPreview kind={kind} />);

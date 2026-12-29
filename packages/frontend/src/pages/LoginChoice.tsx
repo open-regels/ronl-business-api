@@ -6,7 +6,9 @@ import { BOARDS } from './login-choice/boards.config';
 import { useLandingLogin } from './login-choice/landing-login';
 import AccessDeniedDialog from '../components/LoginChoice/AccessDeniedDialog';
 import BoardCard from '../components/LoginChoice/BoardCard';
+import CrmCard from '../components/LoginChoice/CrmCard';
 import SingleBoardLanding from '../components/LoginChoice/SingleBoardLanding';
+import { getCrmUrl } from '../config';
 import type { AccessDeniedState } from '../services/board-request';
 import { FLEVOLAND_IDP } from '../services/identity-providers';
 import { logoutTo } from '../services/keycloak';
@@ -65,6 +67,7 @@ export default function LoginChoice() {
   const navigate = useNavigate();
   const { pathname, search, state } = useLocation();
   const resolution = useLandingResolution();
+  const crmUrl = getCrmUrl();
 
   const redirectTo = resolution?.kind === 'redirect' ? resolution.to : null;
   const tenant = resolution && resolution.kind !== 'redirect' ? resolution.tenant : null;
@@ -165,7 +168,7 @@ export default function LoginChoice() {
         <main className="wrap">
           <section className="hero">
             <p className="eyebrow">Eén werkomgeving · Provincie Flevoland</p>
-            <h1>Vier borden voor het werk van de provincie.</h1>
+            <h1>{crmUrl ? 'Vijf' : 'Vier'} borden voor het werk van de provincie.</h1>
             <p>
               ronl. brengt het dagelijkse werk samen in overzichtelijke borden — van zaakbehandeling
               tot bestuurlijke afstemming, projectsturing en Woo-verantwoording. Log in met uw
@@ -216,7 +219,9 @@ export default function LoginChoice() {
 
           <div className="section-head" id="boards">
             <h2>Beschikbare borden</h2>
-            <span className="count">{BOARDS.length} borden · allemaal beschikbaar</span>
+            <span className="count">
+              {BOARDS.length + (crmUrl ? 1 : 0)} borden · allemaal beschikbaar
+            </span>
           </div>
 
           <section className="boards">
@@ -230,6 +235,7 @@ export default function LoginChoice() {
                 }
               />
             ))}
+            {crmUrl && <CrmCard url={crmUrl} />}
           </section>
 
           <div className="access">
