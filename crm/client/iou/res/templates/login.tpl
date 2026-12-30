@@ -2,6 +2,7 @@
     <div class="container-centering">
         <div id="login" class="panel panel-default block-center-sm">
             <div class="panel-body">
+                <img class="iou-logo" src="{{basePath}}client/custom/modules/iou/img/logo.svg" alt="ronl. CRM">
                 <p data-state="busy" role="status">{{translate 'iouSignInBusy'}}</p>
                 <div data-state="refused" class="hidden" role="alert">
                     <h4>{{translate 'iouSignInRefusedTitle'}}</h4>

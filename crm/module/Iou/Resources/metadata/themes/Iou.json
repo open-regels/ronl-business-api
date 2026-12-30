@@ -1,0 +1,44 @@
+{
+  "stylesheet": "client/css/espo/espo.css",
+  "stylesheetIframe": "client/css/espo/espo-iframe.css",
+  "logo": "client/custom/modules/iou/img/logo.svg",
+  "params": {
+    "navbar": {
+      "type": "enum",
+      "default": "top",
+      "options": ["top"]
+    }
+  },
+  "mappedParams": {},
+  "navbarHeight": 96,
+  "navbarAdjustmentHandler": "iou:handlers/navbar-adjustment",
+  "dashboardCellHeight": 40,
+  "dashboardCellMargin": 16,
+  "modalFooterAtTheTop": true,
+  "modalFullHeight": true,
+  "fontSize": 14,
+  "textColor": "#0c1c47",
+  "hoverColor": "#e70077",
+  "chartGridColor": "#e0e0e0",
+  "chartTickColor": "#eeeeee",
+  "chartSuccessColor": "#207815",
+  "chartColorList": [
+    "#0046ad",
+    "#e70077",
+    "#207815",
+    "#85531a",
+    "#236791",
+    "#5b2c83",
+    "#c62100",
+    "#757575"
+  ],
+  "chartColorAlternativeList": ["#0046ad", "#e70077", "#207815", "#85531a", "#236791"],
+  "calendarColors": {
+    "": "#ccdaef",
+    "Meeting": "#0046ad",
+    "Call": "#236791",
+    "Task": "#85531a",
+    "bg": "#ebf0f8"
+  },
+  "isDark": false
+}

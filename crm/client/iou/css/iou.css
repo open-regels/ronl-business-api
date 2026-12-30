@@ -1,0 +1,651 @@
+/*
+ * IOU's look for the CRM: the top bar, tabs, type and colours of the other boards
+ * (packages/shared/styles/v2-chrome.css), on EspoCRM's own pages.
+ *
+ * EspoCRM loads this after its own stylesheet and after flevoland-tokens.css
+ * (metadata app/client.json). That file is a copy of
+ * packages/shared/styles/flevoland/tokens.css; never edit it by hand.
+ *
+ * EspoCRM takes nearly every colour and size from custom properties, so section 2
+ * does most of the work. The other sections hold what those cannot reach.
+ * Retest after an EspoCRM update: sections 3 to 7 depend on its class names.
+ *
+ *   1. IOU's tokens and fonts    5. Lists and records
+ *   2. EspoCRM's properties      6. Buttons, labels, fields, focus
+ *   3. Top bar and tabs          7. Sign-in page
+ *   4. Page titles
+ */
+
+/* ── 1. IOU's tokens and fonts ──────────────────────────── */
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/source-serif-4-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/jetbrains-mono-latin-600-normal.woff2') format('woff2');
+}
+
+/* The names and values of --rba-* for the Flevoland tenant (packages/shared/styles/
+   tokens.css). When the boards move to Fira Sans and yellow (#405), change these. */
+:root {
+  --iou-brand: var(--flevoland-color-brand-primary);
+  --iou-brand-hover: var(--flevoland-color-brand-primary-hover);
+  --iou-brand-d: var(--flevoland-color-brand-primary-active);
+  --iou-brand-tint: var(--flevoland-color-brand-primary-subtle);
+  --iou-accent: #e70077;
+  --iou-accent-fill: #e60078;
+  /* The accent as small text: --iou-accent has too little contrast on grey. */
+  --iou-accent-ink: #b9005f;
+  --iou-ink: var(--flevoland-color-text-default);
+  --iou-ink-2: var(--flevoland-color-text-heading);
+  --iou-ink-3: var(--flevoland-color-text-subtle);
+  --iou-inverse: var(--flevoland-color-text-inverse);
+  --iou-rule: var(--flevoland-color-border-subtle);
+  --iou-rule-2: var(--flevoland-color-background-muted);
+  --iou-field: var(--flevoland-color-border-default);
+  --iou-bg: var(--flevoland-color-background-document);
+  --iou-paper: var(--flevoland-color-background-surface);
+  --iou-ok: var(--flevoland-color-status-success-text);
+  --iou-ok-bg: var(--flevoland-color-status-success-background);
+  --iou-warn: var(--flevoland-color-status-warning-text);
+  --iou-warn-bg: var(--flevoland-color-status-warning-background);
+  --iou-bad: var(--flevoland-color-status-error-text-on-background);
+  --iou-bad-bg: var(--flevoland-color-status-error-background);
+  --iou-info: var(--flevoland-color-status-info-text);
+  --iou-info-bg: var(--flevoland-color-status-info-background);
+  --iou-serif: 'Source Serif 4', Georgia, serif;
+  --iou-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --iou-topbar: 56px;
+  --iou-tabs: 40px;
+}
+
+/* ── 2. EspoCRM's properties ────────────────────────────── */
+
+:root,
+body {
+  /* EspoCRM compares this with the name of the theme in use. */
+  --theme-name: Iou;
+
+  --font-family-monospace: var(--iou-mono);
+  --body-bg: var(--iou-paper);
+  --text-color: var(--iou-ink);
+  --text-solid-color: var(--iou-ink);
+  --text-gray-color: var(--iou-ink-3);
+  --text-muted-color: var(--iou-ink-3);
+  --gray-soft: var(--iou-ink-3);
+  --gray-light: var(--iou-ink-3);
+  --link-color: var(--iou-brand);
+  --link-hover-color: var(--iou-brand-d);
+  --text-link-color: var(--iou-brand);
+  --text-link-hover-color: var(--iou-brand-d);
+  --link-record-color: var(--iou-ink);
+  --link-record-hover-color: var(--iou-brand);
+  --default-border-color: var(--iou-rule);
+  --default-box-shadow: none;
+  --default-heading-bg-color: var(--iou-brand-tint);
+  --main-gray: var(--iou-rule);
+
+  /* Square corners, as on the boards. */
+  --border-radius: 0px;
+  --border-radius-small: 0px;
+  --panel-border-radius: 0px;
+  --dropdown-border-radius: 0px;
+
+  --brand-primary: var(--iou-brand);
+  --brand-primary-5: var(--iou-brand-hover);
+  --brand-primary-10: var(--iou-brand-d);
+  --brand-success: var(--iou-ok);
+  --brand-danger: var(--iou-bad);
+  --brand-warning: var(--iou-warn);
+  --brand-info: var(--iou-info);
+
+  --panel-default-border: var(--iou-rule);
+  --panel-default-text: var(--iou-ink);
+  --table-bg-accent: var(--iou-bg);
+  --well-border: var(--iou-rule);
+
+  --btn-default-bg: var(--iou-paper);
+  --btn-default-border: var(--iou-field);
+  --btn-default-color: var(--iou-brand);
+  --btn-default-hover-bg: var(--iou-brand-tint);
+  --btn-default-hover-border: var(--iou-brand);
+  --btn-default-active-bg: var(--iou-brand-tint);
+  --btn-default-active-border: var(--iou-brand);
+  --btn-text-color: var(--iou-ink-2);
+  --btn-active-box-shadow: none;
+  --btn-primary-bg: var(--iou-brand);
+  --btn-primary-border: var(--iou-brand);
+  --btn-primary-hover-bg: var(--iou-brand-hover);
+  --btn-primary-hover-border: var(--iou-brand-hover);
+  --btn-primary-active-bg: var(--iou-brand-d);
+  --btn-primary-active-border: var(--iou-brand-d);
+  --btn-danger-bg: var(--iou-bad);
+  --btn-danger-border: var(--iou-bad);
+  --btn-danger-hover-bg: var(--iou-bad);
+  --btn-danger-hover-border: var(--iou-bad);
+  --btn-success-bg: var(--iou-ok);
+  --btn-success-border: var(--iou-ok);
+  --btn-warning-bg: var(--iou-warn);
+  --btn-warning-border: var(--iou-warn);
+  --btn-info-bg: var(--iou-info);
+  --btn-info-border: var(--iou-info);
+
+  --input-border: var(--iou-field);
+  --input-border-focus: var(--iou-brand);
+  --input-border-focus-rgba: transparent;
+  --input-box-shadow: none;
+  --input-color: var(--iou-ink);
+  --select-item-active-bg: var(--iou-brand);
+  --select-item-bg: var(--iou-brand-tint);
+  --select-item-border: var(--iou-brand);
+  --select-item-text-color: var(--iou-ink);
+
+  --dropdown-border: var(--iou-rule);
+  --dropdown-link-color: var(--iou-ink);
+  --dropdown-link-hover-color: var(--iou-ink);
+  --dropdown-link-hover-bg: var(--iou-brand-tint);
+  --dropdown-link-active-bg: var(--iou-brand-tint);
+
+  --state-success-text: var(--iou-ok);
+  --state-success-bg: var(--iou-ok-bg);
+  --state-danger-text: var(--iou-bad);
+  --state-danger-bg: var(--iou-bad-bg);
+  --state-warning-text: var(--iou-warn);
+  --state-warning-bg: var(--iou-warn-bg);
+  --state-info-text: var(--iou-info);
+  --state-info-bg: var(--iou-info-bg);
+  --state-primary-text: var(--iou-brand);
+  --state-primary-bg: var(--iou-brand-tint);
+  --state-default-text: var(--iou-ink-2);
+  --state-default-bg: var(--iou-rule-2);
+
+  --modal-content-bg: var(--iou-bg);
+  --modal-header-bg: var(--iou-bg);
+  --modal-footer-bg: var(--iou-bg);
+  --modal-border-color: var(--iou-rule);
+  --modal-backdrop-bg: rgba(15, 23, 42, 0.5);
+  --modal-backdrop-filter: none;
+
+  --calendar-border: var(--iou-rule);
+  --calendar-today-bg: var(--iou-brand-tint);
+  --record-grid-max-width: none;
+  --site-footer-color: var(--iou-ink-3);
+
+  --navbar-inverse-bg: var(--iou-brand);
+  --navbar-inverse-border: var(--iou-brand-d);
+  --navbar-inverse-link-color: rgba(255, 255, 255, 0.92);
+  --navbar-inverse-link-hover-color: var(--iou-inverse);
+  --navbar-inverse-link-hover-bg: rgba(255, 255, 255, 0.14);
+  --navbar-inverse-link-active-bg: rgba(255, 255, 255, 0.14);
+  --navbar-inverse-link-icon-color: var(--iou-inverse);
+  --navbar-inverse-link-icon-hover-color: var(--iou-inverse);
+  --navbar-inverse-toggle-hover-bg: rgba(255, 255, 255, 0.14);
+}
+
+/* ── 3. Top bar and tabs ────────────────────────────────── */
+
+#navbar .iou-user-container {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#navbar .iou-user {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+}
+/* Logs out, as on the boards. */
+#navbar .iou-logout {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: var(--iou-accent-fill);
+  color: var(--iou-inverse);
+  font-size: 11px;
+  font-weight: 700;
+}
+#navbar .iou-organisation {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+@media screen and (min-width: 768px) {
+  /* EspoCRM keeps the page, sticky bars and panels below its bar with this. */
+  :root,
+  body {
+    --navbar-height: calc(var(--iou-topbar) + var(--iou-tabs));
+  }
+  body[data-navbar='top'] #navbar > .navbar {
+    display: grid;
+    grid-template: var(--iou-topbar) var(--iou-tabs) / auto minmax(0, 1fr);
+    width: 100%;
+    height: var(--navbar-height);
+    border: 0;
+    background: linear-gradient(var(--iou-brand) var(--iou-topbar), var(--iou-brand-d) 0);
+  }
+  body[data-navbar='top'] #navbar > .navbar::before,
+  body[data-navbar='top'] #navbar > .navbar::after {
+    content: none;
+  }
+  body[data-navbar='top'] #navbar > .navbar > .navbar-body {
+    display: contents !important;
+  }
+
+  /* The menus and panels of the bar hang out of it. */
+  body[data-navbar='top'] #navbar > .navbar,
+  body[data-navbar='top'] #navbar .navbar .navbar-left-container,
+  body[data-navbar='top'] #navbar .navbar .navbar-right-container,
+  body[data-navbar='top'] #navbar .navbar ul.tabs {
+    overflow: visible;
+  }
+
+  /* The blue bar: logo, search, actions, user. */
+  body[data-navbar='top'] #navbar .navbar .navbar-header {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    height: var(--iou-topbar);
+    padding-left: 16px;
+    width: auto;
+  }
+  body[data-navbar='top'] #navbar .navbar .navbar-brand,
+  body[data-navbar='top'] #navbar .navbar .navbar-brand > img.logo {
+    float: none;
+    display: block;
+    height: 38px !important;
+    max-height: none;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+  }
+  body[data-navbar='top'] #navbar .navbar .navbar-right-container {
+    grid-area: 1 / 2;
+    min-width: 0;
+    width: auto;
+  }
+  body[data-navbar='top'] #navbar .navbar .navbar-right {
+    float: none !important;
+    display: flex;
+    align-items: center;
+    height: var(--iou-topbar);
+    margin: 0;
+    padding: 0 10px 0 24px;
+  }
+  body[data-navbar='top'] #navbar .navbar .navbar-right > li {
+    float: none;
+    flex: none;
+  }
+  body[data-navbar='top'] #navbar .navbar .navbar-right > li > a:not(.iou-user),
+  body[data-navbar='top'] #navbar .navbar .navbar-right > li.notifications-badge-container > a {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  body[data-navbar='top'] #navbar .navbar .navbar-right > li.iou-user-container > a {
+    width: auto;
+    height: 40px;
+    padding: 0 8px;
+  }
+  body[data-navbar='top'] #navbar .navbar .navbar-right > li.menu-container {
+    order: 1;
+  }
+  body[data-navbar='top'] #navbar .navbar .navbar-right > li > .dropdown-menu {
+    top: 46px;
+  }
+
+  body[data-navbar='top'] #navbar .navbar .navbar-right > li.global-search-container {
+    flex: 0 1 480px;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 0;
+  }
+  body[data-navbar='top'] #navbar .navbar .global-search-container > .input-group {
+    display: flex;
+    margin: 0;
+  }
+  body[data-navbar='top'] #navbar .navbar .global-search-container .input-group-btn {
+    width: auto;
+  }
+  body[data-navbar='top'] #navbar .navbar .global-search-container input.global-search-input {
+    flex: 1;
+    width: 100%;
+    max-height: none;
+    padding: 0 12px;
+  }
+  body[data-navbar='top'] #navbar .navbar .global-search-container .btn {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* The dark blue row: the tabs, and the organisation at the end. */
+  body[data-navbar='top'] #navbar .navbar .navbar-left-container {
+    grid-area: 2 / 1 / 3 / 3;
+    width: auto;
+    min-width: 0;
+  }
+  body[data-navbar='top'] #navbar .navbar ul.tabs {
+    float: none;
+    display: flex;
+    height: var(--iou-tabs);
+    padding-left: 16px;
+    margin: 0;
+  }
+  body[data-navbar='top'] #navbar .navbar ul.tabs > li {
+    float: none;
+    flex: none;
+  }
+  body[data-navbar='top'] #navbar .navbar ul.nav.tabs > li > a {
+    display: flex;
+    align-items: center;
+    height: var(--iou-tabs);
+    padding: 3px 22px 0;
+    border: 0 solid transparent;
+    border-bottom-width: 3px;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  body[data-navbar='top'] #navbar .navbar ul.tabs > li > a > .short-label {
+    display: none;
+  }
+  body[data-navbar='top'] #navbar .navbar ul.tabs > li > a > .full-label {
+    display: inline;
+    padding: 0;
+  }
+  body[data-navbar='top'] #navbar .navbar ul.tabs > li > a:hover,
+  body[data-navbar='top'] #navbar .navbar ul.tabs > li > a:focus {
+    background: none;
+    color: var(--iou-inverse);
+  }
+  body[data-navbar='top'] #navbar .navbar ul.nav.tabs > li.active > a {
+    background: rgba(255, 255, 255, 0.05);
+    border-bottom-color: var(--iou-accent);
+    color: var(--iou-inverse);
+    font-weight: 600;
+  }
+  body[data-navbar='top'] #navbar .navbar ul.tabs .dropdown-menu > li > a {
+    color: var(--iou-ink);
+  }
+  body[data-navbar='top'] #navbar .navbar .navbar-right > li.iou-organisation-container {
+    position: absolute;
+    top: var(--iou-topbar);
+    right: 0;
+    height: var(--iou-tabs);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+  }
+
+  body[data-navbar='top'].has-navbar {
+    padding-top: calc(var(--navbar-height) + 12px);
+  }
+}
+
+/* The search field in the bar, light on blue. */
+#navbar .global-search-container input.global-search-input,
+#navbar .global-search-container a.global-search-button {
+  float: none;
+  height: 34px;
+  max-height: none;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: var(--iou-inverse);
+  font-size: 13px;
+}
+#navbar .global-search-container .btn {
+  border-left: 0;
+}
+#navbar .global-search-container .form-control::placeholder {
+  color: rgba(255, 255, 255, 0.88);
+}
+#navbar .global-search-container .btn .fas {
+  color: var(--iou-inverse);
+}
+
+/* The collapsed menu of a phone. */
+@media screen and (max-width: 767px) {
+  #navbar .navbar .navbar-right > li.iou-user-container > a {
+    width: auto;
+    white-space: nowrap;
+  }
+  #navbar .navbar .navbar-right > li.iou-organisation-container {
+    display: none;
+  }
+}
+
+/* ── 4. Page titles ─────────────────────────────────────── */
+
+/* As on the boards: a small pink line, and the title in serif below it. On a list the
+   line says "CRM"; on a record it is the link back to the list. */
+.page-header .header-title,
+.page-header > h3 {
+  margin: 0;
+  font-family: var(--iou-serif);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--iou-ink);
+}
+.page-header .header-breadcrumbs:not(:has(.breadcrumb-separator))::before {
+  content: 'CRM';
+}
+.page-header .header-breadcrumbs:not(:has(.breadcrumb-separator))::before,
+.page-header .header-breadcrumbs .breadcrumb-item:not(:last-child),
+.page-header .header-breadcrumbs .breadcrumb-item:not(:last-child) a {
+  font-family: var(--iou-mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--iou-accent-ink);
+}
+.page-header .header-breadcrumbs:not(:has(.breadcrumb-separator))::before,
+.page-header .header-breadcrumbs .breadcrumb-item:last-child:not(:first-child) {
+  display: block !important;
+}
+.page-header .header-breadcrumbs .breadcrumb-item:not(:last-child) {
+  display: block !important;
+}
+.page-header .header-breadcrumbs .breadcrumb-item:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+/* EspoCRM shrinks a title that is wider than the space beside the link. */
+.page-header .header-breadcrumbs .breadcrumb-item:last-child a {
+  font-weight: 700;
+  color: var(--iou-ink);
+}
+.page-header .header-breadcrumbs .breadcrumb-item .title {
+  font-size: 28px !important;
+}
+.page-header .header-breadcrumbs .breadcrumb-separator:nth-last-child(2) {
+  display: none !important;
+}
+.page-header .page-header-column-2 {
+  align-self: end;
+}
+.dashboard-header {
+  min-height: 0;
+  margin: 0 0 4px;
+}
+
+/* ── 5. Lists and records ───────────────────────────────── */
+
+.panel,
+.list > table,
+#main > .list-container > .list {
+  box-shadow: none;
+}
+.panel > .panel-heading > .panel-title,
+.modal-header .modal-title {
+  font-family: var(--iou-serif);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--iou-ink);
+}
+.panel > .panel-heading > .panel-title {
+  font-size: 16px;
+}
+/* Small grey capitals for the names of columns and fields. */
+.list > table > thead > tr > th,
+.list > table > thead > tr > th > a,
+.cell > .control-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--iou-ink-3);
+}
+.list > table > thead > tr > th {
+  background: var(--iou-bg);
+}
+.list > table > tbody > tr:hover > td,
+.list-group > .list-group-item:hover {
+  background: var(--iou-bg);
+}
+.list > table > tbody > tr > td > a.link,
+.list-expanded .cell a.link {
+  font-weight: 600;
+}
+/* EspoCRM's figures of equal width put wide gaps around the dashes of a date. */
+.numeric-text,
+table .numeric-text,
+.field .numeric-text,
+input.numeric-text {
+  font-variant-numeric: normal;
+}
+/* A colour per kind of record: the boards have none. */
+.color-icon,
+.panel-title .color-icon + span {
+  display: none !important;
+}
+
+/* ── 6. Buttons, labels, fields, focus ──────────────────── */
+
+.btn {
+  font-weight: 600;
+}
+/* The one action of a list page, such as "Organisatie toevoegen". */
+.page-header .header-buttons > .btn-default[data-name='create'],
+.page-header .header-buttons > .btn-default[data-name='create']:focus {
+  background: var(--iou-brand);
+  border-color: var(--iou-brand);
+  color: var(--iou-inverse);
+}
+.page-header .header-buttons > .btn-default[data-name='create']:hover {
+  background: var(--iou-brand-hover);
+  border-color: var(--iou-brand-hover);
+}
+.page-header .header-buttons > .btn-default[data-name='create'] .fas {
+  color: inherit;
+}
+
+/* Pale labels with dark text, as on the boards. */
+.label,
+.label.label-state {
+  border: 1px solid currentcolor;
+  font-size: 12px;
+  font-weight: 600;
+}
+.label-default,
+.label.label-state.label-default {
+  background: var(--iou-rule-2);
+  color: var(--iou-ink-2);
+}
+.label-primary,
+.label.label-state.label-primary {
+  background: var(--iou-brand-tint);
+  color: var(--iou-brand);
+}
+.label-success,
+.label.label-state.label-success {
+  background: var(--iou-ok-bg);
+  color: var(--iou-ok);
+}
+.label-warning,
+.label.label-state.label-warning {
+  background: var(--iou-warn-bg);
+  color: var(--iou-warn);
+}
+.label-danger,
+.label.label-state.label-danger {
+  background: var(--iou-bad-bg);
+  color: var(--iou-bad);
+}
+.label-info,
+.label.label-state.label-info {
+  background: var(--iou-info-bg);
+  color: var(--iou-info);
+}
+.text-danger {
+  color: var(--iou-bad);
+  font-weight: 600;
+}
+
+/* EspoCRM hides or fades the focus of many controls. */
+a:focus-visible,
+button:focus-visible,
+[tabindex='0']:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+input[type='checkbox']:focus-visible {
+  outline: 3px solid var(--flevoland-color-focus-outline) !important;
+  outline-offset: 1px;
+}
+#navbar a:focus-visible,
+#navbar .iou-logout:focus-visible,
+#navbar .form-control:focus-visible {
+  outline-color: var(--iou-inverse) !important;
+  outline-offset: -3px;
+}
+#navbar .dropdown-menu a:focus-visible {
+  outline-color: var(--flevoland-color-focus-outline) !important;
+}
+
+/* ── 7. Sign-in page ────────────────────────────────────── */
+
+#login {
+  border-top: 4px solid var(--iou-brand);
+}
+#login h4 {
+  font-family: var(--iou-serif);
+  font-size: 22px;
+  font-weight: 700;
+}
+#login > .panel-heading {
+  background: var(--iou-brand);
+}
+#login > .panel-heading img.logo {
+  height: 38px;
+}
+#login .iou-logo {
+  display: block;
+  height: 44px;
+  margin: 0 0 16px -14px;
+}

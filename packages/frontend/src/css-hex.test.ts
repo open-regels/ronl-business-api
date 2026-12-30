@@ -24,10 +24,17 @@ const STYLESHEETS = [
   'packages/pa-demo/src/**/*.css',
   'packages/shared/styles/**/*.css',
   'keycloak-themes/**/*.css',
+  'crm/client/**/*.css',
 ];
 
 /** The hex colours allowed to stay, per file: data and category colours only. */
 const DATA_COLOURS: Record<string, Record<string, string>> = {
+  // Only in the --iou-accent tokens at the top: EspoCRM cannot import tokens.css.
+  'crm/client/iou/css/iou.css': {
+    '#e70077': "the boards' accent",
+    '#e60078': 'the accent under white text',
+    '#b9005f': 'the accent as text',
+  },
   // The list is per file, so these may only stay in the provider rules; a
   // listed value reused elsewhere in login.css is the one thing it misses.
   'keycloak-themes/ronl/login/resources/css/login.css': {

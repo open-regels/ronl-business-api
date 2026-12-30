@@ -21,6 +21,8 @@
     "iouSignInFailedTitle": "Signing in did not work",
     "iouSignInFailed": "Try again. If it still does not work, contact your administrator.",
     "iouSignInRetry": "Sign in again",
-    "iouSignInBack": "Back to the start page"
+    "iouSignInBack": "Back to the start page",
+    "iouBackToBoards": "Back to the boards",
+    "Home": "Overview"
   }
 }

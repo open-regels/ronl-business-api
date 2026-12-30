@@ -32,6 +32,23 @@ Example data:
 docker exec -u www-data ronl-crm-web bin/command iou-mock-data load     # or: remove
 ```
 
+## The look
+
+The theme `Iou` gives EspoCRM the top bar, tabs, type and colours of the boards. It is part of the
+module: `crm/client/iou/css/iou.css`, and `writeLook()` in `Setup.php`, which sets it on every start.
+Nothing in EspoCRM's own files changes. After an EspoCRM update, look at a list, a record, the
+dashboard and the menus again: the stylesheet depends on EspoCRM's class names. The line
+"© EspoCRM, Inc." at the bottom of the page has to stay visible (EspoCRM's licence).
+
+| Setting               | Without it         | What it does                                                                |
+| --------------------- | ------------------ | --------------------------------------------------------------------------- |
+| `CRM_ORGANISATION`    | nothing shown      | The organisation, at the right of the tabs                                  |
+| `CRM_OG_IMAGE`        | `og-image-crm.png` | The image of the link preview, a file of 1200 x 630 in `crm/client/iou/img` |
+| `CRM_OG_TITLE_PREFIX` | nothing            | Before the title of the link preview, such as `[ACC] `                      |
+
+The link preview (Open Graph) is in a copy of EspoCRM's main page, `data/iou/main.html`, that
+`iou-setup` writes on every start (`Classes/Client`).
+
 ## Changing the module
 
 Change it in `crm/` and run `npm run crm:on` again. `sh scripts/smoke-crm.sh iou-crm:local unknown`

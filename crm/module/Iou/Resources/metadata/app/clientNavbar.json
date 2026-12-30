@@ -1,0 +1,25 @@
+{
+  "items": {
+    "globalSearch": { "order": 1 },
+    "iouUser": {
+      "view": "iou:views/navbar/user",
+      "class": "iou-user-container",
+      "order": 20
+    },
+    "iouOrganisation": {
+      "view": "iou:views/navbar/organisation",
+      "class": "iou-organisation-container",
+      "order": 30
+    }
+  },
+  "menuItems": {
+    "iouHome": {
+      "order": 2,
+      "groupIndex": 1,
+      "labelTranslation": "Global.labels.iouBackToBoards",
+      "handler": "iou:handlers/navbar-menu",
+      "actionFunction": "home",
+      "iconClass": "fas fa-arrow-left"
+    }
+  }
+}

@@ -68,6 +68,11 @@ services:
       ESPOCRM_LANGUAGE: nl_NL
       ESPOCRM_TIME_ZONE: Europe/Amsterdam
       CRM_URL: https://acc.crm.open-regels.nl
+      # Named at the right of the top bar, as on the boards.
+      CRM_ORGANISATION: Provincie Flevoland
+      # The link preview: one of the images in crm/client/iou/img.
+      CRM_OG_IMAGE: og-image-crm-acc.png
+      CRM_OG_TITLE_PREFIX: '[ACC] '
       # Flevoland's landing page, after signing out.
       CRM_HOME_URL: https://acc.mijn.open-regels.nl/flevoland
       CRM_KEYCLOAK_URL: https://acc.keycloak.open-regels.nl

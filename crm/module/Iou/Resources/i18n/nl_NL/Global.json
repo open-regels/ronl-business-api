@@ -26,6 +26,13 @@
     "iouSignInFailedTitle": "Inloggen is niet gelukt",
     "iouSignInFailed": "Probeer het opnieuw. Lukt het dan nog niet, neem dan contact op met uw beheerder.",
     "iouSignInRetry": "Opnieuw inloggen",
-    "iouSignInBack": "Terug naar de startpagina"
+    "iouSignInBack": "Terug naar de startpagina",
+    "iouBackToBoards": "Terug naar de borden",
+    "Home": "Overzicht",
+    "Create": "Toevoegen",
+    "create": "Toevoegen"
+  },
+  "streamMessages": {
+    "postTargetAll": "{user} plaatste een bericht voor iedereen"
   }
 }

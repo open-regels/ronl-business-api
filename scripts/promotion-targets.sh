@@ -41,13 +41,14 @@ set -euo pipefail
 # keycloak-themes/ is in the frontend pattern although the frontend deploy does
 # not ship the theme: the theme's guard tests (keycloak-theme.test.ts,
 # css-hex.test.ts) run in the frontend suite, so a theme-only promotion must
-# run that suite on main as it did on acc (#457).
+# run that suite on main as it did on acc (#457). crm/client/, the CRM's theme,
+# is in it for the same reason (crm-theme.test.ts).
 #
 # Renames: the caller is expected to feed BOTH names of a renamed file, which
 # is what GitHub's own path filters do.
 TARGETS=(
   'backend:^(packages/backend/|packages/shared/|\.github/workflows/azure-backend-prod\.yml$|package-lock\.json$|package\.json$|\.nvmrc$)'
-  'frontend:^(packages/frontend/|packages/shared/|packages/pa-cockpit/|keycloak-themes/|\.github/workflows/azure-frontend-prod\.yml$|package-lock\.json$|package\.json$|\.nvmrc$)'
+  'frontend:^(packages/frontend/|packages/shared/|packages/pa-cockpit/|keycloak-themes/|crm/client/|\.github/workflows/azure-frontend-prod\.yml$|package-lock\.json$|package\.json$|\.nvmrc$)'
   'pa_demo:^(packages/pa-demo/|packages/shared/|packages/pa-cockpit/|\.github/workflows/azure-pa-demo-prod\.yml$|package-lock\.json$|package\.json$|\.nvmrc$)'
   'public_site:^(packages/public-site/|\.github/workflows/azure-publicsite-prod\.yml$|package-lock\.json$|package\.json$|\.nvmrc$)'
 )
