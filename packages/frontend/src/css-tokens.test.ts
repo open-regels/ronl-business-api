@@ -388,6 +388,7 @@ const ACCENT_MARKERS: Record<string, string> = {
   '.pbd .pb-prio.risk': '12px priority dot',
   '.pbd .pb-health.geel': '9px health dot',
   '.lcp .wdot.geel': 'status dot',
+  '.lcp .relation .chip.due': 'status chip in the CRM preview, no text',
   '.wood .w-led.geel': 'status light, no text',
   '.pac .pac-rail-live': '7px live dot',
   '.pac .pac-prog-fill': 'thin progress bar',

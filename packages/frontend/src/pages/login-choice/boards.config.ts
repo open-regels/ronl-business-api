@@ -2,7 +2,7 @@ import { INFRA_GATE_ROLE } from '../infra-board/modes.config';
 import { WOO_GATE_ROLE } from '../woo/modes.config';
 
 export type BoardId = 'caseworker' | 'public-affairs' | 'infra-board' | 'woo';
-export type PreviewKind = 'case' | 'pa' | 'infra' | 'woo';
+export type PreviewKind = 'case' | 'pa' | 'infra' | 'woo' | 'crm';
 
 export interface BoardEntry {
   id: BoardId;

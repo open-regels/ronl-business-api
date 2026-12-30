@@ -400,6 +400,34 @@
 .lcp .wdot.rood  { background: var(--rba-bad); }
 .lcp .wdot.blauw { background: var(--rba-flevoland-blue); }
 
+/* CRM — organisations with a contact and a status */
+.lcp .pv-crm { background: linear-gradient(160deg, var(--rba-bg) 0%, color-mix(in srgb, var(--rba-bg) 88%, var(--rba-ink-3)) 100%); }
+.lcp .pv-crm .ptag { color: var(--rba-ink-2); }
+
+.lcp .relations {
+  position: absolute;
+  left: 14px; right: 14px; bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lcp .relation {
+  background: var(--rba-paper);
+  border: 1px solid var(--rba-rule-2);
+  border-radius: 5px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.lcp .relation .avatar { width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--rba-flevoland-blue-d) 45%, white); }
+.lcp .relation .bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--rba-ink-3) 35%, white); }
+.lcp .relation .chip { margin-left: auto; width: 24px; height: 10px; border-radius: 3px; background: var(--rba-ok); }
+.lcp .relation .chip.due { background: var(--rba-warn); }
+
 /* card body */
 .lcp .body {
   padding: 18px 20px 20px;

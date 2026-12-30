@@ -27,6 +27,8 @@ export interface RbaConfig {
   readonly ldeApiUrl: string;
   /** The tier's Operaton engine and its web apps, without /engine-rest. */
   readonly operatonUrl: string;
+  /** The CRM, or NO_CRM. Read it with getCrmUrl(). */
+  readonly crmUrl: string;
 }
 
 const GLOBAL = descriptor.global;
@@ -65,6 +67,18 @@ export function getConfig(): RbaConfig {
     throw new ConfigMissingError(missing, !config);
   }
   return config as unknown as RbaConfig;
+}
+
+/**
+ * crmUrl's default in runtime-config.json: this environment has no CRM. The
+ * shared generator knows no optional setting, and `.invalid` never resolves.
+ */
+const NO_CRM = 'https://crm.invalid';
+
+/** The CRM's address, or null where the CRM is not switched on. */
+export function getCrmUrl(): string | null {
+  const { crmUrl } = getConfig();
+  return crmUrl === NO_CRM ? null : crmUrl;
 }
 
 /** The text the page shows instead of the werkomgeving when it is not configured. */

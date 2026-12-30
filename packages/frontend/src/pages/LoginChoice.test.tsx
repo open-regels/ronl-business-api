@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import LoginChoice from './LoginChoice';
 import { BOARDS } from './login-choice/boards.config';
 import { applyTenantTheme } from '../services/tenant';
+import { setRuntimeConfig, TEST_CONFIG } from '../test/runtimeConfig';
 
 // Pass-through, so the tests below can see which tenant id the page hands on.
 vi.mock('../services/tenant', async (importOriginal) => {
@@ -92,6 +93,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setRuntimeConfig(TEST_CONFIG);
   vi.clearAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -108,6 +110,29 @@ describe('LoginChoice', () => {
     for (const board of BOARDS) {
       expect(screen.getByText(`board:${board.id}`)).toBeInTheDocument();
     }
+  });
+
+  it('shows no CRM card where the CRM is not switched on', () => {
+    render(<LoginChoice />);
+
+    expect(screen.queryByRole('link', { name: 'CRM openen' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Vier borden/);
+  });
+
+  it('shows the CRM card just before the Woo-dashboard, and counts it, where the CRM is switched on', () => {
+    setRuntimeConfig({ ...TEST_CONFIG, crmUrl: 'https://crm.example.org' });
+    render(<LoginChoice />);
+
+    const crm = screen.getByRole('link', { name: 'CRM openen' });
+    expect(crm).toHaveAttribute('href', expect.stringMatching(/^https:\/\/crm\.example\.org\//));
+    const follows = (id: string) =>
+      crm.compareDocumentPosition(screen.getByText(`board:${id}`)) &
+      Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(BOARDS.filter((board) => follows(board.id)).map((board) => board.id)).toEqual(['woo']);
+    expect(
+      screen.getByText(`${BOARDS.length + 1} borden · allemaal beschikbaar`)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Vijf borden/);
   });
 
   it('the header "Inloggen" link starts a medewerker login with no target, hinting the Flevoland test caseworker', async () => {
