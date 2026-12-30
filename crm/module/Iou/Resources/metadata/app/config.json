@@ -1,0 +1,8 @@
+{
+  "params": {
+    "iouCrmHomeUrl": {
+      "level": "global",
+      "readOnly": true
+    }
+  }
+}

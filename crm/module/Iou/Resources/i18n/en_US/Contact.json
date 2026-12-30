@@ -1,0 +1,28 @@
+{
+  "fields": {
+    "decisionRole": "Role in decisions",
+    "preferredChannel": "Preferred channel",
+    "assignedUser": "Owner",
+    "account": "Organisation",
+    "accounts": "Organisations",
+    "title": "Job title",
+    "accountRole": "Job title"
+  },
+  "options": {
+    "decisionRole": {
+      "": "Unknown",
+      "decision-maker": "Decision maker",
+      "influencer": "Influencer",
+      "advisor": "Advisor",
+      "executor": "Executor",
+      "informed": "Informed"
+    },
+    "preferredChannel": {
+      "": "No preference",
+      "email": "Email",
+      "phone": "Phone",
+      "teams": "Teams",
+      "in-person": "In person"
+    }
+  }
+}

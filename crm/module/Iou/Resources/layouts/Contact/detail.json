@@ -1,0 +1,12 @@
+[
+  {
+    "label": "",
+    "rows": [
+      [{ "name": "name" }, { "name": "accounts" }],
+      [{ "name": "emailAddress" }, { "name": "phoneNumber" }],
+      [{ "name": "decisionRole" }, { "name": "preferredChannel" }],
+      [{ "name": "address" }, false],
+      [{ "name": "description", "fullWidth": true }]
+    ]
+  }
+]

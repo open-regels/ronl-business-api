@@ -1,0 +1,31 @@
+{
+  "scopeNames": {
+    "Account": "Organisatie",
+    "Contact": "Contact",
+    "Meeting": "Afspraak"
+  },
+  "scopeNamesPlural": {
+    "Account": "Organisaties",
+    "Contact": "Contacten",
+    "Meeting": "Afspraken"
+  },
+  "links": {
+    "account": "Organisatie",
+    "accounts": "Organisaties",
+    "meetings": "Afspraken"
+  },
+  "fields": {
+    "account": "Organisatie",
+    "accounts": "Organisaties"
+  },
+  "labels": {
+    "iouSignInBusy": "Bezig met inloggen…",
+    "iouSignInRefusedTitle": "Geen toegang tot het CRM",
+    "iouSignInRefused": "Uw account heeft geen rol voor het CRM. Vraag uw beheerder om toegang.",
+    "iouSignInOtherAccount": "Inloggen met een ander account",
+    "iouSignInFailedTitle": "Inloggen is niet gelukt",
+    "iouSignInFailed": "Probeer het opnieuw. Lukt het dan nog niet, neem dan contact op met uw beheerder.",
+    "iouSignInRetry": "Opnieuw inloggen",
+    "iouSignInBack": "Terug naar de startpagina"
+  }
+}

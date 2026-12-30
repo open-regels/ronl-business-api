@@ -1,0 +1,42 @@
+{
+  "Account": {
+    "bottomPanelsDetail": {
+      "module": "Iou"
+    },
+    "detail": {
+      "module": "Iou"
+    },
+    "detailSmall": {
+      "module": "Iou"
+    },
+    "filters": {
+      "module": "Iou"
+    },
+    "list": {
+      "module": "Iou"
+    },
+    "listSmall": {
+      "module": "Iou"
+    },
+    "massUpdate": {
+      "module": "Iou"
+    }
+  },
+  "Contact": {
+    "detail": {
+      "module": "Iou"
+    },
+    "detailSmall": {
+      "module": "Iou"
+    },
+    "filters": {
+      "module": "Iou"
+    },
+    "list": {
+      "module": "Iou"
+    },
+    "relationships": {
+      "module": "Iou"
+    }
+  }
+}

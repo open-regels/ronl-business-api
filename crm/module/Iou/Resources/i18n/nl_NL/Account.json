@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "relationTypes": "Soort relatie",
+    "relationStatus": "Status",
+    "importance": "Belang",
+    "lastReviewAt": "Laatst besproken",
+    "nextReviewAt": "Volgende bespreking",
+    "assignedUser": "Eigenaar",
+    "billingAddress": "Adres",
+    "contactRole": "Functie"
+  },
+  "options": {
+    "relationTypes": {
+      "partner": "Partner",
+      "supplier": "Leverancier",
+      "stakeholder": "Stakeholder",
+      "institution": "Instelling",
+      "other": "Overig"
+    },
+    "relationStatus": {
+      "prospect": "Potentieel",
+      "active": "Actief",
+      "dormant": "Slapend",
+      "former": "Voormalig"
+    },
+    "importance": {
+      "high": "Hoog",
+      "normal": "Normaal",
+      "low": "Laag"
+    }
+  },
+  "labels": {
+    "Create Account": "Organisatie toevoegen"
+  }
+}

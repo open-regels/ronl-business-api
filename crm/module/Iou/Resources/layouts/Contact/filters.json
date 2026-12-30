@@ -1,0 +1,15 @@
+[
+  "accounts",
+  "title",
+  "decisionRole",
+  "preferredChannel",
+  "assignedUser",
+  "teams",
+  "emailAddress",
+  "phoneNumber",
+  "address",
+  "createdAt",
+  "createdBy",
+  "modifiedAt",
+  "streamUpdatedAt"
+]

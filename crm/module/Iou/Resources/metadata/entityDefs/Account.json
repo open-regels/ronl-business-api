@@ -1,0 +1,39 @@
+{
+  "fields": {
+    "relationTypes": {
+      "type": "multiEnum",
+      "options": ["partner", "supplier", "stakeholder", "institution", "other"],
+      "audited": true
+    },
+    "relationStatus": {
+      "type": "enum",
+      "options": ["prospect", "active", "dormant", "former"],
+      "default": "active",
+      "style": {
+        "active": "success",
+        "prospect": "primary",
+        "dormant": "warning",
+        "former": "default"
+      },
+      "displayAsLabel": true,
+      "audited": true
+    },
+    "importance": {
+      "type": "enum",
+      "options": ["high", "normal", "low"],
+      "default": "normal",
+      "style": {
+        "high": "danger"
+      },
+      "audited": true
+    },
+    "lastReviewAt": {
+      "type": "date",
+      "audited": true
+    },
+    "nextReviewAt": {
+      "type": "date",
+      "audited": true
+    }
+  }
+}

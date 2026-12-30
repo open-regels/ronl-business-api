@@ -1,0 +1,8 @@
+[
+  { "name": "name", "link": true },
+  { "name": "relationTypes", "width": 22, "notSortable": true },
+  { "name": "relationStatus", "width": 13 },
+  { "name": "importance", "width": 11 },
+  { "name": "nextReviewAt", "width": 14 },
+  { "name": "assignedUser", "width": 16 }
+]

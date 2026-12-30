@@ -1,8 +1,8 @@
 name: Container images
 
-# Builds the rba-backend and rba-frontend images (#553), smoke-tests each, and on a push
-# to acc or main publishes them to GHCR with an SBOM and a build-provenance
-# attestation. The images are not what our tiers deploy (those stay on Azure);
+# Builds the rba-backend and rba-frontend images (#553) and iou-crm (EspoCRM with
+# IOU's module, crm/), smoke-tests each, and on a push to acc or main publishes
+# them to GHCR with an SBOM and a build-provenance attestation. The images are not what our tiers deploy (those stay on Azure);
 # they are for organisations that run RBA themselves, and for the E2E gate (#265).
 # linux/amd64 only. Modelled on linked-data-explorer's images.yml.
 #
@@ -43,6 +43,9 @@ jobs:
           - name: rba-frontend
             dockerfile: packages/frontend/Dockerfile
             smoke: scripts/smoke-frontend.sh
+          - name: iou-crm
+            dockerfile: crm/Dockerfile
+            smoke: scripts/smoke-crm.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,8 +56,9 @@ jobs:
           # Nothing is installed here, and a cache restored into a job that
           # publishes is a poisoning route.
           package-manager-cache: false
-      - name: Test the server and the tag rules
+      - name: Test the server, the tag rules and the CRM's sign-in
         run: |
+          node scripts/crm-login.test.mjs
           node scripts/image-tags.test.mjs
           node packages/frontend/scripts/serve.test.mjs
       - name: Resolve the version label
@@ -97,7 +101,7 @@ jobs:
           push: false
           tags: ${{ matrix.name }}:ci
           platforms: linux/amd64
-          # One list for both images: each Dockerfile declares the arguments it
+          # One list for every image: each Dockerfile declares the arguments it
           # reads (the backend BUILD_*, the frontend VITE_BUILD_*) and ignores
           # the others.
           build-args: |
@@ -120,15 +124,15 @@ jobs:
         run: |
           case "$NAME" in
             rba-backend) sh "$SMOKE" "$NAME:ci" "$SHA" "$BACKEND_VERSION" ;;
-            rba-frontend) sh "$SMOKE" "$NAME:ci" "$SHA" ;;
+            rba-frontend | iou-crm) sh "$SMOKE" "$NAME:ci" "$SHA" ;;
             *) echo "No smoke test for $NAME" >&2; exit 1 ;;
           esac
 
   publish:
     name: publish (${{ matrix.name }})
     # Push to acc or main only: nothing is published from a pull request, and the
-    # write permissions exist only here. Waits for both builds, so a failing image
-    # keeps the other from being published at a commit it was not tested with.
+    # write permissions exist only here. Waits for every build, so a failing image
+    # keeps the others from being published at a commit it was not tested with.
     if: >-
       github.event_name == 'push' &&
       (github.ref == 'refs/heads/acc' || github.ref == 'refs/heads/main')
@@ -150,6 +154,9 @@ jobs:
           - name: rba-frontend
             dockerfile: packages/frontend/Dockerfile
             smoke: scripts/smoke-frontend.sh
+          - name: iou-crm
+            dockerfile: crm/Dockerfile
+            smoke: scripts/smoke-crm.sh
     env:
       IMAGE: ghcr.io/open-regels/${{ matrix.name }}
     steps:
@@ -165,7 +172,7 @@ jobs:
       - name: Read the version
         id: version
         # The root package.json version names the release, for the tag and the
-        # label of both images. The backend's own version is what /v1/health
+        # label of every image. The backend's own version is what /v1/health
         # reports, checked by its smoke test. Both are validated as YYYY.MM.N
         # before they are written to $GITHUB_OUTPUT. Read into a variable first
         # so a failing node is not swallowed by command substitution inside echo.
@@ -272,7 +279,7 @@ jobs:
         run: |
           case "$NAME" in
             rba-backend) sh "$SMOKE" "$IMAGE@$DIGEST" "$SHA" "$BACKEND_VERSION" ;;
-            rba-frontend) sh "$SMOKE" "$IMAGE@$DIGEST" "$SHA" ;;
+            rba-frontend | iou-crm) sh "$SMOKE" "$IMAGE@$DIGEST" "$SHA" ;;
             *) echo "No smoke test for $NAME" >&2; exit 1 ;;
           esac
       - name: Attest build provenance

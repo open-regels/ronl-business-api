@@ -1,0 +1,28 @@
+{
+  "fields": {
+    "decisionRole": "Rol in besluitvorming",
+    "preferredChannel": "Voorkeurskanaal",
+    "assignedUser": "Eigenaar",
+    "account": "Organisatie",
+    "accounts": "Organisaties",
+    "title": "Functie",
+    "accountRole": "Functie"
+  },
+  "options": {
+    "decisionRole": {
+      "": "Onbekend",
+      "decision-maker": "Beslisser",
+      "influencer": "Beïnvloeder",
+      "advisor": "Adviseur",
+      "executor": "Uitvoerder",
+      "informed": "Geïnformeerd"
+    },
+    "preferredChannel": {
+      "": "Geen voorkeur",
+      "email": "E-mail",
+      "phone": "Telefoon",
+      "teams": "Teams",
+      "in-person": "Persoonlijk"
+    }
+  }
+}
