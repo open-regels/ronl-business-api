@@ -1,13 +1,14 @@
 # Container images
 
-RBA publishes its backend and frontend as container images on GHCR, for organisations that run RBA themselves and for the E2E gate (#265). ACC, PROD and the pull-request previews stay on Azure; these images are an extra channel (#553).
+RBA publishes its backend, its frontend and the optional CRM as container images on GHCR, for organisations that run RBA themselves and, the first two, for the E2E gate (#265). ACC, PROD and the pull-request previews stay on Azure; these images are an extra channel (#553).
 
 | Image                              | Contents                                                                                                                                | Port |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---- |
 | `ghcr.io/open-regels/rba-backend`  | `@ronl/backend` built, production dependencies only, with `@ronl/shared`                                                                | 8080 |
 | `ghcr.io/open-regels/rba-frontend` | `@ronl/frontend`'s neutral image build (#552), served by a small static server that writes `config.js` from the environment at start-up | 8080 |
+| `ghcr.io/open-regels/iou-crm`      | EspoCRM (AGPL-3.0) with IOU's module, `crm/`; the root `docker-compose.yml` shows its settings                                          | 80   |
 
-Both run as the unprivileged `node` user, on `linux/amd64`. `.github/workflows/images.yml` builds and smoke-tests them on every pull request into `acc` and `main`, and on every push to those branches publishes them with an SBOM and a signed build-provenance attestation, then pulls each back by digest and smoke-tests it again.
+All are for `linux/amd64`. The backend and frontend run as the unprivileged `node` user; the CRM's Apache starts as root and serves as `www-data`. `.github/workflows/images.yml` builds and smoke-tests them on every pull request into `acc` and `main`, and on every push to those branches publishes them with an SBOM and a signed build-provenance attestation, then pulls each back by digest and smoke-tests it again.
 
 ## Tags
 
@@ -75,6 +76,6 @@ The smoke test in `scripts/smoke-backend.sh` is a working minimal environment: P
 
 ## The frontend's settings
 
-`API_URL`, `KEYCLOAK_URL`, `LDE_API_URL` and `OPERATON_URL` are required; `KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID` are optional. The container refuses to start, naming the setting, when one is missing or not a valid address. `packages/frontend/README.md` ("Production Configuration") describes them. `OPERATON_URL` was added after v2026.12.4 (#547): the address of the engine's web apps as a browser reaches it, without `/engine-rest`. Set it before taking a newer image.
+`API_URL`, `KEYCLOAK_URL`, `LDE_API_URL` and `OPERATON_URL` are required; `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID` and `CRM_URL` are optional. The container refuses to start, naming the setting, when one is missing or not a valid address. `packages/frontend/README.md` ("Production Configuration") describes them. `OPERATON_URL` was added after v2026.12.4 (#547): the address of the engine's web apps as a browser reaches it, without `/engine-rest`. Set it before taking a newer image. `CRM_URL` is the address of the CRM; with it, Flevoland's landing page shows a CRM card.
 
 Tenant paths such as `/amsterdam` open the right tenant, but the image serves them the root page: a shared link shows the generic title and description, not the tenant's (#554).

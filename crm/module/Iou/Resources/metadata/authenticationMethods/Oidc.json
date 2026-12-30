@@ -1,0 +1,3 @@
+{
+  "logoutClassName": "Espo\\Modules\\Iou\\Classes\\Oidc\\Logout"
+}

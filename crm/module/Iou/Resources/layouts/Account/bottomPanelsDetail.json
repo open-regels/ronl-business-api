@@ -1,0 +1,22 @@
+{
+  "contacts": {
+    "index": 0,
+    "sticked": false
+  },
+  "stream": {
+    "index": 1,
+    "sticked": false
+  },
+  "opportunities": {
+    "disabled": true
+  },
+  "cases": {
+    "disabled": true
+  },
+  "documents": {
+    "disabled": true
+  },
+  "targetLists": {
+    "disabled": true
+  }
+}

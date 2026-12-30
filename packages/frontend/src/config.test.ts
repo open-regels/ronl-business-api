@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { ConfigMissingError, getConfig, notConfiguredMessage } from './config';
+import { ConfigMissingError, getConfig, getCrmUrl, notConfiguredMessage } from './config';
+import descriptor from '../runtime-config.json';
 import { setRuntimeConfig, TEST_CONFIG } from './test/runtimeConfig';
 
 afterEach(() => setRuntimeConfig(TEST_CONFIG));
@@ -35,6 +36,7 @@ describe('getConfig', () => {
       'keycloakClientId',
       'ldeApiUrl',
       'operatonUrl',
+      'crmUrl',
     ]);
   });
 
@@ -43,6 +45,19 @@ describe('getConfig', () => {
     const error = missingError();
     expect(error.absent).toBe(false);
     expect(error.missing).toEqual(['ldeApiUrl']);
+  });
+});
+
+describe('getCrmUrl', () => {
+  it('is null where CRM_URL was not set, so the descriptor default applies', () => {
+    const setting = descriptor.settings.find((s) => s.key === 'crmUrl');
+    setRuntimeConfig({ ...TEST_CONFIG, crmUrl: setting?.default ?? '' });
+    expect(getCrmUrl()).toBeNull();
+  });
+
+  it('is the address where the CRM is switched on', () => {
+    setRuntimeConfig({ ...TEST_CONFIG, crmUrl: 'https://crm.example.org' });
+    expect(getCrmUrl()).toBe('https://crm.example.org');
   });
 });
 

@@ -1,0 +1,10 @@
+{
+  "iouSetup": {
+    "className": "Espo\\Modules\\Iou\\Classes\\ConsoleCommands\\Setup",
+    "listed": true
+  },
+  "iouMockData": {
+    "className": "Espo\\Modules\\Iou\\Classes\\ConsoleCommands\\MockData",
+    "listed": true
+  }
+}

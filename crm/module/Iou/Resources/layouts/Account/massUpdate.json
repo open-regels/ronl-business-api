@@ -1,0 +1,9 @@
+[
+  "relationTypes",
+  "relationStatus",
+  "importance",
+  "lastReviewAt",
+  "nextReviewAt",
+  "assignedUser",
+  "teams"
+]

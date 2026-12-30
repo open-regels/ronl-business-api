@@ -1,0 +1,18 @@
+[
+  {
+    "label": "Overview",
+    "rows": [
+      [{ "name": "name" }, { "name": "relationStatus" }],
+      [{ "name": "relationTypes" }, { "name": "importance" }],
+      [{ "name": "lastReviewAt" }, { "name": "nextReviewAt" }]
+    ]
+  },
+  {
+    "label": "Details",
+    "rows": [
+      [{ "name": "emailAddress" }, { "name": "phoneNumber" }],
+      [{ "name": "website" }, { "name": "billingAddress" }],
+      [{ "name": "description", "fullWidth": true }]
+    ]
+  }
+]

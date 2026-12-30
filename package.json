@@ -43,6 +43,8 @@
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "docker:down:volumes": "docker compose down -v",
+    "crm:on": "bash scripts/crm.sh on",
+    "crm:off": "bash scripts/crm.sh off",
     "docker:logs": "docker compose logs -f",
     "docker:logs:keycloak": "docker compose logs -f keycloak",
     "docker:logs:postgres": "docker compose logs -f postgres",
