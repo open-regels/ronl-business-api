@@ -112,6 +112,84 @@ export const changelog: Changelog = {
   versions: [
     {
       format: 'commits',
+      version: '2026.12.6',
+      status: 'Released',
+      date: '30 dec 2026',
+      scope: ['frontend', 'ci'],
+      commits: [
+        {
+          sha: 'db05cb1',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'CRM has the look of the boards and a social card (#618)',
+          details: [
+            'The CRM has the boards\' blue bar, tab row, serif titles and colours. The pink square "U" logs out, as on the boards, and "Terug naar de borden" in the menu returns to the landing page. The dashboard shows everyone\'s upcoming meetings and open tasks instead of only the user\'s own. EspoCRM\'s own files are unchanged.',
+            'Links to the CRM get a preview with a title and an image. New optional settings: CRM_ORGANISATION, CRM_OG_IMAGE and CRM_OG_TITLE_PREFIX.',
+            'An existing CRM gets the look at its next start, and users can no longer choose another theme. The menu and two dashlets are changed once, and only where the setup wrote them itself. The example data has six messages for the Stream, which was empty for everyone who follows no record.',
+            "A change to only the CRM's theme now runs the frontend's tests, on ACC and at a promotion.",
+          ],
+        },
+        {
+          sha: '4681662',
+          author: 'Steven Gort',
+          type: 'test',
+          subject: "ACC settings test expects the CRM's address (#617)",
+          details: [
+            'The test holds the addresses each environment must ship. ACC now names the CRM; PROD is still expected to have none.',
+          ],
+        },
+        {
+          sha: '26500f5',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'CRM card shows on ACC (#617)',
+          details: [
+            "Flevoland's landing page on ACC shows the CRM card. PROD has no CRM and keeps four boards. The E2E smoke test accepts both cases, so it also passes on a local stack with the CRM on.",
+          ],
+        },
+        {
+          sha: '6d4b8d9',
+          author: 'Steven Gort',
+          type: 'test',
+          subject: 'CRM sign-in test no longer depends on timing (#616)',
+          details: [
+            'The test failed on a busy CI runner and stopped an image build. Its stand-in browser now runs timers at once. Only the test changed.',
+          ],
+        },
+        {
+          sha: 'bed8ff6',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'CRM runs on ACC with its own reconciler (#616)',
+          details: [
+            'A merge into acc that changes the CRM is deployed within minutes, next to Keycloak and Operaton. Before each deploy the database and the files are backed up; without a back-up nothing is deployed. A failed deploy brings the old release back, unless the EspoCRM image or the PostgreSQL major version changed: then a person decides.',
+            'New optional setting CRM_MAX_WORKERS limits the number of simultaneous requests, for containers with a memory limit. Two new workflows test the deployment and check its public status daily. For test data only: there are no scheduled back-ups.',
+          ],
+        },
+        {
+          sha: '63001ed',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: "Flevoland's landing page can show a CRM card (#615)",
+          details: [
+            'With the new optional setting CRM_URL (VITE_CRM_URL in a build), a CRM card appears before the Woo-dashboard and the page counts five boards. The card opens the CRM with the test user filled in, as the other cards do. Without the setting nothing changes.',
+          ],
+        },
+        {
+          sha: 'b5623b8',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: "Optional CRM: EspoCRM with IOU's module (#615)",
+          details: [
+            "A CRM for organisations, contacts, meetings, calls and tasks: EspoCRM 10.0.11 with IOU's module in crm/, which holds the fields, layouts, Dutch and English labels, roles and example data.",
+            "Users sign in through Keycloak, without EspoCRM's own sign-in page. They need the realm role crm-user or crm-admin; anyone else is refused and signed out of Keycloak at once. Signing out of the CRM also ends the Keycloak session.",
+            'New image iou-crm, for organisations that run IOU themselves. For developers, npm run crm:on and npm run crm:off switch the CRM on the local stack (docs/crm-local.md).',
+          ],
+        },
+      ],
+    },
+    {
+      format: 'commits',
       version: '2026.12.5',
       status: 'Released',
       date: '25 dec 2026',
