@@ -1,0 +1,139 @@
+# ACC's CRM on vm-cprmv-acc (#615): EspoCRM with IOU's module. On the VM this
+# file runs from /opt/crm-acc/releases/<release>/compose.yml, next to a copy of
+# this repository's crm/ (start.sh, module, client) from the same commit, with
+# /opt/crm-acc/.env (mode 0600, written by vm/secrets.sh).
+#
+# The settings are those of the services crm-web and crm-jobs in the root
+# docker-compose.yml. Differences: its own PostgreSQL, EspoCRM's own image with
+# the module mounted instead of the image iou-crm, and memory limits.
+#
+# CPRMV's Caddy reaches the CRM as crm-acc:80 on the network edge, which the
+# CPRMV compose project creates (cprmv#106), and so does ACC Keycloak, to report
+# a sign-out. 127.0.0.1:8083 is for checks on the VM itself.
+name: crm-acc
+
+x-logging: &logging # As CPRMV's compose: three files of 10 MB per container.
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  crm-acc-postgres:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    container_name: crm-acc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${CRM_DB_PASSWORD:?set CRM_DB_PASSWORD in .env}
+      POSTGRES_DB: crm
+    volumes:
+      - crm-acc-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U crm']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    # The VM (2 vCPU, 8 GB) also runs Operaton, Keycloak and CPRMV: every
+    # service here is limited. Equal memory values: no swap.
+    mem_limit: 384m
+    memswap_limit: 384m
+    logging: *logging
+
+  crm-acc:
+    # As in crm/Dockerfile, and crm-acc-jobs below (test/compose.test.mjs). In
+    # full in both places: the reconciler reads these lines without YAML anchors.
+    image: espocrm:10.0.11-apache@sha256:f20fbaad7d54771c1b6062bd6946d5cb50f4eb4cce232b8c7c4e08789f860e41
+    container_name: crm-acc
+    restart: unless-stopped
+    entrypoint: ['sh', '/iou-crm/start.sh']
+    depends_on:
+      crm-acc-postgres:
+        condition: service_healthy
+    cpus: 1
+    mem_limit: 768m
+    memswap_limit: 768m
+    environment:
+      ESPOCRM_DATABASE_PLATFORM: Postgresql
+      ESPOCRM_DATABASE_HOST: crm-acc-postgres
+      ESPOCRM_DATABASE_PORT: 5432
+      ESPOCRM_DATABASE_NAME: crm
+      ESPOCRM_DATABASE_USER: crm
+      ESPOCRM_DATABASE_PASSWORD: ${CRM_DB_PASSWORD:?set CRM_DB_PASSWORD in .env}
+      # The local administrator, created on the first start only. Signs in at
+      # /?local; everyone else through Keycloak.
+      ESPOCRM_ADMIN_USERNAME: crmadmin
+      ESPOCRM_ADMIN_PASSWORD: ${CRM_ADMIN_PASSWORD:?set CRM_ADMIN_PASSWORD in .env}
+      ESPOCRM_SITE_URL: https://acc.crm.open-regels.nl
+      ESPOCRM_LANGUAGE: nl_NL
+      ESPOCRM_TIME_ZONE: Europe/Amsterdam
+      CRM_URL: https://acc.crm.open-regels.nl
+      # Flevoland's landing page, after signing out.
+      CRM_HOME_URL: https://acc.mijn.open-regels.nl/flevoland
+      CRM_KEYCLOAK_URL: https://acc.keycloak.open-regels.nl
+      # The same address: over plain HTTP on edge Keycloak would name another
+      # issuer in its tokens.
+      CRM_KEYCLOAK_LOCALHOST_URL: https://acc.keycloak.open-regels.nl
+      CRM_KEYCLOAK_REALM: ronl
+      CRM_OIDC_CLIENT_SECRET: ${CRM_OIDC_CLIENT_SECRET:?set CRM_OIDC_CLIENT_SECRET in .env}
+      # Apache's own limit is 150 processes, far more than the memory allows.
+      CRM_MAX_WORKERS: 10
+    volumes:
+      - ./crm:/iou-crm:ro
+      - crm-acc-data:/var/www/html/data
+      - crm-acc-custom:/var/www/html/custom
+      - crm-acc-client-custom:/var/www/html/client/custom
+    ports:
+      - '127.0.0.1:8083:80'
+    # Answers only after start.sh is done; the first start installs EspoCRM.
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1/']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+    networks:
+      - default
+      - edge
+    logging: *logging
+    labels:
+      - 'environment=acc'
+
+  # EspoCRM's scheduled jobs: reminders, clean-up, large imports.
+  crm-acc-jobs:
+    image: espocrm:10.0.11-apache@sha256:f20fbaad7d54771c1b6062bd6946d5cb50f4eb4cce232b8c7c4e08789f860e41
+    container_name: crm-acc-jobs
+    restart: unless-stopped
+    entrypoint: ['docker-daemon.sh']
+    depends_on:
+      crm-acc:
+        condition: service_healthy
+    cpus: 0.5
+    mem_limit: 384m
+    memswap_limit: 384m
+    volumes:
+      - crm-acc-data:/var/www/html/data
+      - crm-acc-custom:/var/www/html/custom
+      - crm-acc-client-custom:/var/www/html/client/custom
+    healthcheck:
+      test: ['CMD', 'pgrep', '-f', 'daemon.php']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    logging: *logging
+
+networks:
+  edge:
+    external: true
+    name: edge
+
+# On the OS disk (Docker's default), never on /mnt: that is Azure's temporary disk.
+volumes:
+  crm-acc-db-data:
+    name: crm-acc-db-data
+  crm-acc-data:
+    name: crm-acc-data
+  crm-acc-custom:
+    name: crm-acc-custom
+  crm-acc-client-custom:
+    name: crm-acc-client-custom

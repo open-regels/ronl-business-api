@@ -314,9 +314,10 @@ name the role address `info@open-regels.nl`, are not signed, and carry no
 `.github/workflows/security-txt.yml` checks every file daily, against what the
 site serves too, and opens an issue 45 days before it expires or when the VM
 serves an older copy. The sites covered are the ones this VM serves: operaton,
-operaton-dev, operaton-doc, skosmos and keycloak. Two more are served from the
+operaton-dev, operaton-doc, skosmos and keycloak. Three more are served from the
 ACC VM, `vm-cprmv-acc`, and are not copied here: `operaton/acc`
-([`deployment/operaton-acc/README.md`](../../operaton-acc/README.md)) and
+([`deployment/operaton-acc/README.md`](../../operaton-acc/README.md)), `crm/acc`
+([`deployment/crm-acc/README.md`](../../crm-acc/README.md)) and
 `keycloak/acc` ([`deployment/keycloak-acc/README.md`](../../keycloak-acc/README.md)). cprmv and
 nextcloud are no longer served from here, so their files were removed.
 

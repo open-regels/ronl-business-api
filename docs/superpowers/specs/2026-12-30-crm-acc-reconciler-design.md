@@ -69,6 +69,7 @@ A copy of Operaton's, with its own user, lock, directories, units and status fil
   keys and uploaded files in `data`. The newest five are kept.
 - **Restore**: the previous release comes back only with the same EspoCRM image and PostgreSQL major.
   After another image, EspoCRM may have changed the database, so a person decides. No downgrades.
+  `vm/restore.sh` puts a back-up back; the end-to-end test does so on every change.
 
 ### The site
 
@@ -102,4 +103,5 @@ expects "Vier borden" changes in the same pull request.
 
 - That the CRM's container reaches `https://acc.keycloak.open-regels.nl` from the VM itself. If not, the
   name is pointed at Caddy inside the network `edge`.
-- The memory limits under some load.
+- The memory limits under some load. Checked by `test/end-to-end.sh`: 300 requests, 30 at a time, used
+  far less than the limits. The VM itself still has to confirm it.
