@@ -222,6 +222,8 @@ services:
       ESPOCRM_LANGUAGE: nl_NL
       ESPOCRM_TIME_ZONE: Europe/Amsterdam
       CRM_URL: http://localhost:8082
+      # Named at the right of the top bar, as on the boards.
+      CRM_ORGANISATION: Provincie Flevoland
       # Flevoland's landing page, after signing out.
       CRM_HOME_URL: http://localhost:5173/flevoland
       # What the browser opens; the CRM itself uses the service name.

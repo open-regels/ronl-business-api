@@ -84,6 +84,11 @@ expectDeploys(
   ['keycloak-themes/ronl/login/resources/css/login.css'],
   ['frontend']
 );
+expectDeploys(
+  "a CRM theme change runs the frontend, whose suite holds the theme's guard tests",
+  ['crm/client/iou/css/iou.css'],
+  ['frontend']
+);
 expectDeploys('documentation deploys nothing', ['docs/x.md', 'SECURITY-PIPELINE.md'], []);
 
 console.log(`${passed} PASS, ${failed} FAIL`);

@@ -1,6 +1,6 @@
 # CSS files — what each stylesheet is for
 
-The repository tracks 26 `.css` files across the Keycloak theme, the shared
+The repository tracks 28 `.css` files across the Keycloak theme, the shared
 token files and four frontend packages. Nearly all of them scope every selector under a single
 root class per surface (`.cwd-v2`, `.pbd`, `.wood`, `.pac`, `.lcp`, …), so a
 stylesheet cannot leak into another app or dashboard. Tailwind is used for
@@ -43,6 +43,18 @@ first, or when `login.css` uses a token the copy does not define;
 Do not add an `@import` of the default Keycloak CSS to `login.css`:
 `theme.properties` already loads the base styles, and an `@import` would load
 PatternFly again _after_ the custom styles and override them.
+
+## CRM theme
+
+| File                                      | Lines | Function                                                                                                                                                                                                                       |
+| ----------------------------------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `crm/client/iou/css/iou.css`              |   651 | IOU's look for EspoCRM: the top bar, tabs, type and colours of the boards (`v2-chrome.css`). Loaded by EspoCRM through `crm/module/Iou/Resources/metadata/app/client.json`. Its colours are the `--iou-*` tokens in section 1. |
+| `crm/client/iou/css/flevoland-tokens.css` |   352 | Byte-identical copy of `packages/shared/styles/flevoland/tokens.css`, loaded before `iou.css`. Written by `npm run sync:keycloak-tokens`; never edit by hand.                                                                  |
+
+EspoCRM serves these files itself, outside our build, as Keycloak does its theme.
+`packages/frontend/src/crm-theme.test.ts` checks the copy, the tokens and the
+files the theme refers to; `css-hex.test.ts` covers it too. The accent colour is
+a second copy of the one in `packages/shared/styles/tokens.css`: change both.
 
 ## `packages/shared` — design tokens and the shared chrome
 

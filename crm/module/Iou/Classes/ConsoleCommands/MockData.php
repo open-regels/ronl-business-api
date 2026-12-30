@@ -11,12 +11,13 @@ use Espo\Core\ORM\Repository\Option\SaveOption;
 use Espo\Core\Utils\File\Manager as FileManager;
 use Espo\Core\Utils\Json;
 use Espo\Entities\EmailAddress;
+use Espo\Entities\Note;
 use Espo\ORM\EntityManager;
 use Espo\ORM\Query\DeleteBuilder;
 use Espo\ORM\Query\SelectBuilder;
 
 /**
- * Loads or removes the invented organisations, contacts, activities and tasks of
+ * Loads or removes the invented organisations, contacts, activities, tasks and messages of
  * Resources/data/mock.json:
  *
  *   bin/command iou-mock-data load
@@ -30,8 +31,12 @@ class MockData implements Command
     private const FILE = 'custom/Espo/Modules/Iou/Resources/data/mock.json';
     private const PREFIX = 'mock-';
 
-    /** In the order to load them: an activity refers to its organisation and contacts. */
-    private const ENTITY_TYPES = ['Account', 'Contact', 'Meeting', 'Call', 'Task'];
+    /**
+     * In the order to load them: an activity refers to its organisation and contacts. The
+     * notes are messages to everyone: a user who follows no record yet sees only those
+     * in the Stream.
+     */
+    private const ENTITY_TYPES = ['Account', 'Contact', 'Meeting', 'Call', 'Task', 'Note'];
 
     /** What EspoCRM keeps beside a record, with the column that holds the record's id. */
     private const TRACES = [
@@ -89,6 +94,10 @@ class MockData implements Command
                     $this->entityManager->saveEntity($entity, [
                         SaveOption::NO_STREAM => true,
                         SaveOption::NO_NOTIFICATIONS => true,
+                        // The hooks of a note would notify every user, whatever the options say.
+                        SaveOption::SKIP_HOOKS => $entityType === Note::ENTITY_TYPE,
+                        // Keeps the date of a message; otherwise all are from now.
+                        SaveOption::IMPORT => $entityType === Note::ENTITY_TYPE,
                     ]);
                 }
 

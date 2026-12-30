@@ -1,0 +1,9 @@
+{
+  "fields": {
+    "assignedUser": "Eigenaar",
+    "dateEnd": "Einddatum"
+  },
+  "labels": {
+    "Create Task": "Taak toevoegen"
+  }
+}

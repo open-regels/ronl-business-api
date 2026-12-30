@@ -1,0 +1,5 @@
+{
+  "clientManager": {
+    "className": "Espo\\Modules\\Iou\\Classes\\Client\\ClientManager"
+  }
+}

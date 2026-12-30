@@ -11,6 +11,7 @@ use Espo\Core\Utils\Config;
 use Espo\Core\Utils\Config\ConfigWriter;
 use Espo\Entities\Role;
 use Espo\Entities\Team;
+use Espo\Modules\Iou\Classes\Client\MainPage;
 use Espo\ORM\EntityManager;
 use RuntimeException;
 
@@ -18,19 +19,27 @@ use RuntimeException;
  * Makes the CRM ready for use without a manual step. start.sh runs it on every
  * start of crm-web, before the web server answers.
  *
- *   on every start   the address and the Keycloak sign-in, from the environment
+ *   on every start   the address and the Keycloak sign-in, from the environment;
+ *                    the theme Iou and the texts of the link preview
  *   when missing     the teams "CRM users" and "CRM managers" and their roles
- *   once             menus, dashboard, formats and session length
+ *   once             menus, dashboard, formats and session length; in a CRM of before
+ *                    the theme also the tab "Home" and the two dashlets replaced
  *
  * What an administrator changes afterwards in a role, a menu or a format stays.
  */
 class Setup implements Command
 {
     private const DONE_PARAM = 'iouCrmSetupDone';
+    private const LOOK_DONE_PARAM = 'iouCrmLookDone';
     private const ROLE_CLAIM = 'crm_roles';
 
     private const USERS = 'iou-crm-users';
     private const MANAGERS = 'iou-crm-managers';
+
+    private const DESCRIPTION =
+        'Relatiebeheer in de ronl. werkomgeving: organisaties, contacten, afspraken en opvolging op één plek.';
+
+    private const TABS = ['Account', 'Contact', 'Meeting', 'Call', 'Task', 'Calendar'];
 
     /** The records of the CRM. */
     private const RECORDS = ['Account', 'Contact', 'Meeting', 'Call', 'Task'];
@@ -48,11 +57,13 @@ class Setup implements Command
         private ConfigWriter $configWriter,
         private EntityManager $entityManager,
         private DataManager $dataManager,
+        private MainPage $mainPage,
     ) {}
 
     public function run(Params $params, IO $io): void
     {
         $this->writeSignIn();
+        $this->writeLook();
 
         if (!$this->config->get(self::DONE_PARAM)) {
             $this->writeDefaults();
@@ -131,6 +142,146 @@ class Setup implements Command
     }
 
     /**
+     * On every start, so that a CRM that already runs gets it with an update. Users
+     * cannot pick another theme: the CRM has to look like the other boards.
+     */
+    private function writeLook(): void
+    {
+        $this->configWriter->setMultiple([
+            'theme' => 'Iou',
+            'themeParams' => (object) [],
+            'userThemesDisabled' => true,
+            // The other boards have tabs without icons and no colour per kind of record.
+            'tabIconsDisabled' => true,
+            'scopeColorsDisabled' => true,
+            // 18-01-2027 everywhere, instead of EspoCRM's "18 Jan, 2027".
+            'dateFormat' => 'DD-MM-YYYY',
+            'readableDateFormatDisabled' => true,
+            'applicationDescription' => self::DESCRIPTION,
+            // Shown at the end of the tab row, such as "Provincie Flevoland".
+            'iouCrmOrganisation' => getenv('CRM_ORGANISATION') ?: null,
+        ]);
+
+        $this->mainPage->write(
+            url: $this->env('CRM_URL'),
+            image: getenv('CRM_OG_IMAGE') ?: 'og-image-crm.png',
+            titlePrefix: getenv('CRM_OG_TITLE_PREFIX') ?: '',
+            title: 'Relatiebeheer in één werkomgeving',
+            description: self::DESCRIPTION,
+            organisation: getenv('CRM_ORGANISATION') ?: null,
+            language: (string) $this->config->get('language'),
+        );
+
+        // The rest once: after that, the menu and the dashboard are the administrator's.
+        if ($this->config->get(self::LOOK_DONE_PARAM)) {
+            return;
+        }
+
+        $this->configWriter->set(self::LOOK_DONE_PARAM, true);
+
+        // The theme puts the tabs on top, where EspoCRM adds no tab for the dashboard.
+        // Only to the menu as this command wrote it before.
+        if ($this->config->get('tabList') === self::TABS) {
+            $this->configWriter->set('tabList', ['Home', ...self::TABS]);
+        }
+
+        $this->replaceOwnDashlets();
+    }
+
+    /**
+     * The dashboard of an earlier version showed the user's own activities and tasks,
+     * which is an empty page for everyone who owns none. Now it shows everyone's, as
+     * the lists do. Only the two dashlets this command wrote change.
+     */
+    private function replaceOwnDashlets(): void
+    {
+        $layout = $this->config->get('dashboardLayout');
+        $options = clone (object) $this->config->get('dashletsOptions');
+        $new = $this->dashletsOptions();
+        $replaced = false;
+
+        foreach (is_array($layout) ? $layout : [] as $tab) {
+            foreach ($tab->layout ?? [] as $dashlet) {
+                $old = ['iou-activities' => 'Activities', 'iou-tasks' => 'Tasks'][$dashlet->id ?? ''] ?? null;
+
+                if ($old && $dashlet->name === $old) {
+                    $dashlet->name = 'Records';
+                    // Whole: the options of the old kind name no kind of record.
+                    $options->{$dashlet->id} = $new->{$dashlet->id};
+                    $replaced = true;
+                }
+            }
+        }
+
+        if (!$replaced) {
+            return;
+        }
+
+        $this->configWriter->setMultiple([
+            'dashboardLayout' => $layout,
+            'dashletsOptions' => $options,
+        ]);
+    }
+
+    private function dashletsOptions(): object
+    {
+        $isDutch = str_starts_with((string) $this->config->get('language'), 'nl');
+
+        return (object) [
+            'iou-review' => $this->recordsOptions(
+                $isDutch ? 'Te bespreken organisaties' : 'Organisations to review',
+                'Account',
+                'nextReviewAt',
+                [['nextReviewAt']],
+            ),
+            'iou-activities' => $this->recordsOptions(
+                $isDutch ? 'Komende afspraken' : 'Upcoming meetings',
+                'Meeting',
+                'dateStart',
+                [['parent'], ['dateStart']],
+                'planned',
+            ),
+            'iou-tasks' => $this->recordsOptions(
+                $isDutch ? 'Openstaande taken' : 'Open tasks',
+                'Task',
+                'dateEnd',
+                [['parent'], ['dateEnd']],
+                'actual',
+            ),
+        ];
+    }
+
+    /**
+     * One dashlet with records: the name, and the fields behind or below it.
+     *
+     * @param string[][] $fields
+     */
+    private function recordsOptions(
+        string $title,
+        string $entityType,
+        string $sortBy,
+        array $fields,
+        ?string $primaryFilter = null,
+    ): object {
+        $cell = fn (string $name) => (object) ['name' => $name];
+        $name = (object) ['name' => 'name', 'link' => true];
+
+        $rows = count($fields) === 1 ?
+            [[$name, ...array_map($cell, $fields[0])]] :
+            [[$name], array_map($cell, array_merge(...$fields))];
+
+        return (object) [
+            'title' => $title,
+            'entityType' => $entityType,
+            'primaryFilter' => $primaryFilter,
+            'sortBy' => $sortBy,
+            'sortDirection' => 'asc',
+            'displayRecords' => 10,
+            'expandedLayout' => (object) ['rows' => $rows],
+        ];
+    }
+
+    /**
      * Where the CRM itself reaches Keycloak. That is the address the browser uses,
      * except on *.localhost: curl always takes such a name for the machine it runs
      * on, here the CRM's own container, so the trial uses the service's name.
@@ -149,7 +300,7 @@ class Setup implements Command
         $this->configWriter->setMultiple([
             self::DONE_PARAM => true,
             'applicationName' => 'CRM',
-            'tabList' => ['Account', 'Contact', 'Meeting', 'Call', 'Task', 'Calendar'],
+            'tabList' => ['Home', ...self::TABS],
             'quickCreateList' => self::RECORDS,
             'globalSearchEntityList' => ['Account', 'Contact'],
             'historyEntityList' => ['Meeting', 'Call'],
@@ -158,27 +309,13 @@ class Setup implements Command
                     'name' => 'CRM',
                     'layout' => [
                         $this->dashlet('iou-review', 'Records', 0, 0, 2, 4),
-                        $this->dashlet('iou-activities', 'Activities', 2, 0, 2, 4),
-                        $this->dashlet('iou-tasks', 'Tasks', 0, 4, 2, 3),
+                        $this->dashlet('iou-activities', 'Records', 2, 0, 2, 4),
+                        $this->dashlet('iou-tasks', 'Records', 0, 4, 2, 3),
                         $this->dashlet('iou-stream', 'Stream', 2, 4, 2, 3),
                     ],
                 ],
             ],
-            'dashletsOptions' => (object) [
-                'iou-review' => (object) [
-                    'title' => str_starts_with((string) $this->config->get('language'), 'nl') ?
-                        'Te bespreken organisaties' : 'Organisations to review',
-                    'entityType' => 'Account',
-                    'sortBy' => 'nextReviewAt',
-                    'sortDirection' => 'asc',
-                    'displayRecords' => 10,
-                    'expandedLayout' => (object) [
-                        'rows' => [
-                            [(object) ['name' => 'name', 'link' => true], (object) ['name' => 'nextReviewAt']],
-                        ],
-                    ],
-                ],
-            ],
+            'dashletsOptions' => $this->dashletsOptions(),
             'weekStart' => 1,
             'defaultCurrency' => 'EUR',
             'baseCurrency' => 'EUR',

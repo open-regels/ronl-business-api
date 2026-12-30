@@ -103,6 +103,23 @@ for file in src/views/login.js res/templates/login.tpl; do
   curl -sf --max-time 10 "$base/client/custom/modules/iou/$file" >/dev/null ||
     fail "the sign-in page's $file is not served"
 done
+# The look: the page names the theme's stylesheet, and the files are served.
+page=$(curl -s --max-time 10 "$base/")
+for file in css/flevoland-tokens.css css/iou.css img/logo.svg img/og-image-crm.png; do
+  # Headers only: Windows curl fails on writing an image to /dev/null.
+  curl -sfI --max-time 10 "$base/client/custom/modules/iou/$file" >/dev/null ||
+    fail "the theme's $file is not served"
+done
+case $page in
+  *modules/iou/css/iou.css*) ;;
+  *) fail "the page does not load IOU's stylesheet" ;;
+esac
+# The link preview has to be in the page itself: unfurlers run no JavaScript.
+case $page in
+  *"<meta property=\"og:image\" content=\"$base/client/custom/modules/iou/img/og-image-crm.png\">"*) ;;
+  *) fail "the page has no link preview" ;;
+esac
+
 back=$(curl -s -w '%{redirect_url}' --max-time 10 "$base/oauth-callback.php?state=iou-1&code=2")
 case $back in
   *"$base/?state=iou-1&code=2") ;;
@@ -120,7 +137,7 @@ rule=$(docker exec -u www-data "$name" php -r '
 
 out=$(docker exec -u www-data "$name" bin/command iou-mock-data load 2>&1)
 case $out in
-  *'x Account'*) ;;
+  *'x Account'*'x Note'*) ;;
   *) fail "loading the example data failed: $out" ;;
 esac
 

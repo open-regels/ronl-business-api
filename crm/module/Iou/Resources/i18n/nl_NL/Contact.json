@@ -24,5 +24,8 @@
       "teams": "Teams",
       "in-person": "Persoonlijk"
     }
+  },
+  "labels": {
+    "Create Contact": "Contact toevoegen"
   }
 }

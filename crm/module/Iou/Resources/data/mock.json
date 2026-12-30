@@ -1082,5 +1082,55 @@
       "parentType": "Account",
       "parentId": "mock-acc-012"
     }
+  ],
+  "Note": [
+    {
+      "id": "mock-not-001",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-21 13:15",
+      "post": "Voorbeeldbericht. De stuurgroep droge voeten met [Waterschap De Lage Kreek](#Account/view/mock-acc-003) is geweest. De volgende staat in de agenda."
+    },
+    {
+      "id": "mock-not-002",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-14 16:30",
+      "post": "Voorbeeldbericht. [Stichting Natuur Rietwaard](#Account/view/mock-acc-007) wil een veldbezoek voordat we verder praten over de natuurplannen."
+    },
+    {
+      "id": "mock-not-003",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-6 11:00",
+      "post": "Voorbeeldbericht. [Bouwbedrijf Van Rietschoten](#Account/view/mock-acc-011) vraagt wanneer de planning van de brug klaar is."
+    },
+    {
+      "id": "mock-not-004",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-3 12:00",
+      "post": "Voorbeeldbericht. De inspraakreactie van [Stichting Natuur Rietwaard](#Account/view/mock-acc-007) is besproken. We bereiden een reactie op de zienswijze voor."
+    },
+    {
+      "id": "mock-not-005",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-2 15:00",
+      "post": "Voorbeeldbericht. [Ingenieursbureau Peilschaal](#Account/view/mock-acc-012) heeft de offerte toegelicht. Wie kijkt mee naar het adviesrapport?"
+    },
+    {
+      "id": "mock-not-006",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-1 16:00",
+      "post": "Voorbeeldbericht. [Vervoersbedrijf Polderlijn](#Account/view/mock-acc-014) meldt vertraging op lijn 14. De cijfers zijn opgevraagd."
+    }
   ]
 }

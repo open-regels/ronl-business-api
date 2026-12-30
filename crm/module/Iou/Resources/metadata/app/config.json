@@ -3,6 +3,10 @@
     "iouCrmHomeUrl": {
       "level": "global",
       "readOnly": true
+    },
+    "iouCrmOrganisation": {
+      "level": "global",
+      "readOnly": true
     }
   }
 }

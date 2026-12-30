@@ -95,6 +95,14 @@ test('the public addresses are ACC addresses over HTTPS', () => {
     assert.match(e[name], /^https:\/\/acc\.[a-z]+\.open-regels\.nl(\/|$)/, name);
 });
 
+test('the CRM names Flevoland, and its link preview says acceptance', () => {
+  const e = svc(CRM).environment;
+  assert.equal(e.CRM_ORGANISATION, 'Provincie Flevoland');
+  assert.equal(e.CRM_OG_TITLE_PREFIX, '[ACC] ');
+  const image = new URL(`../../../crm/client/iou/img/${e.CRM_OG_IMAGE}`, import.meta.url);
+  assert.ok(fs.existsSync(image), `${e.CRM_OG_IMAGE} is not in crm/client/iou/img`);
+});
+
 test('only the CRM is on edge and publishes a port, 8083 on loopback', () => {
   assert.deepEqual(Object.keys(svc(CRM).networks).sort(), ['default', 'edge']);
   assert.equal(project.networks.edge.external, true);
