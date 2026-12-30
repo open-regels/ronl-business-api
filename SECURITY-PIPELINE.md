@@ -39,8 +39,9 @@ carries commits that already passed every check on `acc`.
 
 ## Pinned
 
-**82 `uses:` references across 22 workflows, all 82 digest-pinned.** Verified on
-24 December 2026, when `operaton-acc-site.yml` and `operaton-acc-status.yml` (#547) added
+**90 `uses:` references across 24 workflows, all 90 digest-pinned.** Verified on
+30 December 2026, when `crm-acc-site.yml` and `crm-acc-status.yml` (#615) added
+six `checkout` and two `setup-node`, after `operaton-acc-site.yml` and `operaton-acc-status.yml` (#547) added
 six `checkout` and two `setup-node`, after `keycloak-acc-status.yml` (#578) added two
 `checkout` and one `setup-node`, after the reconciler job in `keycloak-acc-site.yml` added
 two more `checkout`, after that workflow's site job added two `checkout` and one `setup-node`, after `e2e.yml`
@@ -50,8 +51,8 @@ failing a merge.
 
 | Dependency                          | Pin                                                 | Version           | Maintained by                                                                                 |
 | ----------------------------------- | --------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `actions/checkout` (×34)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
-| `actions/setup-node` (×22)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
+| `actions/checkout` (×40)            | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                                                      |
+| `actions/setup-node` (×24)          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                                                      |
 | `Azure/static-web-apps-deploy` (×9) | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | **manual** — Renovate updates are disabled for it, see below                                  |
 | `actions/upload-artifact` (×4)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                                                      |
 | `azure/login` (×2)                  | `a641126d1b8aa4d1fa005f4f92df94a3a4c4c906`          | v3.1.0            | Renovate                                                                                      |
@@ -396,6 +397,25 @@ compares it with a checkout of `acc`, as the Keycloak check does, at 06:29 UTC d
 | Reads at run time   | the status URL, and `acc` (full history, for when the release last changed)                                                                                                                                             |
 | Where it reports    | the run's step summary, and one tracking issue it opens, updates and closes                                                                                                                                             |
 | Node                | an exact literal, like the daily audit                                                                                                                                                                                  |
+
+## CRM ACC site and status
+
+ACC's CRM (#615) is on the same VM, behind the same Caddy, and has the same two workflows.
+`.github/workflows/crm-acc-site.yml` checks `deployment/crm-acc/` at 05:57 UTC daily, on demand, and on a
+change to it, to `crm/`, or to the site files of ACC Keycloak and ACC Operaton.
+`.github/workflows/crm-acc-status.yml` compares `https://acc.crm.open-regels.nl/deploy-status.json` with
+`acc` at 06:33 UTC daily and on demand.
+
+|                      |                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Job / check contexts | `crm-acc-site`, `crm-acc-reconciler` and `crm-acc-status` — not `audit`, for the same reason as the daily audit                                                                                        |
+| Site fails on        | the site file failing `caddy validate` with CPRMV's Caddyfile, its pinned Caddy image and the two other site files; the compose project; and, not on the daily run, the end-to-end test with a restore |
+| Status fails on      | everything the Operaton check fails on                                                                                                                                                                 |
+| Reads at run time    | `open-regels/cprmv` at `acc`; the status URL, and `acc` with its history                                                                                                                               |
+| Where they report    | the run's step summary, and one tracking issue each, on a scheduled run                                                                                                                                |
+
+The job `crm-acc-reconciler` checks out bats-core at the same ref as the two above: update all three by
+hand, together.
 
 ## Semgrep findings we accept, and why
 

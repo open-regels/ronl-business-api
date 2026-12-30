@@ -91,7 +91,8 @@ async function open(address, { data = DATA, stored = {}, onProceed = () => {} } 
     document: { readyState: 'complete' },
     URL,
     URLSearchParams,
-    setTimeout,
+    // At once: a clock would make the outcome depend on how busy the machine is.
+    setTimeout: (run) => run(),
     define: (_, __, factory) => (View = factory(Base)),
   });
 
@@ -99,7 +100,8 @@ async function open(address, { data = DATA, stored = {}, onProceed = () => {} } 
   view.element = { querySelectorAll: () => parts };
   view.setup();
   view.afterRender();
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  // Every promise above is settled before the event loop's next turn.
+  await new Promise((resolve) => setImmediate(resolve));
 
   return { ...did, template: view.template };
 }

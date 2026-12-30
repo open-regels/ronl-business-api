@@ -1,0 +1,4 @@
+#!/bin/sh
+# Test stub for `sleep`, used by reconcile.bats: logs the call to
+# $STUB_DIR/calls.log and does not wait.
+printf 'sleep %s\n' "$*" >>"$STUB_DIR/calls.log"
