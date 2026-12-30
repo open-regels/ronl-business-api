@@ -18,9 +18,6 @@ the CRM card. The first time, it also adds the database `crm`, and the client `c
 roles `crm-user` and `crm-admin` to the realm `ronl`. `crm:off` stops the CRM and removes the
 setting; the data stays. Restart the frontend dev server if the card does not follow.
 
-With the CRM on, the landing page says "Vijf borden", so the E2E test `smoke.spec.ts` fails against
-your local stack. Switch the CRM off first.
-
 ## Who gets in
 
 Give a user the realm role `crm-user` or `crm-admin` in Keycloak (<http://localhost:8080/admin>,

@@ -8,10 +8,14 @@ test('app loads at / and renders LoginChoice with no console errors', async ({ p
 
   await page.goto('/');
 
-  await expect(
-    page.getByRole('heading', { name: 'Vier borden voor het werk van de provincie.' })
-  ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Beschikbare borden' })).toBeVisible();
+  // The CRM is optional: ACC has it, PROD does not. The title counts its card.
+  const crm = await page.getByRole('link', { name: 'CRM openen' }).count();
+  await expect(
+    page.getByRole('heading', {
+      name: `${crm ? 'Vijf' : 'Vier'} borden voor het werk van de provincie.`,
+    })
+  ).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
 });
