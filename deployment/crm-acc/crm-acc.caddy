@@ -1,0 +1,53 @@
+# ACC's CRM on vm-cprmv-acc (#615). CPRMV's Caddy loads this file from
+# /etc/caddy/sites.d/crm-acc.caddy, with the files it serves under
+# /etc/caddy/sites.d/crm-acc/. Self-contained: it defines and imports no
+# snippets, so a change to CPRMV's Caddyfile cannot collide with it.
+#
+# Everything needs a login in EspoCRM itself; Caddy adds no gate. Validate before
+# every reload, with CPRMV's Caddyfile and every other site file: vm/site.sh does.
+# Tested by test/end-to-end.sh and test/validate-with-cprmv.sh.
+acc.crm.open-regels.nl {
+	# security.txt and the key it names, from the static directory on the VM.
+	handle /.well-known/* {
+		root * /etc/caddy/sites.d/crm-acc/static
+		file_server
+	}
+	handle /*.asc {
+		root * /etc/caddy/sites.d/crm-acc/static
+		file_server
+	}
+
+	# The reconciler's status, which it writes into status/ after every run.
+	# Public by design, as CPRMV's: no secret goes in.
+	handle /deploy-status.json {
+		root * /etc/caddy/sites.d/crm-acc/status
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	# Keycloak reports a sign-out inside the network edge, never through here.
+	handle /api/v1/Oidc/backchannelLogout {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy crm-acc:80 {
+			header_down -Strict-Transport-Security
+			header_down -X-Content-Type-Options
+			header_down -X-Frame-Options
+			header_down -Referrer-Policy
+			header_down -X-Powered-By
+		}
+	}
+
+	# Caddy alone sets these; EspoCRM's own are stripped above, because a header
+	# sent twice is read differently per header. EspoCRM's Content-Security-Policy
+	# stays.
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+	header X-Content-Type-Options "nosniff"
+	header X-Frame-Options "SAMEORIGIN"
+	header Referrer-Policy "same-origin"
+	header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+
+	encode gzip
+}

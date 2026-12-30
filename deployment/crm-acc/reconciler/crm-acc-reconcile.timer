@@ -1,0 +1,10 @@
+[Unit]
+Description=Reconcile the ACC CRM every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+Unit=crm-acc-reconcile.service
+
+[Install]
+WantedBy=timers.target

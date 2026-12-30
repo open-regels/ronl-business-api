@@ -1,0 +1,5 @@
+{
+  "messages": {
+    "failedToLogIn": "You could not be signed in. The CRM needs a role of its own on your account; ask your administrator for it."
+  }
+}

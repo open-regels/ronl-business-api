@@ -16,7 +16,7 @@ services:
       KC_HTTP_ENABLED: true
       KC_LOG_LEVEL: INFO
       KC_PROXY: edge
-      KC_HTTP_RELATIVE_PATH: / 
+      KC_HTTP_RELATIVE_PATH: /
     command:
       - start-dev
       - --import-realm
@@ -26,12 +26,12 @@ services:
       - ./keycloak-themes:/opt/keycloak/themes
       - ./config/keycloak/ronl-realm.json:/opt/keycloak/data/import/ronl-realm.json:ro
     ports:
-      - "8080:8080"
+      - '8080:8080'
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/8080' && exit 0 || exit 1"]
+      test: ['CMD-SHELL', "timeout 1 bash -c '</dev/tcp/127.0.0.1/8080' && exit 0 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -51,9 +51,9 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./config/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
     ports:
-      - "5432:5432"
+      - '5432:5432'
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
       interval: 5s
       timeout: 5s
       retries: 5
@@ -108,7 +108,7 @@ services:
       operaton-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/8080' && exit 0 || exit 1"]
+      test: ['CMD-SHELL', "timeout 1 bash -c '</dev/tcp/127.0.0.1/8080' && exit 0 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -151,12 +151,113 @@ services:
     volumes:
       - redis-data:/data
     ports:
-      - "6379:6379"
+      - '6379:6379'
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 3s
       retries: 5
+    networks:
+      - ronl-network
+
+  # CRM (opt-in: profile crm, `npm run crm:on` / `npm run crm:off`): EspoCRM with
+  # IOU's module (crm/), on this stack's Keycloak and PostgreSQL. Local-only, non-secret passwords. The first start
+  # installs EspoCRM, about a minute. See docs/crm-local.md.
+  crm-database:
+    profiles: [crm]
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    container_name: ronl-crm-database
+    entrypoint: ['sh', '/crm-database.sh']
+    volumes:
+      - ./crm/crm-database.sh:/crm-database.sh:ro
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      CRM_DB_PASSWORD: crm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ronl-network
+
+  crm-realm:
+    profiles: [crm]
+    image: quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
+    container_name: ronl-crm-realm
+    entrypoint: ['sh', '/crm-realm.sh']
+    volumes:
+      - ./crm/crm-realm.sh:/crm-realm.sh:ro
+    environment:
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      CRM_URL: http://localhost:8082
+      CRM_HOME_URL: http://localhost:5173/flevoland
+      CRM_LOGOUT_URL: http://crm-web/api/v1/Oidc/backchannelLogout
+      CRM_OIDC_CLIENT_SECRET: crm-local-client-secret
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    networks:
+      - ronl-network
+
+  crm-web:
+    profiles: [crm]
+    image: &crm-image ${CRM_IMAGE:-iou-crm:local}
+    build:
+      context: .
+      dockerfile: crm/Dockerfile
+    container_name: ronl-crm-web
+    environment:
+      ESPOCRM_DATABASE_PLATFORM: Postgresql
+      ESPOCRM_DATABASE_HOST: postgres
+      ESPOCRM_DATABASE_PORT: 5432
+      ESPOCRM_DATABASE_NAME: crm
+      ESPOCRM_DATABASE_USER: crm
+      ESPOCRM_DATABASE_PASSWORD: crm
+      ESPOCRM_ADMIN_USERNAME: crmadmin
+      ESPOCRM_ADMIN_PASSWORD: crmadmin
+      ESPOCRM_SITE_URL: http://localhost:8082
+      ESPOCRM_LANGUAGE: nl_NL
+      ESPOCRM_TIME_ZONE: Europe/Amsterdam
+      CRM_URL: http://localhost:8082
+      # Named at the right of the top bar, as on the boards.
+      CRM_ORGANISATION: Provincie Flevoland
+      # Flevoland's landing page, after signing out.
+      CRM_HOME_URL: http://localhost:5173/flevoland
+      # What the browser opens; the CRM itself uses the service name.
+      CRM_KEYCLOAK_URL: http://localhost:8080
+      CRM_KEYCLOAK_LOCALHOST_URL: http://keycloak:8080
+      CRM_KEYCLOAK_REALM: ronl
+      CRM_OIDC_CLIENT_SECRET: crm-local-client-secret
+    volumes: &crm-volumes
+      - crm-data:/var/www/html/data
+      - crm-custom:/var/www/html/custom
+      - crm-client-custom:/var/www/html/client/custom
+    ports:
+      - '127.0.0.1:8082:80'
+    depends_on:
+      crm-database:
+        condition: service_completed_successfully
+      crm-realm:
+        condition: service_completed_successfully
+    networks:
+      - ronl-network
+
+  # EspoCRM's scheduled jobs: reminders, clean-up, large imports.
+  crm-jobs:
+    profiles: [crm]
+    image: *crm-image
+    container_name: ronl-crm-jobs
+    entrypoint: ['docker-daemon.sh']
+    volumes: *crm-volumes
+    # The image's health check asks the web server, which does not run here.
+    healthcheck:
+      disable: true
+    depends_on:
+      crm-web:
+        condition: service_healthy
     networks:
       - ronl-network
 
@@ -168,6 +269,12 @@ volumes:
   operaton-data:
     driver: local
   redis-data:
+    driver: local
+  crm-data:
+    driver: local
+  crm-custom:
+    driver: local
+  crm-client-custom:
     driver: local
 
 networks:

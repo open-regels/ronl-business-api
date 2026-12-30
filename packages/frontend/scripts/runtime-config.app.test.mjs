@@ -39,6 +39,7 @@ check(
       ['keycloakClientId', 'KEYCLOAK_CLIENT_ID', 'name', 'ronl-business-api'],
       ['ldeApiUrl', 'LDE_API_URL', 'url', null],
       ['operatonUrl', 'OPERATON_URL', 'url', null],
+      ['crmUrl', 'CRM_URL', 'url', 'https://crm.invalid'],
     ],
   ]
 );
@@ -67,6 +68,7 @@ check(
     keycloakClientId: 'ronl-business-api',
     ldeApiUrl: 'https://acc.backend.linkeddata.open-regels.nl/v1',
     operatonUrl: 'https://acc.operaton.open-regels.nl',
+    crmUrl: 'https://acc.crm.open-regels.nl',
   }
 );
 
@@ -80,6 +82,7 @@ check(
     keycloakClientId: 'ronl-business-api',
     ldeApiUrl: 'https://backend.linkeddata.open-regels.nl/v1',
     operatonUrl: 'https://operaton.open-regels.nl',
+    crmUrl: 'https://crm.invalid',
   }
 );
 

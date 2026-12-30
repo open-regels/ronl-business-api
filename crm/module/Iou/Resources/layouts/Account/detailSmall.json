@@ -1,0 +1,14 @@
+[
+  {
+    "label": "",
+    "rows": [
+      [{ "name": "name", "fullWidth": true }],
+      [{ "name": "relationTypes" }, { "name": "relationStatus" }],
+      [{ "name": "importance" }, { "name": "nextReviewAt" }],
+      [{ "name": "emailAddress", "fullWidth": true }],
+      [{ "name": "phoneNumber", "fullWidth": true }],
+      [{ "name": "website", "fullWidth": true }],
+      [{ "name": "description", "fullWidth": true }]
+    ]
+  }
+]

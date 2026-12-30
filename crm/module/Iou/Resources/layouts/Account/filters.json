@@ -1,0 +1,18 @@
+[
+  "relationTypes",
+  "relationStatus",
+  "importance",
+  "lastReviewAt",
+  "nextReviewAt",
+  "assignedUser",
+  "teams",
+  "emailAddress",
+  "phoneNumber",
+  "website",
+  "description",
+  "billingAddress",
+  "createdAt",
+  "createdBy",
+  "modifiedAt",
+  "streamUpdatedAt"
+]

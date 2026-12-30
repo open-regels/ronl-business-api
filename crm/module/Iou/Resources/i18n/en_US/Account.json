@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "relationTypes": "Type of relation",
+    "relationStatus": "Status",
+    "importance": "Importance",
+    "lastReviewAt": "Last review",
+    "nextReviewAt": "Next review",
+    "assignedUser": "Owner",
+    "billingAddress": "Address",
+    "contactRole": "Job title"
+  },
+  "options": {
+    "relationTypes": {
+      "partner": "Partner",
+      "supplier": "Supplier",
+      "stakeholder": "Stakeholder",
+      "institution": "Institution",
+      "other": "Other"
+    },
+    "relationStatus": {
+      "prospect": "Prospect",
+      "active": "Active",
+      "dormant": "Dormant",
+      "former": "Former"
+    },
+    "importance": {
+      "high": "High",
+      "normal": "Normal",
+      "low": "Low"
+    }
+  },
+  "labels": {
+    "Create Account": "Create Organisation"
+  }
+}

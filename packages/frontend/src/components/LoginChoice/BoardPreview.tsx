@@ -102,9 +102,35 @@ function WooPreview() {
   );
 }
 
+function CrmPreview() {
+  return (
+    <div className="preview pv-crm">
+      <span className="ptag">Relaties · Contacten</span>
+      <div className="relations">
+        <div className="relation">
+          <span className="avatar" />
+          <span className="bar" style={{ width: '48%' }} />
+          <span className="chip" />
+        </div>
+        <div className="relation">
+          <span className="avatar" />
+          <span className="bar" style={{ width: '62%' }} />
+          <span className="chip due" />
+        </div>
+        <div className="relation">
+          <span className="avatar" />
+          <span className="bar" style={{ width: '40%' }} />
+          <span className="chip" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function BoardPreview({ kind }: { kind: PreviewKind }) {
   if (kind === 'pa') return <PaPreview />;
   if (kind === 'infra') return <InfraPreview />;
   if (kind === 'woo') return <WooPreview />;
+  if (kind === 'crm') return <CrmPreview />;
   return <CasePreview />;
 }

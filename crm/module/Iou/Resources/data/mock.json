@@ -1,0 +1,1136 @@
+{
+  "Account": [
+    {
+      "id": "mock-acc-001",
+      "name": "Gemeente Nieuwewaard",
+      "relationTypes": ["institution", "partner"],
+      "relationStatus": "active",
+      "importance": "high",
+      "website": "https://gemeente-nieuwewaard.example.org",
+      "emailAddress": "info@gemeente-nieuwewaard.example.org",
+      "billingAddressCity": "Nieuwewaard",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-40",
+      "nextReviewAt": "+20",
+      "description": "Voorbeeldgegevens. Buurgemeente in twee gezamenlijke gebiedsopgaven."
+    },
+    {
+      "id": "mock-acc-002",
+      "name": "Gemeente Oosterdijk",
+      "relationTypes": ["institution"],
+      "relationStatus": "active",
+      "importance": "normal",
+      "website": "https://gemeente-oosterdijk.example.org",
+      "emailAddress": "info@gemeente-oosterdijk.example.org",
+      "billingAddressCity": "Oosterdijk",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-95",
+      "nextReviewAt": "-5",
+      "description": "Voorbeeldgegevens. Overleg over woningbouw en bereikbaarheid."
+    },
+    {
+      "id": "mock-acc-003",
+      "name": "Waterschap De Lage Kreek",
+      "relationTypes": ["institution", "partner"],
+      "relationStatus": "active",
+      "importance": "high",
+      "website": "https://lagekreek.example.org",
+      "emailAddress": "info@lagekreek.example.org",
+      "billingAddressCity": "Kreekstad",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-21",
+      "nextReviewAt": "+40",
+      "description": "Voorbeeldgegevens. Partner in het programma droge voeten."
+    },
+    {
+      "id": "mock-acc-004",
+      "name": "Omgevingsdienst Polderrand",
+      "relationTypes": ["institution", "supplier"],
+      "relationStatus": "active",
+      "importance": "high",
+      "website": "https://polderrand.example.org",
+      "emailAddress": "info@polderrand.example.org",
+      "billingAddressCity": "Kreekstad",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-60",
+      "nextReviewAt": "+12",
+      "description": "Voorbeeldgegevens. Voert toezicht en vergunningverlening uit."
+    },
+    {
+      "id": "mock-acc-005",
+      "name": "Veiligheidsregio Midden-Polder",
+      "relationTypes": ["institution"],
+      "relationStatus": "active",
+      "importance": "normal",
+      "website": "https://vr-middenpolder.example.org",
+      "emailAddress": "info@vr-middenpolder.example.org",
+      "billingAddressCity": "Kreekstad",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-120",
+      "nextReviewAt": "+30",
+      "description": "Voorbeeldgegevens."
+    },
+    {
+      "id": "mock-acc-006",
+      "name": "Hogeschool Het Nieuwe Land",
+      "relationTypes": ["institution", "partner"],
+      "relationStatus": "active",
+      "importance": "normal",
+      "website": "https://hetnieuweland.example.org",
+      "emailAddress": "info@hetnieuweland.example.org",
+      "billingAddressCity": "Nieuwewaard",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-33",
+      "nextReviewAt": "+55",
+      "description": "Voorbeeldgegevens. Levert stagiairs en praktijkonderzoek."
+    },
+    {
+      "id": "mock-acc-007",
+      "name": "Stichting Natuur Rietwaard",
+      "relationTypes": ["stakeholder"],
+      "relationStatus": "active",
+      "importance": "high",
+      "website": "https://natuurrietwaard.example.org",
+      "emailAddress": "info@natuurrietwaard.example.org",
+      "billingAddressCity": "Rietwaard",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-14",
+      "nextReviewAt": "+7",
+      "description": "Voorbeeldgegevens. Kritisch en constructief over de natuurplannen."
+    },
+    {
+      "id": "mock-acc-008",
+      "name": "Belangenvereniging Dorpen aan de Dijk",
+      "relationTypes": ["stakeholder"],
+      "relationStatus": "active",
+      "importance": "normal",
+      "website": "https://dorpenaandedijk.example.org",
+      "emailAddress": "info@dorpenaandedijk.example.org",
+      "billingAddressCity": "Oosterdijk",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-75",
+      "nextReviewAt": "+3",
+      "description": "Voorbeeldgegevens. Spreekt namens zes dorpen langs de dijk."
+    },
+    {
+      "id": "mock-acc-009",
+      "name": "Agrarisch Collectief Kleipolder",
+      "relationTypes": ["stakeholder", "partner"],
+      "relationStatus": "active",
+      "importance": "normal",
+      "website": "https://kleipolder.example.org",
+      "emailAddress": "info@kleipolder.example.org",
+      "billingAddressCity": "Kleidorp",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-50",
+      "nextReviewAt": "+25",
+      "description": "Voorbeeldgegevens."
+    },
+    {
+      "id": "mock-acc-010",
+      "name": "Ondernemerskring Havenkwartier",
+      "relationTypes": ["stakeholder"],
+      "relationStatus": "dormant",
+      "importance": "low",
+      "website": "https://havenkwartier.example.org",
+      "emailAddress": "info@havenkwartier.example.org",
+      "billingAddressCity": "Nieuwewaard",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-300",
+      "nextReviewAt": "-30",
+      "description": "Voorbeeldgegevens. Al een tijd geen contact; nieuw bestuur."
+    },
+    {
+      "id": "mock-acc-011",
+      "name": "Bouwbedrijf Van Rietschoten",
+      "relationTypes": ["supplier"],
+      "relationStatus": "active",
+      "importance": "normal",
+      "website": "https://vanrietschoten.example.org",
+      "emailAddress": "info@vanrietschoten.example.org",
+      "billingAddressCity": "Kleidorp",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-45",
+      "nextReviewAt": "+60",
+      "description": "Voorbeeldgegevens. Raamovereenkomst onderhoud bruggen."
+    },
+    {
+      "id": "mock-acc-012",
+      "name": "Ingenieursbureau Peilschaal",
+      "relationTypes": ["supplier"],
+      "relationStatus": "active",
+      "importance": "high",
+      "website": "https://peilschaal.example.org",
+      "emailAddress": "info@peilschaal.example.org",
+      "billingAddressCity": "Kreekstad",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-10",
+      "nextReviewAt": "+35",
+      "description": "Voorbeeldgegevens. Technisch advies infrastructuur."
+    },
+    {
+      "id": "mock-acc-013",
+      "name": "Softwarehuis Zilvermeeuw",
+      "relationTypes": ["supplier"],
+      "relationStatus": "prospect",
+      "importance": "normal",
+      "website": "https://zilvermeeuw.example.org",
+      "emailAddress": "info@zilvermeeuw.example.org",
+      "billingAddressCity": "Nieuwewaard",
+      "billingAddressCountry": "Nederland",
+      "nextReviewAt": "+14",
+      "description": "Voorbeeldgegevens. Kennismaking gepland."
+    },
+    {
+      "id": "mock-acc-014",
+      "name": "Vervoersbedrijf Polderlijn",
+      "relationTypes": ["supplier", "stakeholder"],
+      "relationStatus": "active",
+      "importance": "high",
+      "website": "https://polderlijn.example.org",
+      "emailAddress": "info@polderlijn.example.org",
+      "billingAddressCity": "Oosterdijk",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-28",
+      "nextReviewAt": "+18",
+      "description": "Voorbeeldgegevens. Uitvoerder van het streekvervoer."
+    },
+    {
+      "id": "mock-acc-015",
+      "name": "Drukkerij De Letterbak",
+      "relationTypes": ["supplier"],
+      "relationStatus": "former",
+      "importance": "low",
+      "website": "https://letterbak.example.org",
+      "emailAddress": "info@letterbak.example.org",
+      "billingAddressCity": "Rietwaard",
+      "billingAddressCountry": "Nederland",
+      "lastReviewAt": "-400",
+      "description": "Voorbeeldgegevens. Contract is afgelopen."
+    }
+  ],
+  "Contact": [
+    {
+      "id": "mock-con-001",
+      "firstName": "Anouk",
+      "lastName": "van den Akker",
+      "accountId": "mock-acc-001",
+      "title": "Bestuursadviseur",
+      "emailAddress": "anouk.vandenakker@gemeente-nieuwewaard.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "teams"
+    },
+    {
+      "id": "mock-con-002",
+      "firstName": "Bram",
+      "lastName": "Bosveld",
+      "accountId": "mock-acc-001",
+      "title": "Programmamanager",
+      "emailAddress": "bram.bosveld@gemeente-nieuwewaard.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "phone"
+    },
+    {
+      "id": "mock-con-003",
+      "firstName": "Carlijn",
+      "lastName": "Cornelissen",
+      "accountId": "mock-acc-001",
+      "title": "Wethouder",
+      "emailAddress": "carlijn.cornelissen@gemeente-nieuwewaard.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "in-person"
+    },
+    {
+      "id": "mock-con-004",
+      "firstName": "Daan",
+      "lastName": "Duinhoven",
+      "accountId": "mock-acc-001",
+      "title": "Afdelingshoofd",
+      "emailAddress": "daan.duinhoven@gemeente-nieuwewaard.example.org",
+      "decisionRole": "",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-005",
+      "firstName": "Esra",
+      "lastName": "Elzinga",
+      "accountId": "mock-acc-002",
+      "title": "Bestuursadviseur",
+      "emailAddress": "esra.elzinga@gemeente-oosterdijk.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-006",
+      "firstName": "Floris",
+      "lastName": "de Fluiter",
+      "accountId": "mock-acc-002",
+      "title": "Programmamanager",
+      "emailAddress": "floris.defluiter@gemeente-oosterdijk.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-007",
+      "firstName": "Gijs",
+      "lastName": "Groenewoud",
+      "accountId": "mock-acc-002",
+      "title": "Wethouder",
+      "emailAddress": "gijs.groenewoud@gemeente-oosterdijk.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-008",
+      "firstName": "Hanna",
+      "lastName": "Hoogland",
+      "accountId": "mock-acc-002",
+      "title": "Afdelingshoofd",
+      "emailAddress": "hanna.hoogland@gemeente-oosterdijk.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-009",
+      "firstName": "Ilse",
+      "lastName": "IJzerman",
+      "accountId": "mock-acc-003",
+      "title": "Bestuursadviseur",
+      "emailAddress": "ilse.ijzerman@lagekreek.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-010",
+      "firstName": "Jamal",
+      "lastName": "Jongbloed",
+      "accountId": "mock-acc-003",
+      "title": "Programmamanager",
+      "emailAddress": "jamal.jongbloed@lagekreek.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-011",
+      "firstName": "Karin",
+      "lastName": "Karaca",
+      "accountId": "mock-acc-003",
+      "title": "Wethouder",
+      "emailAddress": "karin.karaca@lagekreek.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "phone"
+    },
+    {
+      "id": "mock-con-012",
+      "firstName": "Lars",
+      "lastName": "Lindeboom",
+      "accountId": "mock-acc-003",
+      "title": "Afdelingshoofd",
+      "emailAddress": "lars.lindeboom@lagekreek.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-013",
+      "firstName": "Mila",
+      "lastName": "Molenkamp",
+      "accountId": "mock-acc-004",
+      "title": "Bestuursadviseur",
+      "emailAddress": "mila.molenkamp@polderrand.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "in-person"
+    },
+    {
+      "id": "mock-con-014",
+      "firstName": "Noor",
+      "lastName": "Nieuwpoort",
+      "accountId": "mock-acc-004",
+      "title": "Programmamanager",
+      "emailAddress": "noor.nieuwpoort@polderrand.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "in-person"
+    },
+    {
+      "id": "mock-con-015",
+      "firstName": "Olivier",
+      "lastName": "Oosterwijk",
+      "accountId": "mock-acc-004",
+      "title": "Wethouder",
+      "emailAddress": "olivier.oosterwijk@polderrand.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-016",
+      "firstName": "Petra",
+      "lastName": "Plantinga",
+      "accountId": "mock-acc-004",
+      "title": "Afdelingshoofd",
+      "emailAddress": "petra.plantinga@polderrand.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-017",
+      "firstName": "Quinten",
+      "lastName": "Quist",
+      "accountId": "mock-acc-005",
+      "title": "Bestuursadviseur",
+      "emailAddress": "quinten.quist@vr-middenpolder.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-018",
+      "firstName": "Rosa",
+      "lastName": "van Rossum",
+      "accountId": "mock-acc-005",
+      "title": "Programmamanager",
+      "emailAddress": "rosa.vanrossum@vr-middenpolder.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "in-person"
+    },
+    {
+      "id": "mock-con-019",
+      "firstName": "Sem",
+      "lastName": "Schipperheijn",
+      "accountId": "mock-acc-005",
+      "title": "Wethouder",
+      "emailAddress": "sem.schipperheijn@vr-middenpolder.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-020",
+      "firstName": "Tess",
+      "lastName": "Terpstra",
+      "accountId": "mock-acc-006",
+      "title": "Bestuursadviseur",
+      "emailAddress": "tess.terpstra@hetnieuweland.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-021",
+      "firstName": "Umar",
+      "lastName": "Uitdehaag",
+      "accountId": "mock-acc-006",
+      "title": "Programmamanager",
+      "emailAddress": "umar.uitdehaag@hetnieuweland.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-022",
+      "firstName": "Vera",
+      "lastName": "Veldwachter",
+      "accountId": "mock-acc-006",
+      "title": "Wethouder",
+      "emailAddress": "vera.veldwachter@hetnieuweland.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "phone"
+    },
+    {
+      "id": "mock-con-023",
+      "firstName": "Wout",
+      "lastName": "Westerink",
+      "accountId": "mock-acc-006",
+      "title": "Afdelingshoofd",
+      "emailAddress": "wout.westerink@hetnieuweland.example.org",
+      "decisionRole": "",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-024",
+      "firstName": "Xander",
+      "lastName": "Yilmaz",
+      "accountId": "mock-acc-007",
+      "title": "Voorzitter",
+      "emailAddress": "xander.yilmaz@natuurrietwaard.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-025",
+      "firstName": "Yasmin",
+      "lastName": "Zandstra",
+      "accountId": "mock-acc-007",
+      "title": "Secretaris",
+      "emailAddress": "yasmin.zandstra@natuurrietwaard.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-026",
+      "firstName": "Zoë",
+      "lastName": "Aarnoudse",
+      "accountId": "mock-acc-007",
+      "title": "Bestuurslid",
+      "emailAddress": "zoe.aarnoudse@natuurrietwaard.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-027",
+      "firstName": "Amira",
+      "lastName": "Blauwhof",
+      "accountId": "mock-acc-008",
+      "title": "Voorzitter",
+      "emailAddress": "amira.blauwhof@dorpenaandedijk.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "in-person"
+    },
+    {
+      "id": "mock-con-028",
+      "firstName": "Bas",
+      "lastName": "Coster",
+      "accountId": "mock-acc-008",
+      "title": "Secretaris",
+      "emailAddress": "bas.coster@dorpenaandedijk.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-029",
+      "firstName": "Chantal",
+      "lastName": "Dijkgraaf",
+      "accountId": "mock-acc-008",
+      "title": "Bestuurslid",
+      "emailAddress": "chantal.dijkgraaf@dorpenaandedijk.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "phone"
+    },
+    {
+      "id": "mock-con-030",
+      "firstName": "Dirk",
+      "lastName": "El Amrani",
+      "accountId": "mock-acc-009",
+      "title": "Voorzitter",
+      "emailAddress": "dirk.elamrani@kleipolder.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-031",
+      "firstName": "Eline",
+      "lastName": "Feenstra",
+      "accountId": "mock-acc-009",
+      "title": "Secretaris",
+      "emailAddress": "eline.feenstra@kleipolder.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-032",
+      "firstName": "Fatima",
+      "lastName": "Geerlings",
+      "accountId": "mock-acc-009",
+      "title": "Bestuurslid",
+      "emailAddress": "fatima.geerlings@kleipolder.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "phone"
+    },
+    {
+      "id": "mock-con-033",
+      "firstName": "Geert",
+      "lastName": "Haverkamp",
+      "accountId": "mock-acc-010",
+      "title": "Voorzitter",
+      "emailAddress": "geert.haverkamp@havenkwartier.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "teams"
+    },
+    {
+      "id": "mock-con-034",
+      "firstName": "Hugo",
+      "lastName": "Immerzeel",
+      "accountId": "mock-acc-010",
+      "title": "Secretaris",
+      "emailAddress": "hugo.immerzeel@havenkwartier.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "in-person"
+    },
+    {
+      "id": "mock-con-035",
+      "firstName": "Inge",
+      "lastName": "Jaspers",
+      "accountId": "mock-acc-011",
+      "title": "Accountmanager",
+      "emailAddress": "inge.jaspers@vanrietschoten.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "phone"
+    },
+    {
+      "id": "mock-con-036",
+      "firstName": "Joris",
+      "lastName": "Kloosterman",
+      "accountId": "mock-acc-011",
+      "title": "Directeur",
+      "emailAddress": "joris.kloosterman@vanrietschoten.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-037",
+      "firstName": "Kim",
+      "lastName": "Leeflang",
+      "accountId": "mock-acc-011",
+      "title": "Projectleider",
+      "emailAddress": "kim.leeflang@vanrietschoten.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-038",
+      "firstName": "Leon",
+      "lastName": "Mostert",
+      "accountId": "mock-acc-011",
+      "title": "Contractbeheerder",
+      "emailAddress": "leon.mostert@vanrietschoten.example.org",
+      "decisionRole": "informed",
+      "preferredChannel": "teams"
+    },
+    {
+      "id": "mock-con-039",
+      "firstName": "Maud",
+      "lastName": "Noordhof",
+      "accountId": "mock-acc-012",
+      "title": "Accountmanager",
+      "emailAddress": "maud.noordhof@peilschaal.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-040",
+      "firstName": "Niels",
+      "lastName": "Overbeek",
+      "accountId": "mock-acc-012",
+      "title": "Directeur",
+      "emailAddress": "niels.overbeek@peilschaal.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "phone"
+    },
+    {
+      "id": "mock-con-041",
+      "firstName": "Otto",
+      "lastName": "Poelstra",
+      "accountId": "mock-acc-012",
+      "title": "Projectleider",
+      "emailAddress": "otto.poelstra@peilschaal.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-042",
+      "firstName": "Pien",
+      "lastName": "Ravensberg",
+      "accountId": "mock-acc-012",
+      "title": "Contractbeheerder",
+      "emailAddress": "pien.ravensberg@peilschaal.example.org",
+      "decisionRole": "informed",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-043",
+      "firstName": "Ruben",
+      "lastName": "Steenhuis",
+      "accountId": "mock-acc-013",
+      "title": "Accountmanager",
+      "emailAddress": "ruben.steenhuis@zilvermeeuw.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "phone"
+    },
+    {
+      "id": "mock-con-044",
+      "firstName": "Sanne",
+      "lastName": "Tolsma",
+      "accountId": "mock-acc-013",
+      "title": "Directeur",
+      "emailAddress": "sanne.tolsma@zilvermeeuw.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "teams"
+    },
+    {
+      "id": "mock-con-045",
+      "firstName": "Thijs",
+      "lastName": "Usluer",
+      "accountId": "mock-acc-013",
+      "title": "Projectleider",
+      "emailAddress": "thijs.usluer@zilvermeeuw.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-046",
+      "firstName": "Ursula",
+      "lastName": "Vuurboom",
+      "accountId": "mock-acc-014",
+      "title": "Voorzitter",
+      "emailAddress": "ursula.vuurboom@polderlijn.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-047",
+      "firstName": "Vincent",
+      "lastName": "Wagenaar",
+      "accountId": "mock-acc-014",
+      "title": "Secretaris",
+      "emailAddress": "vincent.wagenaar@polderlijn.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-048",
+      "firstName": "Wendy",
+      "lastName": "Ypma",
+      "accountId": "mock-acc-014",
+      "title": "Bestuurslid",
+      "emailAddress": "wendy.ypma@polderlijn.example.org",
+      "decisionRole": "advisor",
+      "preferredChannel": ""
+    },
+    {
+      "id": "mock-con-049",
+      "firstName": "Youssef",
+      "lastName": "Zeldenrust",
+      "accountId": "mock-acc-015",
+      "title": "Accountmanager",
+      "emailAddress": "youssef.zeldenrust@letterbak.example.org",
+      "decisionRole": "decision-maker",
+      "preferredChannel": "email"
+    },
+    {
+      "id": "mock-con-050",
+      "firstName": "Zita",
+      "lastName": "Bakhuis",
+      "accountId": "mock-acc-015",
+      "title": "Directeur",
+      "emailAddress": "zita.bakhuis@letterbak.example.org",
+      "decisionRole": "influencer",
+      "preferredChannel": ""
+    }
+  ],
+  "Meeting": [
+    {
+      "id": "mock-mee-001",
+      "name": "Bestuurlijk overleg gebiedsopgave",
+      "status": "Held",
+      "dateStart": "-40 10:00",
+      "dateEnd": "-40 11:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-001",
+      "contactsIds": ["mock-con-001", "mock-con-002"]
+    },
+    {
+      "id": "mock-mee-002",
+      "name": "Voortgang woningbouw",
+      "status": "Held",
+      "dateStart": "-95 11:00",
+      "dateEnd": "-95 12:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-002",
+      "contactsIds": ["mock-con-005", "mock-con-006"]
+    },
+    {
+      "id": "mock-mee-003",
+      "name": "Stuurgroep droge voeten",
+      "status": "Held",
+      "dateStart": "-21 12:00",
+      "dateEnd": "-21 13:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-003",
+      "contactsIds": ["mock-con-009", "mock-con-010"]
+    },
+    {
+      "id": "mock-mee-004",
+      "name": "Kwartaalgesprek vergunningen",
+      "status": "Held",
+      "dateStart": "-60 13:00",
+      "dateEnd": "-60 14:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-004",
+      "contactsIds": ["mock-con-013", "mock-con-014"]
+    },
+    {
+      "id": "mock-mee-005",
+      "name": "Bijpraten stageplaatsen",
+      "status": "Held",
+      "dateStart": "-33 14:00",
+      "dateEnd": "-33 15:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-006",
+      "contactsIds": ["mock-con-020", "mock-con-021"]
+    },
+    {
+      "id": "mock-mee-006",
+      "name": "Gesprek natuurplannen",
+      "status": "Held",
+      "dateStart": "-14 15:00",
+      "dateEnd": "-14 16:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-007",
+      "contactsIds": ["mock-con-024", "mock-con-025"]
+    },
+    {
+      "id": "mock-mee-007",
+      "name": "Bewonersavond Oosterdijk",
+      "status": "Held",
+      "dateStart": "-75 09:00",
+      "dateEnd": "-75 10:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-008",
+      "contactsIds": ["mock-con-027", "mock-con-028"]
+    },
+    {
+      "id": "mock-mee-008",
+      "name": "Rondetafel stikstof",
+      "status": "Held",
+      "dateStart": "-50 10:00",
+      "dateEnd": "-50 11:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-009",
+      "contactsIds": ["mock-con-030", "mock-con-031"]
+    },
+    {
+      "id": "mock-mee-009",
+      "name": "Contractgesprek bruggen",
+      "status": "Held",
+      "dateStart": "-45 11:00",
+      "dateEnd": "-45 12:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-011",
+      "contactsIds": ["mock-con-035", "mock-con-036"]
+    },
+    {
+      "id": "mock-mee-010",
+      "name": "Startoverleg variantenstudie",
+      "status": "Held",
+      "dateStart": "-10 12:00",
+      "dateEnd": "-10 13:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-012",
+      "contactsIds": ["mock-con-039", "mock-con-040"]
+    },
+    {
+      "id": "mock-mee-011",
+      "name": "Kwartaalgesprek streekvervoer",
+      "status": "Held",
+      "dateStart": "-28 13:00",
+      "dateEnd": "-28 14:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-014",
+      "contactsIds": ["mock-con-046", "mock-con-047"]
+    },
+    {
+      "id": "mock-mee-012",
+      "name": "Bestuurlijk overleg gebiedsopgave",
+      "status": "Planned",
+      "dateStart": "+20 14:00",
+      "dateEnd": "+20 15:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-001",
+      "contactsIds": ["mock-con-001", "mock-con-002"]
+    },
+    {
+      "id": "mock-mee-013",
+      "name": "Kwartaalgesprek vergunningen",
+      "status": "Planned",
+      "dateStart": "+12 15:00",
+      "dateEnd": "+12 16:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-004",
+      "contactsIds": ["mock-con-013", "mock-con-014"]
+    },
+    {
+      "id": "mock-mee-014",
+      "name": "Veldbezoek Rietwaard",
+      "status": "Planned",
+      "dateStart": "+7 09:00",
+      "dateEnd": "+7 10:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-007",
+      "contactsIds": ["mock-con-024", "mock-con-025"]
+    },
+    {
+      "id": "mock-mee-015",
+      "name": "Overleg dorpsraden",
+      "status": "Planned",
+      "dateStart": "+3 10:00",
+      "dateEnd": "+3 11:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-008",
+      "contactsIds": ["mock-con-027", "mock-con-028"]
+    },
+    {
+      "id": "mock-mee-016",
+      "name": "Kennismaking Zilvermeeuw",
+      "status": "Planned",
+      "dateStart": "+14 11:00",
+      "dateEnd": "+14 12:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-013",
+      "contactsIds": ["mock-con-043", "mock-con-044"]
+    },
+    {
+      "id": "mock-mee-017",
+      "name": "Stuurgroep droge voeten",
+      "status": "Planned",
+      "dateStart": "+40 12:00",
+      "dateEnd": "+40 13:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-003",
+      "contactsIds": ["mock-con-009", "mock-con-010"]
+    }
+  ],
+  "Call": [
+    {
+      "id": "mock-cal-001",
+      "name": "Vraag over planning brug",
+      "status": "Held",
+      "direction": "Inbound",
+      "dateStart": "-6 10:30",
+      "dateEnd": "-6 10:45",
+      "parentType": "Account",
+      "parentId": "mock-acc-011",
+      "contactsIds": ["mock-con-035"]
+    },
+    {
+      "id": "mock-cal-002",
+      "name": "Terugbellen over inspraakreactie",
+      "status": "Held",
+      "direction": "Outbound",
+      "dateStart": "-3 11:30",
+      "dateEnd": "-3 11:45",
+      "parentType": "Account",
+      "parentId": "mock-acc-007",
+      "contactsIds": ["mock-con-024"]
+    },
+    {
+      "id": "mock-cal-003",
+      "name": "Afstemming agenda",
+      "status": "Held",
+      "direction": "Inbound",
+      "dateStart": "-12 12:30",
+      "dateEnd": "-12 12:45",
+      "parentType": "Account",
+      "parentId": "mock-acc-005",
+      "contactsIds": ["mock-con-017"]
+    },
+    {
+      "id": "mock-cal-004",
+      "name": "Nieuwe contactpersoon doorgeven",
+      "status": "Held",
+      "direction": "Outbound",
+      "dateStart": "-200 13:30",
+      "dateEnd": "-200 13:45",
+      "parentType": "Account",
+      "parentId": "mock-acc-010",
+      "contactsIds": ["mock-con-033"]
+    },
+    {
+      "id": "mock-cal-005",
+      "name": "Offerte toelichten",
+      "status": "Held",
+      "direction": "Inbound",
+      "dateStart": "-2 14:30",
+      "dateEnd": "-2 14:45",
+      "parentType": "Account",
+      "parentId": "mock-acc-012",
+      "contactsIds": ["mock-con-039"]
+    },
+    {
+      "id": "mock-cal-006",
+      "name": "Vertraging lijn 14",
+      "status": "Held",
+      "direction": "Outbound",
+      "dateStart": "-1 15:30",
+      "dateEnd": "-1 15:45",
+      "parentType": "Account",
+      "parentId": "mock-acc-014",
+      "contactsIds": ["mock-con-046"]
+    },
+    {
+      "id": "mock-cal-007",
+      "name": "Bellen over nieuw bestuur",
+      "status": "Planned",
+      "direction": "Inbound",
+      "dateStart": "+5 09:30",
+      "dateEnd": "+5 09:45",
+      "parentType": "Account",
+      "parentId": "mock-acc-010",
+      "contactsIds": ["mock-con-033"]
+    },
+    {
+      "id": "mock-cal-008",
+      "name": "Navraag deelname rondetafel",
+      "status": "Planned",
+      "direction": "Outbound",
+      "dateStart": "+8 10:30",
+      "dateEnd": "+8 10:45",
+      "parentType": "Account",
+      "parentId": "mock-acc-009",
+      "contactsIds": ["mock-con-030"]
+    }
+  ],
+  "Task": [
+    {
+      "id": "mock-tas-001",
+      "name": "Verslag bestuurlijk overleg rondsturen",
+      "status": "Completed",
+      "priority": "Normal",
+      "dateEnd": "-3 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-001"
+    },
+    {
+      "id": "mock-tas-002",
+      "name": "Reactie op zienswijze voorbereiden",
+      "status": "Started",
+      "priority": "High",
+      "dateEnd": "+2 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-007"
+    },
+    {
+      "id": "mock-tas-003",
+      "name": "Relatieoverzicht bijwerken",
+      "status": "Not Started",
+      "priority": "Normal",
+      "dateEnd": "-2 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-002"
+    },
+    {
+      "id": "mock-tas-004",
+      "name": "Contract bruggen nalopen",
+      "status": "Not Started",
+      "priority": "Normal",
+      "dateEnd": "+15 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-011"
+    },
+    {
+      "id": "mock-tas-005",
+      "name": "Agenda stuurgroep opstellen",
+      "status": "Not Started",
+      "priority": "Normal",
+      "dateEnd": "+30 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-003"
+    },
+    {
+      "id": "mock-tas-006",
+      "name": "Cijfers streekvervoer opvragen",
+      "status": "Started",
+      "priority": "Normal",
+      "dateEnd": "+10 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-014"
+    },
+    {
+      "id": "mock-tas-007",
+      "name": "Kennismaking voorbereiden",
+      "status": "Not Started",
+      "priority": "Normal",
+      "dateEnd": "+12 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-013"
+    },
+    {
+      "id": "mock-tas-008",
+      "name": "Contact met nieuw bestuur leggen",
+      "status": "Not Started",
+      "priority": "High",
+      "dateEnd": "+5 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-010"
+    },
+    {
+      "id": "mock-tas-009",
+      "name": "Stageplaatsen inventariseren",
+      "status": "Not Started",
+      "priority": "Low",
+      "dateEnd": "+25 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-006"
+    },
+    {
+      "id": "mock-tas-010",
+      "name": "Dossier letterbak archiveren",
+      "status": "Completed",
+      "priority": "Low",
+      "dateEnd": "-20 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-015"
+    },
+    {
+      "id": "mock-tas-011",
+      "name": "Oefening gezamenlijk plannen",
+      "status": "Not Started",
+      "priority": "Normal",
+      "dateEnd": "+28 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-005"
+    },
+    {
+      "id": "mock-tas-012",
+      "name": "Adviesrapport beoordelen",
+      "status": "Started",
+      "priority": "High",
+      "dateEnd": "+6 17:00",
+      "parentType": "Account",
+      "parentId": "mock-acc-012"
+    }
+  ],
+  "Note": [
+    {
+      "id": "mock-not-001",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-21 13:15",
+      "post": "Voorbeeldbericht. De stuurgroep droge voeten met [Waterschap De Lage Kreek](#Account/view/mock-acc-003) is geweest. De volgende staat in de agenda."
+    },
+    {
+      "id": "mock-not-002",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-14 16:30",
+      "post": "Voorbeeldbericht. [Stichting Natuur Rietwaard](#Account/view/mock-acc-007) wil een veldbezoek voordat we verder praten over de natuurplannen."
+    },
+    {
+      "id": "mock-not-003",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-6 11:00",
+      "post": "Voorbeeldbericht. [Bouwbedrijf Van Rietschoten](#Account/view/mock-acc-011) vraagt wanneer de planning van de brug klaar is."
+    },
+    {
+      "id": "mock-not-004",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-3 12:00",
+      "post": "Voorbeeldbericht. De inspraakreactie van [Stichting Natuur Rietwaard](#Account/view/mock-acc-007) is besproken. We bereiden een reactie op de zienswijze voor."
+    },
+    {
+      "id": "mock-not-005",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-2 15:00",
+      "post": "Voorbeeldbericht. [Ingenieursbureau Peilschaal](#Account/view/mock-acc-012) heeft de offerte toegelicht. Wie kijkt mee naar het adviesrapport?"
+    },
+    {
+      "id": "mock-not-006",
+      "type": "Post",
+      "targetType": "all",
+      "isGlobal": true,
+      "createdAt": "-1 16:00",
+      "post": "Voorbeeldbericht. [Vervoersbedrijf Polderlijn](#Account/view/mock-acc-014) meldt vertraging op lijn 14. De cijfers zijn opgevraagd."
+    }
+  ]
+}

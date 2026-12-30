@@ -1,0 +1,7 @@
+[
+  { "name": "name", "link": true },
+  { "name": "account", "width": 24 },
+  { "name": "title", "width": 18 },
+  { "name": "decisionRole", "width": 14 },
+  { "name": "emailAddress", "width": 22, "notSortable": true }
+]

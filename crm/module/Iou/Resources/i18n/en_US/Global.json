@@ -1,0 +1,28 @@
+{
+  "scopeNames": {
+    "Account": "Organisation"
+  },
+  "scopeNamesPlural": {
+    "Account": "Organisations"
+  },
+  "links": {
+    "account": "Organisation",
+    "accounts": "Organisations"
+  },
+  "fields": {
+    "account": "Organisation",
+    "accounts": "Organisations"
+  },
+  "labels": {
+    "iouSignInBusy": "Signing in…",
+    "iouSignInRefusedTitle": "No access to the CRM",
+    "iouSignInRefused": "Your account has no role for the CRM. Ask your administrator for access.",
+    "iouSignInOtherAccount": "Sign in with another account",
+    "iouSignInFailedTitle": "Signing in did not work",
+    "iouSignInFailed": "Try again. If it still does not work, contact your administrator.",
+    "iouSignInRetry": "Sign in again",
+    "iouSignInBack": "Back to the start page",
+    "iouBackToBoards": "Back to the boards",
+    "Home": "Overview"
+  }
+}

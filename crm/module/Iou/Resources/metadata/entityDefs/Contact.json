@@ -1,0 +1,13 @@
+{
+  "fields": {
+    "decisionRole": {
+      "type": "enum",
+      "options": ["", "decision-maker", "influencer", "advisor", "executor", "informed"],
+      "audited": true
+    },
+    "preferredChannel": {
+      "type": "enum",
+      "options": ["", "email", "phone", "teams", "in-person"]
+    }
+  }
+}
