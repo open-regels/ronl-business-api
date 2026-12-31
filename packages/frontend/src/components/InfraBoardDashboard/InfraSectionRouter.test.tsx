@@ -11,11 +11,11 @@ import { INFRA_PROCESS_KEYS } from '../../services/infra.api';
 vi.mock('./MijnDag', () => ({ default: () => <div>mijn-dag</div> }));
 vi.mock('./Portfolio', () => ({ default: () => <div>portfolio</div> }));
 
-const mockProjectDetail = vi.hoisted(() => vi.fn());
-vi.mock('./ProjectDetail', () => ({
+const mockMijnProjecten = vi.hoisted(() => vi.fn());
+vi.mock('./MijnProjecten', () => ({
   default: (props: never) => {
-    mockProjectDetail(props);
-    return <div>project-detail</div>;
+    mockMijnProjecten(props);
+    return <div>mijn-projecten</div>;
   },
 }));
 
@@ -59,8 +59,6 @@ vi.mock('../CaseworkerDashboard/GereedschapSection', () => ({
   default: () => <div>gereedschap</div>,
 }));
 
-vi.mock('./ProjectKiezer', () => ({ default: () => <div>project-kiezer</div> }));
-
 const toon = (plek: BoardPlek, onGa = vi.fn()) => {
   render(<InfraSectionRouter plek={plek} onGa={onGa} user={null} tenantConfig={null} />);
   return onGa;
@@ -75,18 +73,14 @@ describe('InfraSectionRouter', () => {
     expect(screen.getByText('portfolio')).toBeInTheDocument();
   });
 
-  it('Mijn projecten asks for a project first, then shows it on the chosen sub-phase', () => {
-    toon({ tab: 'project' });
-    expect(screen.getByText('project-kiezer')).toBeInTheDocument();
-    expect(screen.queryByText('project-detail')).not.toBeInTheDocument();
-    cleanup();
-
+  it('Mijn projecten gets the chosen project and sub-phase, and can change them', () => {
     const onGa = toon({ tab: 'project', project: { nr: '123' }, fase: 'R2.3' });
-    expect(screen.getByText('project-detail')).toBeInTheDocument();
-    const props = mockProjectDetail.mock.lastCall![0];
-    expect(props).toMatchObject({ projectRef: { nr: '123' }, phase: 'R2.3' });
-    props.onPhase('R2.4');
-    expect(onGa).toHaveBeenCalledWith({ tab: 'project', project: { nr: '123' }, fase: 'R2.4' });
+    expect(screen.getByText('mijn-projecten')).toBeInTheDocument();
+    const props = mockMijnProjecten.mock.lastCall![0];
+    expect(props).toMatchObject({ project: { nr: '123' }, fase: 'R2.3' });
+    const plek = { tab: 'project', project: { nr: '123' }, fase: 'R2.4' };
+    props.onGa(plek);
+    expect(onGa).toHaveBeenCalledWith(plek);
   });
 
   it('Beheer starts on the list of its sections, and each of them opens', async () => {

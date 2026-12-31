@@ -70,7 +70,7 @@ export const FASE1_DOCS = [
 // The hand-maintained FASE1_LANES/FASE1_NODES/FASE1_EDGES layout (and its
 // local NodeKind/SwimLane/SwimNode/SwimEdge types) is gone — every phase's
 // layout, including R2.1's, now comes from `usePhaseSwimlane` /
-// `parseSwimlane`, and consumers (e.g. ProjectDetail.tsx) import those type
+// `parseSwimlane`, and consumers (e.g. MijnProjecten.tsx) import those type
 // names from `@ronl/shared` directly.
 
 /**

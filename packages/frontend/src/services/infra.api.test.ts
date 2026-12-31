@@ -8,9 +8,12 @@ import {
   useActivityHistory,
   useDeployedProcessKeys,
   useDeployedProcessKeysResource,
+  useDocumentsOfRuns,
   useLivePhaseCounts,
   useLivePhaseCountsResource,
+  useLogboek,
   useOpenTasks,
+  usePlanning,
   usePhaseSwimlane,
   useRipActiveAcrossPhases,
   useRipCompletedAcrossPhases,
@@ -29,6 +32,8 @@ const mockBusinessApi = vi.hoisted(() => ({
     deploymentStatus: vi.fn().mockResolvedValue({ success: true, data: { deployedKeys: [] } }),
     phasesCounts: vi.fn().mockResolvedValue({ success: true, data: { counts: {} } }),
     phasesActive: vi.fn(),
+    projecten: vi.fn(),
+    logboek: vi.fn(),
     phasesCompleted: vi.fn().mockResolvedValue({ success: true, data: [] }),
   },
   process: { activityHistory: vi.fn() },
@@ -303,6 +308,68 @@ describe('useActivityHistory', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(mockBusinessApi.process.activityHistory).toHaveBeenCalledWith('proc-1');
+  });
+});
+
+describe('useActivityHistory across instances', () => {
+  it('never gives the steps of the previous instance for the next one', async () => {
+    mockBusinessApi.process.activityHistory.mockImplementation((id: string) =>
+      Promise.resolve({ success: true, data: [{ id: `stap-${id}` }] })
+    );
+    const gezien: [string, string | undefined, boolean][] = [];
+    const { result, rerender } = renderHook(
+      ({ id }) => {
+        const state = useActivityHistory(id);
+        gezien.push([id, state.data?.[0]?.id, state.loading]);
+        return state;
+      },
+      { initialProps: { id: 'a' } }
+    );
+    await waitFor(() => expect(result.current.data?.[0].id).toBe('stap-a'));
+    rerender({ id: 'b' });
+    await waitFor(() => expect(result.current.data?.[0].id).toBe('stap-b'));
+    for (const [id, stap, loading] of gezien) {
+      expect([undefined, `stap-${id}`]).toContain(stap);
+      if (!stap) expect(loading).toBe(true);
+    }
+  });
+});
+
+describe('project data of the board', () => {
+  it('reads the documents of each run, without the live eDOCS reads', async () => {
+    mockBusinessApi.rip.instanceDocuments.mockImplementation((id: string) =>
+      Promise.resolve({ success: true, data: id === 'a' ? { documents: [{ slug: 'x' }] } : {} })
+    );
+    const runs = [
+      { code: 'R2.1', instanceId: 'a' },
+      { code: 'R2.2', instanceId: 'b' },
+    ];
+    const { result } = renderHook(() => useDocumentsOfRuns(runs, 0));
+    await waitFor(() =>
+      expect(result.current.data).toEqual([
+        { code: 'R2.1', documents: [{ slug: 'x' }] },
+        { code: 'R2.2', documents: [] },
+      ])
+    );
+    expect(mockBusinessApi.rip.instanceDocuments).toHaveBeenCalledWith('a', { edocs: false });
+  });
+
+  it('reports an error when one run fails, rather than a list that misses documents', async () => {
+    mockBusinessApi.rip.instanceDocuments.mockResolvedValue({ success: false });
+    const { result } = renderHook(() => useDocumentsOfRuns([{ code: 'R2.1', instanceId: 'a' }], 0));
+    await waitFor(() => expect(result.current.error).toBe(true));
+  });
+
+  it('reads the planning, and the log of a live project only', async () => {
+    mockBusinessApi.rip.projecten.mockResolvedValue({ success: true, data: { projecten: [] } });
+    mockBusinessApi.rip.logboek.mockResolvedValue({ success: true, data: [{ id: 'l' }] });
+    const planning = renderHook(() => usePlanning());
+    await waitFor(() => expect(planning.result.current.data).toEqual({ projecten: [] }));
+    const voorbeeld = renderHook(() => useLogboek(null));
+    await waitFor(() => expect(voorbeeld.result.current.data).toEqual([]));
+    expect(mockBusinessApi.rip.logboek).not.toHaveBeenCalled();
+    const live = renderHook(() => useLogboek('bk'));
+    await waitFor(() => expect(live.result.current.data).toEqual([{ id: 'l' }]));
   });
 });
 

@@ -364,19 +364,19 @@
 
 /* Raming / krediet / verschil — shared by the task block and the panel strip */
 .ripdoc-task .ripdoc-kc-nums,
-.ripdoc-panel .ripdoc-kc-nums {
+.ripdoc-kcstrip .ripdoc-kc-nums {
   display: flex;
   gap: 28px;
   margin: 0;
   flex-wrap: wrap;
 }
 .ripdoc-task .ripdoc-kc-nums dt,
-.ripdoc-panel .ripdoc-kc-nums dt {
+.ripdoc-kcstrip .ripdoc-kc-nums dt {
   font-size: 11px;
   color: var(--rba-ink-3);
 }
 .ripdoc-task .ripdoc-kc-nums dd,
-.ripdoc-panel .ripdoc-kc-nums dd {
+.ripdoc-kcstrip .ripdoc-kc-nums dd {
   margin: 2px 0 0;
   font-family: var(--rba-font-mono);
   font-size: 14px;
@@ -384,224 +384,114 @@
   color: var(--rba-ink);
 }
 .ripdoc-task .ripdoc-kc-nums dd.over,
-.ripdoc-panel .ripdoc-kc-nums dd.over {
+.ripdoc-kcstrip .ripdoc-kc-nums dd.over {
   color: var(--rba-bad-ink);
 }
 .ripdoc-task .ripdoc-kc-nums dd.under,
-.ripdoc-panel .ripdoc-kc-nums dd.under {
+.ripdoc-kcstrip .ripdoc-kc-nums dd.under {
   color: var(--rba-ok-ink-2);
 }
 
-/* ── Project › Documenten ────────────────────────────────────────────────── */
-/* position: relative keeps the screen-reader-only header (.sr, absolute)
-   inside the panel. Without it that span is placed against the page rather
-   than the scrolling main pane, stretches the document below the viewport
-   and gives the page a second scrollbar next to the main pane's. */
-.ripdoc-panel {
-  position: relative;
-  margin-top: 22px;
-  border: 1px solid var(--rba-rule);
-  background: var(--rba-paper);
-}
-.ripdoc-panel .ripdoc-panel-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--rba-rule);
-  font-family: var(--rba-font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rba-ink-2);
-}
-.ripdoc-panel .legend {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  text-transform: none;
-  letter-spacing: 0;
-  font-family: var(--rba-font-sans);
-  font-weight: 500;
-  color: var(--rba-ink-3);
-  font-size: 11.5px;
-}
-.ripdoc-panel .legend > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.ripdoc-panel .ripdoc-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.ripdoc-panel .ripdoc-table th {
-  text-align: left;
-  font-family: var(--rba-font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rba-ink-3);
-  padding: 9px 16px;
-  border-bottom: 1px solid var(--rba-rule-2);
-  background: var(--rba-bg);
-}
-.ripdoc-panel .ripdoc-table td {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--rba-rule-2);
-  vertical-align: top;
-  color: var(--rba-ink);
-}
-.ripdoc-panel .ripdoc-table tr:last-child td {
-  border-bottom: none;
-}
-.ripdoc-panel .ripdoc-table tr.is-miss td {
-  background: var(--rba-bad-bg);
-}
-.ripdoc-panel .ripdoc-table td.nm {
-  font-weight: 600;
-  width: 30%;
-}
-.ripdoc-panel .ripdoc-table td:nth-child(5) {
-  min-width: 250px;
-}
-.ripdoc-panel .ripdoc-table .fmt,
-.ripdoc-panel .ripdoc-table .role,
-.ripdoc-panel .ripdoc-table .note {
-  display: block;
-  font-weight: 400;
-  font-size: 11.5px;
-  color: var(--rba-ink-3);
-  margin-top: 2px;
-}
-.ripdoc-panel .ripdoc-table .fmt {
-  font-family: var(--rba-font-mono);
-  font-size: 10.5px;
-}
-.ripdoc-panel .ripdoc-table .note {
-  color: var(--rba-warn-ink);
-}
-.ripdoc-panel .ripdoc-table .mono {
-  font-family: var(--rba-font-mono);
-}
-.ripdoc-panel .ripdoc-table .nil {
-  color: var(--rba-ink-3);
-}
-.ripdoc-panel .ripdoc-table td.act {
-  text-align: right;
-  white-space: nowrap;
-}
-.ripdoc-panel .sr {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.ripdoc-panel .ripdoc-docst {
-  font-size: 12px;
+/* ── Project › Documenten: the cells of the Infra-board's table ─────────── */
+.ripdoc-table .nm {
   font-weight: 600;
 }
-.ripdoc-panel .ripdoc-docst.ok {
+.ripdoc-docst {
+  font-weight: 600;
+}
+.ripdoc-docst.ok {
   color: var(--rba-ok-ink-2);
 }
-.ripdoc-panel .ripdoc-docst.miss {
+.ripdoc-docst.ok::before {
+  content: '✓ ';
+}
+.ripdoc-docst.miss {
   color: var(--rba-bad-ink);
 }
-.ripdoc-panel .ripdoc-docst.wait {
+.ripdoc-docst.wait {
   color: var(--rba-ink-2);
 }
-.ripdoc-panel .ripdoc-docst.nil {
+.ripdoc-docst.nil {
   color: var(--rba-ink-3);
   font-weight: 500;
 }
-.ripdoc-panel .ripdoc-foldst {
+.ripdoc-table .ib-link {
   display: block;
-  font-size: 11.5px;
-  color: var(--rba-ink-2);
   margin-top: 4px;
 }
-.ripdoc-panel .ripdoc-figs {
-  margin: 8px 0 0;
+.ripdoc-figs {
+  margin: 6px 0 0;
   display: grid;
   gap: 3px;
 }
-.ripdoc-panel .ripdoc-figs div {
+.ripdoc-figs div {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 14px;
-  font-size: 11.5px;
+  font-size: 13px;
 }
-.ripdoc-panel .ripdoc-figs dt {
+.ripdoc-figs dt {
   color: var(--rba-ink-3);
 }
-.ripdoc-panel .ripdoc-figs dd {
+.ripdoc-figs dd {
   margin: 0;
-  font-family: var(--rba-font-mono);
   color: var(--rba-ink);
   white-space: nowrap;
 }
 
 /* Beslispunt strip */
-.ripdoc-panel .ripdoc-kcstrip {
+.ripdoc-kcstrip {
   display: grid;
   grid-template-columns: 280px 1fr;
   gap: 20px;
   padding: 16px;
-  border-top: 1px solid var(--rba-rule);
+  margin-top: 12px;
+  border: 1px solid var(--rba-rule);
   background: var(--rba-bg);
 }
-.ripdoc-panel .ripdoc-kcstrip .q {
+.ripdoc-kcstrip .q {
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-.ripdoc-panel .ripdoc-kcstrip .lbl {
+.ripdoc-kcstrip .lbl {
   font-family: var(--rba-font-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--rba-ink-3);
 }
-.ripdoc-panel .ripdoc-kcstrip .q b {
+.ripdoc-kcstrip .q b {
   font-size: 13.5px;
 }
-.ripdoc-panel .ripdoc-kcstrip .role {
+.ripdoc-kcstrip .role {
   font-size: 11.5px;
   color: var(--rba-ink-3);
 }
-.ripdoc-panel .ripdoc-kcstrip .msg {
+.ripdoc-kcstrip .msg {
   margin: 0;
   font-size: 13px;
   color: var(--rba-ink-2);
   align-self: center;
 }
-.ripdoc-panel .ripdoc-kcstrip .body {
+.ripdoc-kcstrip .body {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.ripdoc-panel .ripdoc-kcstrip .act {
+.ripdoc-kcstrip .act {
   display: flex;
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
   font-size: 13px;
 }
-.ripdoc-panel .ripdoc-kcstrip .reason {
+.ripdoc-kcstrip .reason {
   flex-basis: 100%;
   font-size: 12px;
   color: var(--rba-ink-2);
 }
-.ripdoc-panel .ripdoc-kcstrip .dev {
+.ripdoc-kcstrip .dev {
   color: var(--rba-warn-ink);
   font-weight: 600;
 }
@@ -623,7 +513,7 @@
 }
 
 @media (max-width: 900px) {
-  .ripdoc-panel .ripdoc-kcstrip {
+  .ripdoc-kcstrip {
     grid-template-columns: 1fr;
   }
   .ripdoc-task .ripdoc-ws-row {

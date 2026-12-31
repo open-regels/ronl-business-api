@@ -9,10 +9,16 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { businessApi } from './api';
-import type { Task, ActivityHistoryItem, PhaseSwimlaneModel } from '@ronl/shared';
+import type {
+  Task,
+  ActivityHistoryItem,
+  LogRegel,
+  PhaseSwimlaneModel,
+  ProjectenPlanning,
+} from '@ronl/shared';
 import type { StatusKey } from '../pages/infra-board/rip-model';
 import { RIP_PHASES } from '../pages/infra-board/rip-phases.catalog';
-import type { InstanceDocumentsData } from './rip-documents.types';
+import type { InstanceDocument, InstanceDocumentsData } from './rip-documents.types';
 
 export interface RipPhaseInstance {
   id: string;
@@ -33,7 +39,7 @@ export interface RipPhaseInstanceRow extends RipPhaseInstance {
   phaseCode: string;
 }
 
-interface AsyncState<T> {
+export interface AsyncState<T> {
   data: T | null;
   loading: boolean;
   error: boolean;
@@ -186,7 +192,7 @@ export const RipActiveAcrossPhasesContext = createContext<AsyncState<RipPhaseIns
  *
  * Reads a single shared fetch out of `RipActiveAcrossPhasesContext` rather
  * than triggering its own request: Portfolio, InfraCommandPalette,
- * ProjectDetail and the Infra-board page root all called this hook
+ * MijnProjecten and the Infra-board page root all called this hook
  * independently, and since `useAsync` has no cache or dedup that meant four
  * separate requests for the same data on every render of the board.
  * `RipActiveAcrossPhasesProvider`, mounted once at the Infra-board root,
@@ -196,7 +202,7 @@ export const RipActiveAcrossPhasesContext = createContext<AsyncState<RipPhaseIns
  * back to its own fetch — the same choice `usePaData` makes in
  * `PaDataProvider.tsx`. Every real consumer today is inside the provider (see
  * `RipActiveAcrossPhasesProvider`'s own comment for how that was checked:
- * Portfolio/ProjectDetail only ever render via `InfraSectionRouter`, which
+ * Portfolio/MijnProjecten only ever render via `InfraSectionRouter`, which
  * only `InfraBoardDashboard` imports, and `InfraCommandPalette` is mounted
  * directly by it too), so a call outside the provider is a wiring mistake —
  * a new consumer added somewhere else in the tree — worth failing loudly on
@@ -407,15 +413,26 @@ export const usePhaseSwimlane = (phaseCode: string | null): AsyncState<PhaseSwim
   };
 };
 
-/** Activity-history for a process instance — drives swimlane node status. */
-export const useActivityHistory = (instanceId: string | null) =>
-  useAsync<ActivityHistoryItem[]>(
-    () =>
-      instanceId
-        ? businessApi.process.activityHistory(instanceId)
-        : Promise.resolve({ success: true, data: [] }),
-    [instanceId]
-  );
+/**
+ * Activity-history for a process instance — drives swimlane node status. Never
+ * another instance's while this one's is on its way, as in usePhaseSwimlane:
+ * one sub-phase would show the steps and tasks of another.
+ */
+export const useActivityHistory = (
+  instanceId: string | null
+): AsyncState<ActivityHistoryItem[]> => {
+  const state = useAsync<{ van: string | null; items: ActivityHistoryItem[] }>(async () => {
+    if (!instanceId) return { success: true, data: { van: null, items: [] } };
+    const res = await businessApi.process.activityHistory(instanceId);
+    return { success: res.success, data: res.data && { van: instanceId, items: res.data } };
+  }, [instanceId]);
+  const past = state.data?.van === instanceId;
+  return {
+    ...state,
+    data: past ? state.data!.items : null,
+    loading: state.loading || (!past && !state.error),
+  };
+};
 
 /** An instance's documents + variables. The three names are R2.1's document
  *  set; instances of a phase that ships none get null for all three.
@@ -430,6 +447,39 @@ export const useInstanceDocuments = (instanceId: string | null, refreshKey: numb
             data: { variables: {}, intakeReport: null, psuReport: null, pdp: null },
           }),
     [instanceId, refreshKey]
+  );
+
+/**
+ * The documents of several runs of one project, per sub-phase. Without the
+ * live eDOCS reads (versions, map checklists). Null skips the request.
+ */
+export const useDocumentsOfRuns = (
+  runs: readonly { code: string; instanceId: string }[] | null,
+  refreshKey: number
+) =>
+  useAsync<{ code: string; documents: InstanceDocument[] }[]>(
+    async () => ({
+      success: true,
+      data: await Promise.all(
+        (runs ?? []).map(async ({ code, instanceId }) => {
+          const res = await businessApi.rip.instanceDocuments(instanceId, { edocs: false });
+          if (!res.success) throw new Error('documents');
+          return { code, documents: res.data?.documents ?? [] };
+        })
+      ),
+    }),
+    [runs?.map((r) => r.instanceId).join(), refreshKey]
+  );
+
+/** Every project's team, plan and own deadlines: what deadlines and permissions follow from. */
+export const usePlanning = () => useAsync<ProjectenPlanning>(() => businessApi.rip.projecten(), []);
+
+/** The log of one project; null (an example project) has none. */
+export const useLogboek = (sleutel: string | null) =>
+  useAsync<LogRegel[]>(
+    () =>
+      sleutel ? businessApi.rip.logboek(sleutel) : Promise.resolve({ success: true, data: [] }),
+    [sleutel]
   );
 
 // ── Mapping live tasks → "Mijn to do" rows ──────────────────────────────────

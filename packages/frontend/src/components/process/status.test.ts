@@ -44,7 +44,7 @@ describe('STATUS colours', () => {
   it('come from the tokens and keep their default values', () => {
     for (const [key, hex] of Object.entries(DEFAULTS)) {
       const color = STATUS[key as StatusKey].color;
-      expect(color, key).toMatch(/^var\(--rba-[\w-]+\)$/);
+      expect(color, key).toMatch(/^var\(--(pv-active, var\(--)?rba-[\w-]+\){1,2}$/);
       const resolved = resolveValue(color, env) as { colours: Rgba[] } | null;
       expect(resolved && toHex(resolved.colours[0]), key).toBe(hex);
     }

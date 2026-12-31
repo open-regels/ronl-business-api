@@ -500,7 +500,7 @@ test.describe('RIP fase 1 (R2.1)', () => {
     let finished = false;
 
     for (let guard = 0; guard < MAX_ITERATIONS; guard++) {
-      const items = page.locator('.pb-taken-item');
+      const items = page.locator('tr[data-task-open="true"]');
 
       // An empty list means one of two very different things: the process is
       // finished, or the previous completion's refetch has not landed yet.
@@ -512,7 +512,7 @@ test.describe('RIP fase 1 (R2.1)', () => {
           break;
         }
         // The engine has a task, so give the list a chance to render it before
-        // forcing anything. ProjectDetail fetches its tasks on mount, and
+        // forcing anything. MijnProjecten fetches its tasks on mount, and
         // navigating away the instant the count reads 0 throws away the request
         // already in flight — then the remount starts another and the next
         // iteration throws that away too. That is a livelock, and it presented
@@ -537,8 +537,8 @@ test.describe('RIP fase 1 (R2.1)', () => {
       }
 
       const item = items.first();
-      const name = (await item.locator('.pb-taken-item-name').innerText()).replace(/\s+/g, ' ');
-      await item.click();
+      const name = (await item.getByRole('button').innerText()).replace(/\s+/g, ' ');
+      await item.getByRole('button').click();
 
       const claim = page.getByRole('button', { name: /Taak claimen/ });
       if (await claim.isVisible().catch(() => false)) await claim.click();
@@ -583,7 +583,7 @@ test.describe('RIP fase 1 (R2.1)', () => {
       // signature task is completed server-side by the ValidSign poller, so
       // the wait there is bounded by VALIDSIGN_POLL_INTERVAL_MS (15s default)
       // plus the refetch, not by anything the browser did.
-      await expect(page.locator('.pb-taken-item', { hasText: name })).toHaveCount(0, {
+      await expect(items.filter({ hasText: name })).toHaveCount(0, {
         timeout: spec!.signature ? 90_000 : 20_000,
       });
 

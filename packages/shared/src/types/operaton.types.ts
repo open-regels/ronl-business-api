@@ -100,6 +100,8 @@ export interface ActivityHistoryItem {
   activityName: string | null;
   /** Operaton activity type, e.g. userTask, serviceTask, exclusiveGateway, startEvent. */
   activityType: string;
+  /** The task of a userTask step, also when it is not this user's to work on. */
+  taskId?: string | null;
   assignee: string | null;
   startTime: string;
   /** null while the step is still running. */

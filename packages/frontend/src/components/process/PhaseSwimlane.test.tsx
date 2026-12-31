@@ -102,6 +102,44 @@ describe('PhaseSwimlane', () => {
     expect(bar?.textContent).toBe('tegelijk');
   });
 
+  it('without the board options, steps are no buttons and nothing is scaled or selected', () => {
+    const { container } = render(<PhaseSwimlane model={MODEL} statusById={{}} />);
+    expect(container.querySelector('button, .pv-selected, [aria-expanded]')).toBeNull();
+    expect(container.querySelector('.pb-swim')).not.toHaveAttribute('style');
+  });
+
+  it('with onSelectNode, a step is a button that opens its details', () => {
+    const onSelectNode = vi.fn();
+    const { container } = render(
+      <PhaseSwimlane
+        model={MODEL}
+        statusById={{}}
+        onSelectNode={onSelectNode}
+        selectedNodeId="t"
+        zoom={0.5}
+      />
+    );
+    const stap = container.querySelector<HTMLElement>('button[data-node-id="t"]')!;
+    expect(stap).toHaveClass('pv-selected');
+    expect(stap).toHaveAttribute('aria-expanded', 'true');
+    stap.click();
+    expect(onSelectNode).toHaveBeenCalledWith(expect.objectContaining({ id: 't' }));
+    expect(container.querySelector('.pb-swim')).toHaveAttribute('style');
+  });
+
+  it('a line to a step not reached stays green, unless the board asks for grey', () => {
+    const lijn = { ...MODEL, edges: MODEL.edges.filter((e) => e.from === 't') };
+    const kleur = (grey: boolean) => {
+      const { container } = render(
+        <PhaseSwimlane model={lijn} statusById={{ t: 'done' }} greyUntakenLines={grey} />
+      );
+      return container.querySelector('svg.pb-swim-svg')!.innerHTML;
+    };
+    expect(lijn.edges.length).toBeGreaterThan(0);
+    expect(kleur(false)).toContain('var(--rba-ok)');
+    expect(kleur(true)).not.toMatch(/stroke="var\(--rba-ok\)"/);
+  });
+
   it('applies status by node id', () => {
     const { container } = render(<PhaseSwimlane model={MODEL} statusById={{ t: 'done' }} />);
     expect(container.querySelector('.pb-swim-node.done')).not.toBeNull();

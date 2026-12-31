@@ -7,7 +7,8 @@
  * Colours are the shared tokens (packages/shared/styles/tokens.css), so they
  * follow the Flevoland tenant's status colours (#374); consumers use them in
  * style props only, where var() works. wachtend has no status token: a data
- * colour.
+ * colour. A running step can be given its own colour with --pv-active, which
+ * the Infra-board's skin does.
  */
 export type StatusKey = 'done' | 'active' | 'wachtend' | 'risk' | 'overdue' | 'action' | 'todo';
 
@@ -16,7 +17,12 @@ export const STATUS: Record<
   { label: string; short: string; color: string; glyph: string }
 > = {
   done: { label: 'Afgerond', short: 'Afgerond', color: 'var(--rba-ok)', glyph: '✓' },
-  active: { label: 'Loopt', short: 'Loopt', color: 'var(--rba-flevoland-blue)', glyph: '●' },
+  active: {
+    label: 'Loopt',
+    short: 'Loopt',
+    color: 'var(--pv-active, var(--rba-flevoland-blue))',
+    glyph: '●',
+  },
   wachtend: { label: 'Wachtend', short: 'Wacht', color: '#7a5af0', glyph: '○' },
   risk: { label: 'Risico', short: 'Risico', color: 'var(--rba-warn)', glyph: '▲' },
   overdue: { label: 'Te laat', short: 'Te laat', color: 'var(--rba-bad)', glyph: '■' },

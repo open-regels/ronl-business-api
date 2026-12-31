@@ -16,6 +16,8 @@ import type {
   ZaakmapSjabloonHuidig,
   ZaakmapStructuur,
   CitizenServiceId,
+  LogRegel,
+  ProjectenPlanning,
 } from '@ronl/shared';
 import type { DocumentLink, InstanceDocumentsData, WorkspaceItem } from './rip-documents.types';
 import { getConfig } from '../config';
@@ -229,6 +231,22 @@ export const businessApi = {
       return response.data;
     },
 
+    /** Sets the action owner's own deadline ('YYYY-MM-DD'), or removes it. */
+    eigenDeadline: async (taskId: string, datum: string | null): Promise<ApiResponse> => {
+      try {
+        const url = `/task/${encodeURIComponent(taskId)}/eigen-deadline`;
+        const response = datum
+          ? await api.put<ApiResponse>(url, { datum })
+          : await api.delete<ApiResponse>(url);
+        return response.data;
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.data) {
+          return error.response.data as ApiResponse;
+        }
+        throw error;
+      }
+    },
+
     complete: async (taskId: string, variables: Record<string, unknown>): Promise<ApiResponse> => {
       const response = await api.post<ApiResponse>(`/task/${taskId}/complete`, { variables });
       return response.data;
@@ -363,6 +381,18 @@ export const businessApi = {
   },
 
   rip: {
+    /** Every project's team, plan and own deadlines. */
+    projecten: async (): Promise<ApiResponse<ProjectenPlanning>> => {
+      const response = await api.get('/rip/projecten');
+      return response.data;
+    },
+
+    /** The log of one project, newest first. */
+    logboek: async (project: string): Promise<ApiResponse<LogRegel[]>> => {
+      const response = await api.get('/rip/logboek', { params: { project } });
+      return response.data;
+    },
+
     phaseActive: async (
       phaseCode: string
     ): Promise<

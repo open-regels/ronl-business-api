@@ -136,7 +136,7 @@ describe('PhaseDetail — header and side panel', () => {
 describe('PhaseDetail — Starten tab, R2.1 fallback', () => {
   // The number and name are asked for at start, so the new project is named
   // everywhere at once. The intake form asks for the same two fields and opens
-  // pre-filled with them, since ProjectDetail passes the task's variables in.
+  // pre-filled with them, since MijnProjecten passes the task's variables in.
   const fillNewProject = async (
     user: ReturnType<typeof userEvent.setup>,
     nr = '24001',

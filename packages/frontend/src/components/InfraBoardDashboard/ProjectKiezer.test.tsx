@@ -1,43 +1,54 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ProjectKiezer from './ProjectKiezer';
-import { getMockPortfolio } from '../../pages/infra-board/infra-board.data';
+import type { BordProject } from '../../pages/infra-board/bord-project';
 
-const mockActive = vi.hoisted(() => vi.fn());
-vi.mock('../../services/infra.api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../services/infra.api')>()),
-  useRipActiveAcrossPhases: mockActive,
-  useRipCompletedAcrossPhases: () => ({ data: null }),
-}));
+const project = (nr: string, instanceId?: string, projectleider = ''): BordProject => ({
+  ref: { nr, ...(instanceId ? { instanceId } : {}) },
+  naam: `Project ${nr}`,
+  pos: { current: 'R2.1', state: 'loopt' },
+  runs: [],
+  sleutel: instanceId ?? null,
+  team: {
+    projectleider: projectleider ? { id: projectleider, naam: projectleider } : null,
+    projectondersteuner: null,
+  },
+  plan: null,
+});
+const live = [project('1', 'pi-1', 'ik'), project('2', 'pi-2', 'ander')];
 
-const live = {
-  id: 'pi-1',
-  businessKey: 'bk-1',
-  startTime: '2026-01-01T00:00:00Z',
-  projectNumber: '99999',
-  projectName: 'Live project',
-  leadRole: 'projectleider',
-  phaseCode: 'R2.1',
-};
-beforeEach(() => mockActive.mockReturnValue({ data: [live] }));
-
-it('offers the live projects and, apart from them, the examples', async () => {
+it('offers my projects, the other live ones and, apart from them, the examples', async () => {
   const onKies = vi.fn();
-  render(<ProjectKiezer onKies={onKies} />);
+  render(
+    <ProjectKiezer live={live} voorbeelden={[project('3')]} gebruikerId="ik" onKies={onKies} />
+  );
   const kiezer = screen.getByRole('combobox', { name: 'Project' });
   expect(kiezer).toHaveDisplayValue('Kies een project');
+  const inGroep = (naam: string) =>
+    within(screen.getByRole('group', { name: naam }))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+  expect(inGroep('Mijn projecten')).toEqual(['1 · Project 1']);
+  expect(inGroep('Overige projecten')).toEqual(['2 · Project 2']);
+  expect(inGroep('Voorbeeldprojecten')).toEqual(['3 · Project 3']);
 
-  await userEvent.selectOptions(kiezer, '99999 Live project');
-  expect(onKies).toHaveBeenLastCalledWith({ nr: '99999', instanceId: 'pi-1' });
-  const voorbeeld = getMockPortfolio()[0];
-  await userEvent.selectOptions(kiezer, `${voorbeeld.nr} ${voorbeeld.naam}`);
-  expect(onKies).toHaveBeenLastCalledWith({ nr: voorbeeld.nr });
+  await userEvent.selectOptions(kiezer, '2 · Project 2');
+  expect(onKies).toHaveBeenLastCalledWith({ nr: '2', instanceId: 'pi-2' });
+  await userEvent.selectOptions(kiezer, '3 · Project 3');
+  expect(onKies).toHaveBeenLastCalledWith({ nr: '3' });
 });
 
 it('shows the number of a linked project the lists do not have', () => {
-  mockActive.mockReturnValue({ data: null });
-  render(<ProjectKiezer project={{ nr: '99999', instanceId: 'pi-1' }} onKies={vi.fn()} />);
+  render(
+    <ProjectKiezer
+      gekozen={{ nr: '99999', instanceId: 'pi-9' }}
+      live={live}
+      voorbeelden={[]}
+      gebruikerId={null}
+      onKies={vi.fn()}
+    />
+  );
   expect(screen.getByRole('combobox', { name: 'Project' })).toHaveDisplayValue('99999');
 });

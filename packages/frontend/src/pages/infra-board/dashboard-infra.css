@@ -332,25 +332,6 @@
 }
 .pbd .pb-back:hover { text-decoration: underline; }
 
-.pbd .pb-proj-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-.pbd .pb-proj-head .pb-eyebrow { display: flex; align-items: center; gap: 10px; }
-.pbd .pb-proj-meta-strip {
-  display: flex; gap: 0; margin: 18px 0 26px;
-  border: 1px solid var(--v2-rule); background: var(--v2-bg);
-}
-.pbd .pb-proj-meta-strip > div {
-  padding: 12px 18px; border-right: 1px solid var(--v2-rule-2); flex: 1;
-}
-.pbd .pb-proj-meta-strip > div:last-child { border-right: none; }
-.pbd .pb-proj-meta-strip dt {
-  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em;
-  color: var(--v2-ink-3); font-weight: 700; margin-bottom: 4px;
-}
-.pbd .pb-proj-meta-strip dd { margin: 0; font-size: 14px; color: var(--v2-ink); font-weight: 600; }
-.pbd .pb-proj-meta-strip dd.mono { font-family: var(--v2-mono); font-size: 13px; font-weight: 500; }
-.pbd .pb-proj-meta-strip dd .sub { display: block; margin-top: 2px; font-family: var(--v2-sans); font-size: 11.5px; color: var(--v2-ink-3); overflow-wrap: anywhere; }
-
-
 /* Phase panel: two columns — step flow + deliverables/meta */
 .pbd .pb-phase-panel {
   display: grid;
@@ -453,7 +434,7 @@
   color: var(--v2-ink-3); margin-left: 8px;
   border: 1px solid var(--v2-rule-2); padding: 1px 5px;
 }
-.pbd .pb-proj-meta-strip dd .rcode { margin-left: 6px; }
+
 
 
 /* ============================================================
@@ -545,40 +526,6 @@
 .pbd .pb-kan-card .ms { font-size: 11px; color: var(--v2-ink-3); margin-top: 8px; }
 .pbd .pb-kan-empty { padding: 16px; text-align: center; color: var(--v2-rule); }
 
-/* ============================================================
-   PROJECT DETAIL — phase title + swimlane + deliverables
-   ============================================================ */
-
-/* Deliverables row (the 4 Projectplan onderdelen) */
-.pbd .pb-deliverables { margin-top: 22px; border: 1px solid var(--v2-rule); background: var(--v2-paper); }
-.pbd .pb-deliverables-head {
-  padding: 11px 16px; border-bottom: 1px solid var(--v2-rule-2);
-  font-family: var(--v2-serif); font-weight: 700; font-size: 15px; letter-spacing: -0.01em;
-}
-.pbd .pb-docrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
-.pbd .pb-doc4 { display: flex; align-items: center; gap: 11px; padding: 14px 16px; border-right: 1px solid var(--v2-rule-2); }
-.pbd .pb-doc4:last-child { border-right: none; }
-.pbd .pb-doc4 .num {
-  width: 26px; height: 26px; flex-shrink: 0; display: grid; place-items: center;
-  font-family: var(--v2-mono); font-weight: 700; font-size: 12px; color: var(--rba-ink-inverse); background: var(--v2-ink-3);
-}
-.pbd .pb-doc4.ok .num { background: var(--pb-green); }
-.pbd .pb-doc4 .info { display: flex; flex-direction: column; }
-.pbd .pb-doc4 .nm { font-size: 12.5px; font-weight: 600; color: var(--v2-ink); line-height: 1.2; }
-.pbd .pb-doc4 .st { font-family: var(--v2-mono); font-size: 10px; margin-top: 2px; }
-.pbd .pb-doc4.ok .st { color: var(--pb-green); }
-.pbd .pb-doc4.na .st { color: var(--v2-ink-3); }
-
-
-/* Open taken — live task work surface inside ProjectDetail */
-.pbd .pb-taken-section { margin-top: 28px; border-top: 2px solid var(--v2-rule); padding-top: 20px; }
-.pbd .pb-taken-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
-.pbd .pb-taken-head h3 { font-size: 13px; font-weight: 700; color: var(--v2-ink); text-transform: uppercase; letter-spacing: .04em; margin: 0; }
-.pbd .pb-taken-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
-.pbd .pb-taken-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--v2-bg); border: 1px solid var(--v2-rule-2); border-radius: 4px; cursor: pointer; text-align: left; transition: border-color .15s, background .15s; }
-.pbd .pb-taken-item:hover { border-color: var(--v2-accent); }
-.pbd .pb-taken-item.active { border-color: var(--v2-accent); background: color-mix(in srgb, var(--rba-flevoland-blue) 8%, white); }
-.pbd .pb-taken-item-name { font-size: 13px; font-weight: 500; color: var(--v2-ink); }
 .pbd .pb-task-panel { background: var(--v2-bg); border: 1px solid var(--v2-rule); border-radius: 6px; padding: 20px 24px; }
 .pbd .pb-task-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
 .pbd .pb-task-name { font-size: 14px; font-weight: 600; color: var(--v2-ink); }

@@ -241,13 +241,15 @@ test.describe('ProcessView', () => {
     const view = page.locator('.pv');
     await expect(view).toBeVisible({ timeout: 30_000 });
 
-    // Tabs agree with the page's own "Open taken" list. Polled: the selected
+    // Tabs agree with the page's own list of open tasks. Polled: the selected
     // phase starts at R2.1 and moves to the project's own once its live phase
     // has loaded, and only then do the instance's tasks meet their nodes.
     await expect
       .poll(
         async () => {
-          const pills = await page.locator('.pb-taken-section .v2-taken-pill').allTextContents();
+          const pills = await page
+            .locator('tr[data-task-open="true"] td:nth-child(3)')
+            .allTextContents();
           const claimed = pills.filter((p) => /Geclaimd/i.test(p)).length > 0;
           const tabs = (await view.locator('.pb-swim-inprogress').count()) > 0;
           return claimed === tabs;
@@ -258,7 +260,7 @@ test.describe('ProcessView', () => {
     await assertProcessViewRules(view);
 
     // Procesgegevens starts folded in the task panel, and opens on click.
-    const row = page.locator('.pb-taken-item').first();
+    const row = page.locator('tr[data-task-open="true"]').getByRole('button').first();
     await expect(row).toBeVisible();
     await row.click();
     const disclosure = page.getByRole('button', { name: /Procesgegevens/ });
@@ -397,7 +399,7 @@ test.describe('ProcessView — controlled marks', () => {
     ).toBeVisible();
 
     // Claim ours through the screen, so its assignee is the logged-in user's own id.
-    await page.locator('.pb-taken-item', { hasText: mineName }).first().click();
+    await page.locator(`tr[data-task-id="${mineTask.id}"]`).getByRole('button').click();
     // Wait for the answer, not for the button to go: it reads "Claimen…" as soon
     // as it is clicked, and reopening before the claim is done reads the old assignee.
     const claimed = page.waitForResponse(
@@ -408,7 +410,7 @@ test.describe('ProcessView — controlled marks', () => {
     expect((await claimed).ok(), 'the claim succeeded').toBe(true);
 
     // Reopen through Mijn taken, not page.reload(): the token lives in memory, so a
-    // full reload logs the test out. ProjectDetail fetches the open tasks again
+    // full reload logs the test out. MijnProjecten fetches the open tasks again
     // when it mounts, so the diagram reads the fresh assignee.
     await openOwnProject();
     await expect(node(mineTask.taskDefinitionKey)).toHaveAttribute('data-mark', 'mine', {

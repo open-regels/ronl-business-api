@@ -815,7 +815,15 @@ describe('getActivityHistory', () => {
     });
   });
 
-  it('reports the three optional fields as null, not undefined, when Operaton omits them', async () => {
+  it('carries the task of a user task', async () => {
+    mockClient.get.mockResolvedValue({
+      data: [{ id: 'a4', activityId: 'T', activityType: 'userTask', taskId: 'task-1' }],
+    });
+
+    expect((await svc.getActivityHistory('pi'))[0].taskId).toBe('task-1');
+  });
+
+  it('reports the optional fields as null, not undefined, when Operaton omits them', async () => {
     mockClient.get.mockResolvedValue({
       data: [
         {
@@ -837,6 +845,7 @@ describe('getActivityHistory', () => {
     expect(entry.processDefinitionKey).toBeNull();
     expect(entry.processDefinitionId).toBeNull();
     expect(entry.calledProcessInstanceId).toBeNull();
+    expect(entry.taskId).toBeNull();
   });
 });
 

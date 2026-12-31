@@ -254,7 +254,7 @@ describe('SigningPanel', () => {
         <div>
           <button onClick={() => setN((x) => x + 1)}>rerender {n}</button>
           {/* A fresh closure every render, on purpose — this is what
-              ProjectDetail's onCompleted={() => onDone(task)} does. */}
+              MijnProjecten's onCompleted={() => onDone(task)} does. */}
           <SigningPanel taskId="t1" spec={spec} onCompleted={() => {}} />
         </div>
       );

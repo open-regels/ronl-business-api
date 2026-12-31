@@ -421,22 +421,22 @@ interface EngineTask {
 }
 
 /**
- * Selects this very task in the project's list. Two open tasks can carry the
- * same name (R3.2 has two "Ontvangen projectraming bestek"), so the id in the
- * opened panel decides, not the name.
+ * Opens this very task in the project's list. Two open tasks can carry the
+ * same name (R3.2 has two "Ontvangen projectraming bestek"), so the row is
+ * found by the task's id, not by its name.
  */
 async function openTask(page: Page, task: EngineTask, projectNumber: string): Promise<void> {
-  const items = page.locator('.pb-taken-item').filter({ has: page.getByText(exactly(task.name)) });
+  const row = page.locator(`tr[data-task-id="${task.id}"]`);
   const openId = page.locator('.pb-task-panel .v2-taken-meta .v2-taken-mono');
 
   const select = async () => {
-    expect(await items.count(), `"${oneLine(task.name)}" is on the board`).toBeGreaterThan(0);
-    for (let i = 0; i < (await items.count()); i++) {
-      if ((await openId.count()) > 0 && (await openId.innerText()) === task.id) return;
-      await items.nth(i).click({ timeout: 5_000 });
-      if ((await openId.count()) > 0 && (await openId.innerText()) === task.id) return;
-    }
-    throw new Error(`the board shows no "${oneLine(task.name)}" with id ${task.id}`);
+    await expect(row, `"${oneLine(task.name)}" is on the board`).toContainText(oneLine(task.name), {
+      timeout: 5_000,
+    });
+    // The same button closes the task again.
+    const button = row.getByRole('button');
+    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+    await expect(openId).toHaveText(task.id, { timeout: 5_000 });
   };
 
   try {

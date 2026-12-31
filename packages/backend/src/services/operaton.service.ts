@@ -605,6 +605,7 @@ export class OperatonService {
         activityId: string;
         activityName: string | null;
         activityType: string;
+        taskId?: string | null;
         assignee: string | null;
         startTime: string;
         endTime: string | null;
@@ -620,6 +621,7 @@ export class OperatonService {
         activityId: a.activityId,
         activityName: a.activityName,
         activityType: a.activityType,
+        taskId: a.taskId ?? null,
         assignee: a.assignee,
         startTime: a.startTime,
         endTime: a.endTime,

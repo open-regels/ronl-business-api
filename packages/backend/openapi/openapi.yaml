@@ -7947,6 +7947,9 @@ components:
         calledProcessInstanceId:
           type: [string, 'null']
           description: For a `callActivity`, the child instance it started; null otherwise.
+        taskId:
+          type: [string, 'null']
+          description: For a `userTask`, the id of its task; null otherwise.
 
     FormSchema:
       type: object

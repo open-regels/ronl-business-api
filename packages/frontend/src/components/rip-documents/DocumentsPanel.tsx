@@ -1,10 +1,16 @@
 /**
- * Project › Documenten: every document one phase instance declares, with its
- * werkwijze, producing task and role, eDOCS number and version, and status;
- * under it, for a phase with a kredietcheck, the Beslispunt strip.
+ * Projectdocumenten: every document a sub-phase of a project declares, or of
+ * all its sub-phases together, with where it is kept, its eDOCS number and
+ * version, and its status; under it, for a sub-phase with a kredietcheck, the
+ * Beslispunt strip.
  */
-import { useInstanceDocuments } from '../../services/infra.api';
-import type { InstanceDocument, KredietCheck } from '../../services/rip-documents.types';
+import { useState } from 'react';
+import { ripPhaseByCode } from '../../pages/infra-board/rip-phases.catalog';
+import { shortCode } from '../../pages/infra-board/phases';
+import { flip, type SortState } from '../../pages/infra-board/sorteer';
+import { useDocumentsOfRuns, useInstanceDocuments } from '../../services/infra.api';
+import type { DocKind, InstanceDocument, KredietCheck } from '../../services/rip-documents.types';
+import { Chips, SortTh } from '../InfraBoardDashboard/bord-ui';
 import {
   euro,
   figureDef,
@@ -13,13 +19,24 @@ import {
   shortDate,
   STATUS,
 } from './model';
-import { KindChip } from './TaskDocuments';
 import './rip-documents.css';
 
+/** A document the process will ask for, before its sub-phase has started. */
+export interface VerwachtDocument {
+  naam: string;
+  kind: DocKind;
+}
+
 interface Props {
-  /** The phase instance; null shows nothing. */
+  /** The run of the chosen sub-phase; null when it has none. */
   instanceId: string | null;
   phaseCode: string;
+  /** Every run of the project, for "Alle deelfasen". */
+  runs: readonly { code: string; instanceId: string }[];
+  /** What the sub-phase will deliver, shown while it has no run. */
+  verwacht: VerwachtDocument[];
+  /** What to say when there is nothing to show. */
+  leeg: string;
   /** Opens the task that produces a missing document, when it is open for this user. */
   onOpenTask?: (taskKey: string) => void;
   /** Task keys that are open for this user, so "Taak openen" is only offered where it works. */
@@ -35,60 +52,80 @@ const roleLabel = (groups: string[]) =>
     .map((g) => g.charAt(0).toUpperCase() + g.slice(1))
     .join(', ');
 
-function DocRow({
-  d,
-  onOpenTask,
-  openTaskKeys,
-}: {
-  d: InstanceDocument;
-  onOpenTask?: (taskKey: string) => void;
-  openTaskKeys?: Set<string>;
-}) {
-  const st = STATUS[d.status];
-  const present = d.checklist?.filter((c) => c.present).length ?? 0;
+const PLAATS: Record<DocKind, string> = {
+  A: 'In de IOU gemaakt',
+  B: 'In eDOCS, gekoppeld',
+  BP: 'In eDOCS, met kerngetallen',
+};
+/** Where it is or, while it is not linked yet, where it has to come from. */
+const plaats = (kind: DocKind, gekoppeld: boolean) =>
+  kind === 'B' && !gekoppeld ? 'In eDOCS, te koppelen' : PLAATS[kind];
+
+type K = 'fase' | 'naam' | 'status';
+interface Rij extends Record<K, string> {
+  id: string;
+  kind: DocKind;
+  /** Absent for a document that is only expected. */
+  d?: InstanceDocument;
+  /** This user can open the task that waits on it. */
+  taakOpen?: boolean;
+}
+
+function edocsText({
+  version,
+  modified,
+  uploadedVia,
+  inWorkspace,
+}: NonNullable<InstanceDocument['edocs']>) {
+  const versie = [version && `versie ${version}`, shortDate(modified)].filter(Boolean).join(' · ');
   return (
-    <tr className={d.status === 'missing' ? 'is-miss' : ''}>
-      <td className="nm">
-        {d.label}
-        {d.format && <span className="fmt">format {d.format}</span>}
-        {d.optional && (
-          <span className="note">
-            {OPTIONAL_CONDITIONS[d.slug]?.note ?? 'Alleen nodig onder voorwaarden'}
-          </span>
+    versie ||
+    (uploadedVia === 'ronl' && inWorkspace === false
+      ? 'geüpload naar eDOCS, niet in de projectmap'
+      : '')
+  );
+}
+
+function DocRow({
+  rij: { fase, naam, status, kind, d, taakOpen },
+  onOpenTask,
+}: {
+  rij: Rij;
+  onOpenTask?: (taskKey: string) => void;
+}) {
+  const present = d?.checklist?.filter((c) => c.present).length ?? 0;
+  return (
+    <tr>
+      <td>{fase}</td>
+      <td>
+        <span className="nm">{naam}</span>
+        {d?.format && <small>format {d.format}</small>}
+        {d?.optional && (
+          <small>{OPTIONAL_CONDITIONS[d.slug]?.note ?? 'Alleen nodig onder voorwaarden'}</small>
+        )}
+        {d && (
+          <small>
+            Taak: {d.taskName}
+            {d.candidateGroups.length > 0 && ` (${roleLabel(d.candidateGroups)})`}
+          </small>
         )}
       </td>
       <td>
-        <KindChip kind={d.kind} />
-      </td>
-      <td className="sm">
-        {d.taskName}
-        <span className="role">{roleLabel(d.candidateGroups)}</span>
-      </td>
-      <td className="mono sm">
-        {d.edocs ? (
-          <>
-            {d.edocs.documentNumber}
-            <span className="role">
-              {[d.edocs.version && `versie ${d.edocs.version}`, shortDate(d.edocs.modified)]
-                .filter(Boolean)
-                .join(' · ') ||
-                (d.edocs.uploadedVia === 'ronl' && d.edocs.inWorkspace === false
-                  ? 'geüpload naar eDOCS, niet in de projectmap'
-                  : '')}
-            </span>
-          </>
-        ) : (
-          <span className="nil">–</span>
+        {plaats(kind, !!d?.edocs)}
+        {d?.edocs && (
+          <small>
+            <span className="ib-num">{d.edocs.documentNumber}</span> {edocsText(d.edocs)}
+          </small>
         )}
       </td>
       <td>
-        <span className={`ripdoc-docst ${st.cls}`}>{st.text}</span>
-        {d.map && d.status === 'linked' && d.checklist && (
-          <span className="ripdoc-foldst">
+        <span className={`ripdoc-docst ${d ? STATUS[d.status].cls : 'nil'}`}>{status}</span>
+        {d?.map && d.status === 'linked' && d.checklist && (
+          <small>
             Map · {present}/{d.checklist.length} verplichte documenten aanwezig
-          </span>
+          </small>
         )}
-        {d.figures && d.status === 'linked' && (
+        {d?.figures && d.status === 'linked' && (
           <dl className="ripdoc-figs">
             {Object.entries(d.figures).map(([k, v]) => {
               const def = figureDef(d.slug, k);
@@ -101,10 +138,8 @@ function DocRow({
             })}
           </dl>
         )}
-      </td>
-      <td className="act">
-        {d.status === 'missing' && onOpenTask && openTaskKeys?.has(d.taskKey) && (
-          <button type="button" className="ripdoc-btn solid" onClick={() => onOpenTask(d.taskKey)}>
+        {taakOpen && d && (
+          <button type="button" className="ib-link" onClick={() => onOpenTask?.(d.taskKey)}>
             Taak openen
           </button>
         )}
@@ -176,11 +211,7 @@ function Beslispunt({
                 <span>Het projectkrediet wordt bij de taak ingevuld.</span>
               )}
               {onOpenTask && openTaskKeys?.has(kc.taskKey) && (
-                <button
-                  type="button"
-                  className="ripdoc-btn solid"
-                  onClick={() => onOpenTask(kc.taskKey)}
-                >
+                <button type="button" className="ib-btn" onClick={() => onOpenTask(kc.taskKey)}>
                   Taak openen
                 </button>
               )}
@@ -192,57 +223,111 @@ function Beslispunt({
   );
 }
 
+const faseNaam = (code: string) => `${code} ${ripPhaseByCode(code)?.name ?? ''}`;
+
 export default function DocumentsPanel({
   instanceId,
   phaseCode,
+  runs,
+  verwacht,
+  leeg,
   onOpenTask,
   openTaskKeys,
   refreshKey = 0,
 }: Props) {
-  const { data, loading, error } = useInstanceDocuments(instanceId, refreshKey);
-  if (!instanceId) return null;
-  if (loading && !data) return <p className="pb-placeholder">Documenten laden…</p>;
-  if (error || !data?.documents) return null;
-  if (data.documents.length === 0 && (data.kredietChecks ?? []).length === 0) return null;
+  const [scope, setScope] = useState<'deel' | 'alle'>('deel');
+  const [sort, setSort] = useState<SortState<K>>({ key: 'fase', asc: true });
+  const deel = useInstanceDocuments(instanceId, refreshKey);
+  const alle = useDocumentsOfRuns(scope === 'alle' ? runs : null, refreshKey);
+  const { loading, error } = scope === 'alle' ? alle : deel;
+
+  const rij = (code: string, d: InstanceDocument): Rij => ({
+    id: `${code}/${d.slug}`,
+    fase: faseNaam(code),
+    naam: d.label,
+    status: STATUS[d.status].text,
+    kind: d.kind,
+    d,
+    taakOpen:
+      code === phaseCode &&
+      d.status === 'missing' &&
+      !!onOpenTask &&
+      !!openTaskKeys?.has(d.taskKey),
+  });
+  const rijen: Rij[] =
+    scope === 'alle'
+      ? (alle.data ?? []).flatMap(({ code, documents }) =>
+          documents
+            .filter((d) => d.status !== 'later' && d.status !== 'not-needed')
+            .map((d) => rij(code, d))
+        )
+      : instanceId
+        ? (deel.data?.documents ?? []).map((d) => rij(phaseCode, d))
+        : verwacht.map(({ naam, kind }) => ({
+            id: naam,
+            fase: faseNaam(phaseCode),
+            naam,
+            status: 'Nog niet gemaakt',
+            kind,
+          }));
+  rijen.sort((a, b) => (sort.asc ? 1 : -1) * a[sort.key].localeCompare(b[sort.key], 'nl'));
+  const on = (k: K) => setSort((s) => flip(s, k));
+  const checks = scope === 'deel' && instanceId ? (deel.data?.kredietChecks ?? []) : [];
 
   return (
-    <div className="ripdoc-panel">
-      <div className="ripdoc-panel-head">
-        <span>Documenten {phaseCode}</span>
-        <span className="legend">
-          <span>
-            <KindChip kind="A" /> in de IOU, document gegenereerd
-          </span>
-          <span>
-            <KindChip kind="B" /> in eDOCS, gekoppeld
-          </span>
-          <span>
-            <KindChip kind="BP" /> in eDOCS, met kerngetallen
-          </span>
-        </span>
+    <section className="ib-panel">
+      <div className="ib-panel-head">
+        <h2>Projectdocumenten</h2>
+        {runs.length > 0 && (
+          <Chips
+            label="Welke documenten"
+            value={scope}
+            onChange={setScope}
+            options={[
+              ['deel', `Deelfase ${shortCode(phaseCode)}`],
+              ['alle', 'Alle deelfasen'],
+            ]}
+          />
+        )}
       </div>
-      <table className="ripdoc-table">
-        <thead>
-          <tr>
-            <th>Document</th>
-            <th>Werkwijze</th>
-            <th>Taak · rol</th>
-            <th>eDOCS</th>
-            <th>Status</th>
-            <th>
-              <span className="sr">Actie</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.documents.map((d) => (
-            <DocRow key={d.slug} d={d} onOpenTask={onOpenTask} openTaskKeys={openTaskKeys} />
-          ))}
-        </tbody>
-      </table>
-      {(data.kredietChecks ?? []).map((kc) => (
+      {rijen.length > 0 ? (
+        <div className="ib-scroll" tabIndex={0} role="region" aria-label="Projectdocumenten">
+          <table className="ib-table ripdoc-table">
+            <thead>
+              <tr>
+                <SortTh k="fase" sort={sort} onSort={on}>
+                  Procesfase
+                </SortTh>
+                <SortTh k="naam" sort={sort} onSort={on}>
+                  Naam
+                </SortTh>
+                <th scope="col">Plaats</th>
+                <SortTh k="status" sort={sort} onSort={on}>
+                  Status
+                </SortTh>
+              </tr>
+            </thead>
+            <tbody>
+              {rijen.map((r) => (
+                <DocRow key={r.id} rij={r} onOpenTask={onOpenTask} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="ib-empty">
+          {loading
+            ? 'Documenten laden…'
+            : error
+              ? 'De documenten konden niet worden opgehaald. Probeer het later opnieuw.'
+              : scope === 'alle'
+                ? 'Dit project heeft nog geen documenten.'
+                : leeg}
+        </p>
+      )}
+      {checks.map((kc) => (
         <Beslispunt key={kc.taskKey} kc={kc} onOpenTask={onOpenTask} openTaskKeys={openTaskKeys} />
       ))}
-    </div>
+    </section>
   );
 }

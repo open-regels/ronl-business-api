@@ -8,8 +8,7 @@ import type { BoardPlek, ProjectRef } from '../../pages/infra-board/board-plek';
 import type { TenantConfig } from '../../services/tenant';
 import MijnDag from './MijnDag';
 import Portfolio from './Portfolio';
-import ProjectDetail from './ProjectDetail';
-import ProjectKiezer from './ProjectKiezer';
+import MijnProjecten from './MijnProjecten';
 import BeheerStart from './BeheerStart';
 import PhaseDetail from './PhaseDetail';
 import ZaakmapSjabloonPagina from './ZaakmapSjabloonPagina';
@@ -85,23 +84,7 @@ export default function InfraSectionRouter({
     );
   }
   if (plek.tab === 'project') {
-    const { project, fase } = plek;
-    return (
-      <>
-        <ProjectKiezer project={project} onKies={openProject} />
-        {project && (
-          <div className="ib-panel ib-bestaand">
-            <ProjectDetail
-              key={project.instanceId ?? project.nr}
-              projectRef={project}
-              phase={fase}
-              onPhase={(code) => onGa({ tab: 'project', project, fase: code })}
-              onBack={() => onGa({ tab: 'overzicht' })}
-            />
-          </div>
-        )}
-      </>
-    );
+    return <MijnProjecten project={plek.project} fase={plek.fase} user={user} onGa={onGa} />;
   }
   if (plek.tab === 'overzicht') {
     return (

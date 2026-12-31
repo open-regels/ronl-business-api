@@ -11,7 +11,7 @@ export interface StepperPhase {
  * The phase stepper shared by the Infra-board (RIP phases) and the caseworker
  * procesweergave (Awb phases). The markup is the Infra-board's `.pb-stepper`
  * unchanged; `variant` only adds a class and an explicit grid, so the default
- * renders exactly what ProjectDetail rendered inline before.
+ * renders exactly what the Infra-board rendered inline before.
  */
 export default function PhaseStepper({
   phases,

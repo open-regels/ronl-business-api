@@ -42,6 +42,10 @@ export default function PhaseSwimlane({
   focusNodeId,
   scrollToNodeId,
   onOpenCall,
+  onSelectNode,
+  selectedNodeId,
+  zoom = 1,
+  greyUntakenLines = false,
 }: {
   model: PhaseSwimlaneModel;
   statusById: Record<string, StatusKey>;
@@ -55,6 +59,14 @@ export default function PhaseSwimlane({
   scrollToNodeId?: string | null;
   /** Adds an "open ↘" button to each call node. */
   onOpenCall?: (node: SwimNode) => void;
+  /** Makes every step a button, to show its details beside the diagram. */
+  onSelectNode?: (node: SwimNode) => void;
+  /** The step whose details are open. */
+  selectedNodeId?: string | null;
+  /** 1 is readable; below 1 is an overview. */
+  zoom?: number;
+  /** Draws a line green only when the step it leads to was reached too, so a branch not taken stays grey. */
+  greyUntakenLines?: boolean;
 }) {
   const { lanes, nodes, edges } = model;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -127,8 +139,11 @@ export default function PhaseSwimlane({
     el.scrollLeft = target ? Math.max(0, cx(target) - el.clientWidth / 2) : 0;
     // cx and nodeById derive from model, which is in the deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollTarget, model]);
-  const edgeColor = (from: string) => (st(from) === 'done' ? 'var(--rba-ok)' : 'var(--rba-idle)');
+  }, [scrollTarget, model, zoom]);
+  const edgeColor = (from: string, to: string) =>
+    st(from) === 'done' && !(greyUntakenLines && st(to) === 'todo')
+      ? 'var(--rba-ok)'
+      : 'var(--rba-idle)';
 
   let backCount = 0;
   const paths = edges
@@ -156,7 +171,7 @@ export default function PhaseSwimlane({
       }
       return {
         d,
-        color: edgeColor(e.from),
+        color: edgeColor(e.from, e.to),
         label: e.label,
         key: i,
         lx: (ax + bx) / 2,
@@ -176,7 +191,7 @@ export default function PhaseSwimlane({
   const emptyAttr = (row: number) => (isEmptyLane(row) ? { 'data-lane-empty': '' } : {});
 
   return (
-    <div className="pb-swim">
+    <div className="pb-swim" style={zoom === 1 ? undefined : { zoom }}>
       <div className="pb-swim-lanes">
         {lanes.map((l, i) => (
           <div
@@ -316,11 +331,22 @@ export default function PhaseSwimlane({
             // Script and rule tasks run without a person: drawn dashed like a service task.
             const kindClass = n.kind === 'script' || n.kind === 'rule' ? 'service' : n.kind;
             const badge = KIND_BADGE[n.kind];
+            // A call node holds its own button, and a button cannot hold another.
+            const openCall = n.kind === 'call' ? onOpenCall : undefined;
+            const select = openCall ? undefined : onSelectNode;
+            const Step = select ? 'button' : 'div';
             return (
-              <div
+              <Step
                 key={n.id}
                 title={n.dmn ? `${n.label} (${n.dmn})` : n.label}
-                className={`pb-swim-node ${st(n.id)} ${kindClass}${mark === 'mine' ? ' pb-swim-node-claimed' : ''}${focus ? ' pv-focus' : ''}${n.docs?.length || n.linkedDocs?.length ? ' has-docs' : ''}`}
+                className={`pb-swim-node ${st(n.id)} ${kindClass}${mark === 'mine' ? ' pb-swim-node-claimed' : ''}${focus ? ' pv-focus' : ''}${n.docs?.length || n.linkedDocs?.length ? ' has-docs' : ''}${selectedNodeId === n.id ? ' pv-selected' : ''}`}
+                {...(select
+                  ? {
+                      type: 'button' as const,
+                      'aria-expanded': selectedNodeId === n.id,
+                      onClick: () => select(n),
+                    }
+                  : {})}
                 data-node-id={n.id}
                 {...(mark ? { 'data-mark': mark } : {})}
                 style={{
@@ -354,12 +380,12 @@ export default function PhaseSwimlane({
                 ) : null}
                 {n.kind === 'service' && <span className="nauto">automatisch</span>}
                 {badge && <span className="cwp-kind">{badge}</span>}
-                {n.kind === 'call' && onOpenCall && (
+                {openCall && (
                   <button
                     type="button"
                     className="cwp-callbtn"
                     aria-label={`open deelproces ${n.label}`}
-                    onClick={() => onOpenCall(n)}
+                    onClick={() => openCall(n)}
                   >
                     open ↘
                   </button>
@@ -372,7 +398,7 @@ export default function PhaseSwimlane({
                     {tab}
                   </span>
                 )}
-              </div>
+              </Step>
             );
           })}
         </div>

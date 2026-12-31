@@ -9,7 +9,13 @@
  * What the address does not know, or no longer exists, is left out.
  */
 import { BOARD_TABS, onderdeelLabel, type BoardTab } from './board.config';
+import { subPhasesOf, MAIN_PHASES } from './phases';
 import { ripPhaseByCode } from './rip-phases.catalog';
+
+/** A sub-phase, or a main phase that has none (Verkenning). */
+const isFase = (code: string) =>
+  !!ripPhaseByCode(code) ||
+  MAIN_PHASES.some((m) => m.code === code && subPhasesOf(m.code).length === 0);
 
 /** A project: a live one by its instance, an example one by its number. */
 export interface ProjectRef {
@@ -41,7 +47,7 @@ export function leesPlek(search: string): BoardPlek {
     const fase = q.get('fase');
     if (nr) {
       plek.project = { nr, ...(instanceId ? { instanceId } : {}) };
-      if (fase && ripPhaseByCode(fase)) plek.fase = fase;
+      if (fase && isFase(fase)) plek.fase = fase;
     }
   }
   if (tab === 'overzicht') plek.weergave = WEERGAVEN.find((w) => w === q.get('weergave'));

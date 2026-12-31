@@ -105,7 +105,7 @@ export function legendEntries(input: {
   const entries: LegendEntry[] = [];
   if (steps.some((n) => status(n.id) === 'done')) entries.push({ key: 'done', label: 'Afgerond' });
   if (steps.some((n) => status(n.id) === 'active')) entries.push({ key: 'active', label: 'Loopt' });
-  // The Infra-board draws mock projects with these statuses (deriveMockStatus).
+  // The Infra-board draws a task past its deadline as overdue (stap-status.ts).
   for (const key of FLAG_STATUSES) {
     if (steps.some((n) => status(n.id) === key)) entries.push({ key, label: STATUS[key].label });
   }
