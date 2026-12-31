@@ -276,6 +276,81 @@
       },
       "outcome": "keep",
       "status": "assessed"
+    },
+    {
+      "name": "vitest",
+      "manifest": "packages/shared",
+      "field": "devDependencies",
+      "added": {
+        "date": "2026-12-31",
+        "pr": 621
+      },
+      "assessed": {
+        "date": "2026-12-31",
+        "version": "4.1.12"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true
+        },
+        "maintainers": {
+          "holds": true
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver and npm provenance. Version 4 is the major the other workspaces run; they move together so the tree keeps one copy."
+        },
+        "footprint": {
+          "holds": false,
+          "why": "Through vite it pulls in esbuild, which has a postinstall, and fsevents is macOS only; nothing that the frontend does not already install. Dev-only: no app that uses the shared package gets it."
+        },
+        "needed": {
+          "holds": true,
+          "why": "It runs the unit tests of the shared planning model, which calculates the Infra-board's deadlines for both the frontend and the backend. The frontend uses it too."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "@vitest/coverage-v8",
+      "manifest": "packages/shared",
+      "field": "devDependencies",
+      "added": {
+        "date": "2026-12-31",
+        "pr": 621
+      },
+      "assessed": {
+        "date": "2026-12-31",
+        "version": "4.1.12"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true
+        },
+        "maintainers": {
+          "holds": true
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Released in step with vitest, always at the same version, with npm provenance."
+        },
+        "footprint": {
+          "holds": true
+        },
+        "needed": {
+          "holds": true,
+          "why": "It measures the branch coverage behind the 80% floor per file, which the shared package has in common with the other workspaces."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
     }
   ]
 }
