@@ -17,6 +17,9 @@ export const BOARD_TABS: { id: BoardTab; label: string }[] = [
 ];
 
 export const ZAAKMAP_SECTION_ID = 'zaakmap-sjabloon';
+export const PLANNING_SECTION_ID = 'standaardplanning';
+/** These have a panel of their own on Beheer's start page; the others are in its list. */
+export const EIGEN_PANEEL: readonly string[] = [ZAAKMAP_SECTION_ID, PLANNING_SECTION_ID];
 
 export interface BeheerOnderdeel {
   id: string;
@@ -25,6 +28,7 @@ export interface BeheerOnderdeel {
 }
 /** Every section of Beheer except the twelve phase pages, which open from Faseladder. */
 export const BEHEER_ONDERDELEN: BeheerOnderdeel[] = [
+  { id: 'logboek', label: 'Logboek', uitleg: 'Wie heeft wat gewijzigd, en waarom' },
   {
     id: 'faseladder',
     label: 'Faseladder',
@@ -34,6 +38,16 @@ export const BEHEER_ONDERDELEN: BeheerOnderdeel[] = [
     id: ZAAKMAP_SECTION_ID,
     label: 'Zaakmap-sjabloon',
     uitleg: 'De mapstructuur die elk nieuw project in eDOCS krijgt',
+  },
+  {
+    id: PLANNING_SECTION_ID,
+    label: 'Standaardplanning',
+    uitleg: 'De stappen en doorlooptijden waarmee elk nieuw project begint',
+  },
+  {
+    id: 'projectteams',
+    label: 'Projectteams',
+    uitleg: 'De projectleider en projectondersteuner van elk lopend project',
   },
   { id: 'archief', label: 'Archief', uitleg: 'Afgeronde taken en zaken' },
   { id: 'project-updates', label: 'Project-updates', uitleg: 'Meldingen per project' },

@@ -5,6 +5,7 @@
  *   ?tab=project&p=24102&instantie=…&fase=R2.3
  *   ?tab=overzicht&weergave=planning
  *   ?tab=beheer&onderdeel=zaakmap-sjabloon
+ *   ?tab=beheer&taak=…
  *
  * What the address does not know, or no longer exists, is left out.
  */
@@ -35,6 +36,8 @@ export interface BoardPlek {
   weergave?: Weergave;
   /** Tab "Beheer"; none is its start page. */
   onderdeel?: string;
+  /** On that start page: the task to manage. */
+  taak?: string;
 }
 
 export function leesPlek(search: string): BoardPlek {
@@ -54,11 +57,20 @@ export function leesPlek(search: string): BoardPlek {
   if (tab === 'beheer') {
     const onderdeel = q.get('onderdeel');
     if (onderdeel && onderdeelLabel(onderdeel)) plek.onderdeel = onderdeel;
+    const taak = q.get('taak');
+    if (taak && !plek.onderdeel) plek.taak = taak;
   }
   return plek;
 }
 
-export function plekNaarSearch({ tab, project, fase, weergave, onderdeel }: BoardPlek): string {
+export function plekNaarSearch({
+  tab,
+  project,
+  fase,
+  weergave,
+  onderdeel,
+  taak,
+}: BoardPlek): string {
   const q = new URLSearchParams({ tab });
   if (tab === 'project' && project) {
     q.set('p', project.nr);
@@ -67,5 +79,6 @@ export function plekNaarSearch({ tab, project, fase, weergave, onderdeel }: Boar
   }
   if (tab === 'overzicht' && weergave) q.set('weergave', weergave);
   if (tab === 'beheer' && onderdeel) q.set('onderdeel', onderdeel);
+  else if (tab === 'beheer' && taak) q.set('taak', taak);
   return `?${q}`;
 }

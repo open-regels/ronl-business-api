@@ -11,7 +11,7 @@ jest.mock('@auth/jwt.middleware', () => ({
 jest.mock('@middleware/tenant.middleware', () => ({
   tenantMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
 }));
-jest.mock('@services/audit.service', () => ({ db: { tx: jest.fn() } }));
+jest.mock('@services/audit.service', () => ({ db: { tx: jest.fn(), any: jest.fn() } }));
 jest.mock('@services/operaton.service', () => ({
   operatonService: { getRipPhaseLists: jest.fn() },
 }));
@@ -27,6 +27,13 @@ jest.mock('@/infra-planning/planning.db', () => ({
   leesProjectPlanning: jest.fn(),
   planningVersies: jest.fn(),
   publiceerPlanning: jest.fn(),
+}));
+const mockPersonen = jest.fn();
+const mockBezoeker = jest.fn();
+jest.mock('@/infra-planning/personen', () => ({
+  ...jest.requireActual('@/infra-planning/personen'),
+  bordPersonen: (...a: unknown[]) => mockPersonen(...a),
+  onthoudBezoeker: (...a: unknown[]) => mockBezoeker(...a),
 }));
 jest.mock('@/infra-planning/logboek', () => ({
   ...jest.requireActual('@/infra-planning/logboek'),
@@ -63,6 +70,7 @@ const versie = {
   createdAt: '2026-12-21T09:00:00.000Z',
 };
 const jan = { id: 'jan', naam: 'Jan' };
+const kan = { ...jan, rollen: ['rip-projectleider'] };
 const leeg = { projectleider: null, projectondersteuner: null };
 const planZonderKopie = { version: 1, ...PLAN_V1 };
 
@@ -133,12 +141,15 @@ describe('reading', () => {
     const project = { sleutel: 'k', projectleider: jan, projectondersteuner: null, plan };
     store.alleProjecten.mockResolvedValue([project]);
     store.eigenDeadlines.mockResolvedValue({ t1: '2026-12-22' });
+    mockPersonen.mockResolvedValue([kan]);
     const res = await request(app).get('/v1/rip/projecten');
     expectToMatchOperation(res, 'get', '/rip/projecten');
+    expect(mockBezoeker).toHaveBeenCalledTimes(1);
     expect(res.body.data).toEqual({
       projecten: [project],
       planZonderKopie,
       eigenDeadlines: { t1: '2026-12-22' },
+      personen: [kan],
     });
   });
 
@@ -240,6 +251,10 @@ describe('publishing', () => {
 describe('the project team', () => {
   const put = (body: object, sleutel = 'k') =>
     request(app).put(`/v1/rip/projecten/${sleutel}/team`).send(body);
+  beforeEach(() => {
+    store.leesProjectPlanning.mockResolvedValue({ sleutel: 'k', ...leeg, plan: planZonderKopie });
+    (db.any as jest.Mock).mockResolvedValue([kan]);
+  });
 
   it.each(['rip-projectleider', 'rip-beheerder', 'infra-planning-beheer'])(
     'is not changed by %s',
@@ -254,7 +269,6 @@ describe('the project team', () => {
 
   it.each(['rip-manager-pb', 'infra-beheerder'])('is changed and logged by %s', async (rol) => {
     als('infra-projectteam', rol);
-    store.leesProjectPlanning.mockResolvedValue({ sleutel: 'k', ...leeg, plan: planZonderKopie });
     const res = await put({ projectleider: jan });
     expect(res.status).toBe(200);
     expectToMatchOperation(res, 'put', TEAM);
@@ -264,6 +278,14 @@ describe('the project team', () => {
       van: null,
       naar: 'projectleider Jan',
     });
+  });
+
+  it('refuses someone the board does not know', async () => {
+    als('infra-projectteam', 'rip-manager-pb');
+    const res = await put({ projectleider: { id: 'x', naam: 'X' } });
+    expect(res.status).toBe(422);
+    expectToMatchOperation(res, 'put', TEAM);
+    expect(store.bewaarTeam).not.toHaveBeenCalled();
   });
 
   it('refuses half a person and an unknown project', async () => {

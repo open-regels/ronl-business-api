@@ -25,6 +25,8 @@ import { OperatonVariable } from '@ronl/shared';
 import { toOperatonVariable } from '@utils/operaton-variables';
 import { mayStart } from '@utils/starter-groups';
 import { leesTeam } from '@/infra-planning/invoer';
+import { projectMetNummer } from '@/infra-planning/live-projecten';
+import { controleerTeam } from '@/infra-planning/personen';
 import { PROJECT_START_KEY, startProject } from '@/infra-planning/project-start';
 
 const router = express.Router();
@@ -73,7 +75,8 @@ router.post(
     }
 
     // Only R2.1 starts a RIP project, so only there does a team mean anything.
-    const team = leesTeam(key === PROJECT_START_KEY ? req.body.team : null);
+    const startsProject = key === PROJECT_START_KEY;
+    const team = leesTeam(startsProject ? req.body.team : null);
     if (!team.ok) {
       return sendProblem(res, req, { status: 400, code: 'INVALID_REQUEST', detail: team.melding });
     }
@@ -160,6 +163,30 @@ router.post(
         });
       }
 
+      // One project per number, and a team of people the board knows. Checked
+      // here, before anything is stored.
+      let projectteam = team.waarde;
+      if (startsProject) {
+        const nummer = String(variables.projectNumber ?? '').trim();
+        const bestaand = await projectMetNummer(req.user.tenantId, nummer, req.body.businessKey);
+        if (bestaand) {
+          return sendProblem(res, req, {
+            status: 409,
+            code: 'PROJECT_BESTAAT_AL',
+            detail: `Project ${nummer} bestaat al: ${bestaand.row.projectName || 'zonder naam'}.`,
+          });
+        }
+        const gecontroleerd = await controleerTeam(req.user.tenantId, team.waarde);
+        if (!gecontroleerd.ok) {
+          return sendProblem(res, req, {
+            status: 422,
+            code: 'PROJECTTEAM_ONGELDIG',
+            detail: gecontroleerd.melding,
+          });
+        }
+        projectteam = gecontroleerd.waarde;
+      }
+
       operatonVariables.municipality = { value: startTenant.municipality, type: 'String' };
       operatonVariables.originTenantId = { value: startTenant.originTenantId, type: 'String' };
 
@@ -192,19 +219,18 @@ router.post(
           callerTenant,
           deployedTenant
         );
-      const processInstance =
-        key === PROJECT_START_KEY
-          ? await startProject(
-              req,
-              {
-                sleutel: businessKey,
-                nummer: String(variables.projectNumber ?? ''),
-                naam: String(variables.projectName ?? ''),
-                team: team.waarde,
-              },
-              start
-            )
-          : await start();
+      const processInstance = startsProject
+        ? await startProject(
+            req,
+            {
+              sleutel: businessKey,
+              nummer: String(variables.projectNumber ?? ''),
+              naam: String(variables.projectName ?? ''),
+              team: projectteam,
+            },
+            start
+          )
+        : await start();
 
       // Audit log
       auditLog(req, `process.start.${key}`, 'success', {

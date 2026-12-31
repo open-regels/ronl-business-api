@@ -15,7 +15,9 @@ import {
   useLogboek,
   useOpenTasks,
   usePhaseModels,
+  useOverzettenNaar,
   usePlanning,
+  usePlanVersies,
   usePhaseSwimlane,
   useRipActiveAcrossPhases,
   useRipCompletedAcrossPhases,
@@ -24,7 +26,7 @@ import {
 } from './infra.api';
 
 const mockBusinessApi = vi.hoisted(() => ({
-  task: { list: vi.fn(), history: vi.fn() },
+  task: { list: vi.fn(), history: vi.fn(), overzettenNaar: vi.fn() },
   rip: {
     phaseActive: vi.fn(),
     phaseCompleted: vi.fn(),
@@ -37,6 +39,7 @@ const mockBusinessApi = vi.hoisted(() => ({
     phasesActive: vi.fn(),
     projecten: vi.fn(),
     logboek: vi.fn(),
+    planVersies: vi.fn(),
     phasesCompleted: vi.fn().mockResolvedValue({ success: true, data: [] }),
   },
   process: { activityHistory: vi.fn() },
@@ -838,4 +841,34 @@ describe('usePhaseSwimlane', () => {
       expect(mockBusinessApi.rip.phaseModel).toHaveBeenCalledWith('R2.2');
     });
   });
+});
+
+it('usePlanVersies reads every version of the standard plan', async () => {
+  mockBusinessApi.rip.planVersies.mockResolvedValue({ success: true, data: [{ versie: 1 }] });
+  const { result } = renderHook(() => usePlanVersies());
+  await waitFor(() => expect(result.current.data).toEqual([{ versie: 1 }]));
+});
+
+it('useOverzettenNaar never gives the names of another task', async () => {
+  const jan = { id: 'jan', naam: 'Jan' };
+  mockBusinessApi.task.overzettenNaar.mockImplementation(async (taskId: string) => ({
+    success: true,
+    data: { taskId, assignee: null, personen: taskId === 'a' ? [jan] : [] },
+  }));
+  const gezien: unknown[] = [];
+  const { result, rerender } = renderHook(
+    ({ id }: { id: string | null }) => {
+      const uit = useOverzettenNaar(id);
+      gezien.push([id, uit.data]);
+      return uit;
+    },
+    { initialProps: { id: null as string | null } }
+  );
+  expect(result.current.data).toBeNull();
+  rerender({ id: 'a' });
+  await waitFor(() => expect(result.current.data).toEqual([jan]));
+  rerender({ id: 'b' });
+  await waitFor(() => expect(result.current.data).toEqual([]));
+  expect(gezien).not.toContainEqual(['b', [jan]]);
+  expect(mockBusinessApi.task.overzettenNaar).toHaveBeenCalledTimes(2);
 });

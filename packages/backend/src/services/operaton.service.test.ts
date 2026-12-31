@@ -1099,6 +1099,12 @@ describe('completeTask / claimTask', () => {
     await svc.claimTask('t1', 'user-9');
     expect(mockClient.post).toHaveBeenCalledWith('/task/t1/claim', { userId: 'user-9' });
   });
+
+  it('setTaskAssignee posts the userId to /assignee', async () => {
+    mockClient.post.mockResolvedValue({});
+    await svc.setTaskAssignee('t1', 'user-9');
+    expect(mockClient.post).toHaveBeenCalledWith('/task/t1/assignee', { userId: 'user-9' });
+  });
 });
 
 describe('evaluateDecision', () => {

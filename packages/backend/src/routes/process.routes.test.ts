@@ -1288,6 +1288,15 @@ describe('the access check does not read every variable', () => {
   });
 });
 
+const mockBestaand = jest.fn();
+const mockTeam = jest.fn();
+jest.mock('@/infra-planning/live-projecten', () => ({
+  projectMetNummer: (...a: unknown[]) => mockBestaand(...a),
+}));
+jest.mock('@/infra-planning/personen', () => ({
+  controleerTeam: (...a: unknown[]) => mockTeam(...a),
+}));
+
 describe('starting a RIP project', () => {
   const jan = { id: 'u-2', naam: 'Jan' };
   const start = (key: string, team: unknown) =>
@@ -1298,6 +1307,8 @@ describe('starting a RIP project', () => {
 
   beforeEach(() => {
     svc.startProcess.mockResolvedValue({ id: 'pi-1', businessKey: 'k' });
+    mockBestaand.mockReset().mockResolvedValue(undefined);
+    mockTeam.mockReset().mockImplementation(async (_t, waarde) => ({ ok: true, waarde }));
     mockStartProject.mockReset();
     mockStartProject.mockImplementation((_req, _project, doe: () => unknown) => doe());
   });
@@ -1313,6 +1324,25 @@ describe('starting a RIP project', () => {
       naam: 'Weg',
       team: { projectleider: jan, projectondersteuner: null },
     });
+  });
+
+  it.each(['Weg', ''])('refuses a number that exists already (%p)', async (projectName) => {
+    mockBestaand.mockResolvedValue({ row: { projectName } });
+    const res = await start('RipR21Process', null);
+    expect(res.status).toBe(409);
+    expectToMatchOperation(res, 'post', '/process/{key}/start');
+    expect(res.body.code).toBe('PROJECT_BESTAAT_AL');
+    expect(svc.startProcess).not.toHaveBeenCalled();
+    // Only R2.1 starts a project; later sub-phases carry its number.
+    expect((await start('RipR22Process', null)).status).toBe(201);
+  });
+
+  it('refuses a team of people the board does not know', async () => {
+    mockTeam.mockResolvedValue({ ok: false, melding: 'Kies iemand' });
+    const res = await start('RipR21Process', { projectleider: jan });
+    expect(res.status).toBe(422);
+    expectToMatchOperation(res, 'post', '/process/{key}/start');
+    expect(mockStartProject).not.toHaveBeenCalled();
   });
 
   it('stores one without a number, a name or a team too', async () => {

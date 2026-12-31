@@ -48,7 +48,12 @@ describe('initPlanningDb', () => {
   it('creates the tables and seeds version 1, never overwriting it', async () => {
     await initPlanningDb();
     const [create, seed] = m.none.mock.calls;
-    for (const tabel of ['rip_planning_versies', 'rip_project', 'rip_eigen_deadline'])
+    for (const tabel of [
+      'rip_planning_versies',
+      'rip_project',
+      'rip_eigen_deadline',
+      'rip_bordgebruiker',
+    ])
       expect(create[0]).toContain(`CREATE TABLE IF NOT EXISTS ${tabel}`);
     expect(seed[0]).toContain('DO NOTHING');
     expect(seed[1]).toEqual(['flevoland', JSON.stringify(PLAN_V1)]);

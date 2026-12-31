@@ -25,6 +25,7 @@ import {
   useRipPhaseReadiness,
 } from '../../services/infra.api';
 import { businessApi } from '../../services/api';
+import { startProject } from './start-project';
 import { useZaakmapStart } from './useZaakmapStart';
 import ZaakmapStartBlok from './ZaakmapStartBlok';
 import {
@@ -275,29 +276,16 @@ export default function PhaseDetail({ phaseCode, onBack }: Props) {
   async function handleFallbackStart() {
     setSubmitting(true);
     setFallbackError(null);
-    try {
-      const projectNumber = newProjectNumber.trim();
-      const vastgelegd = await zaakmap.legVast(projectNumber);
-      if ('fout' in vastgelegd) {
-        setFallbackError({ cause: vastgelegd.fout });
-        return;
-      }
-      const res = await businessApi.process.start(phase!.processDefinitionKey, {
-        projectNumber,
-        projectName: newProjectName.trim(),
-        // The choice only; the structure stays with the project's record.
-        ...(vastgelegd.keuze ? { zaakmapKeuze: vastgelegd.keuze } : {}),
-      });
-      if (res.success) {
-        setFallbackStarted(true);
-        reloadWip();
-      } else {
-        setFallbackError({ cause: res.error?.details, instance: res.error?.instance });
-      }
-    } catch {
-      setFallbackError({});
-    } finally {
-      setSubmitting(false);
+    const uit = await startProject(zaakmap, {
+      nummer: newProjectNumber.trim(),
+      naam: newProjectName.trim(),
+    });
+    setSubmitting(false);
+    if ('fout' in uit) {
+      setFallbackError({ cause: uit.fout });
+    } else {
+      setFallbackStarted(true);
+      reloadWip();
     }
   }
 

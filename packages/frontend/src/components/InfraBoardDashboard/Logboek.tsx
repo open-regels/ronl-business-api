@@ -8,6 +8,8 @@ const ACTIE: Record<LogActie, string> = {
   'planning-gepubliceerd': 'Planning gepubliceerd',
   'taak-geclaimd': 'Taak geclaimd',
   'taak-afgehandeld': 'Taak afgehandeld',
+  'taak-overgezet': 'Taak overgezet',
+  'taak-ondertekening': 'Ter ondertekening verstuurd',
   'eigen-deadline': 'Eigen deadline',
 };
 const ROL: Record<NonNullable<LogRol>, string> = {
@@ -22,10 +24,13 @@ const ROL: Record<NonNullable<LogRol>, string> = {
 export default function Logboek({
   regels,
   namen,
+  metProject = false,
 }: {
   regels: LogRegel[];
   /** Names by user id: a line can hold an id where the name was not known. */
   namen: ReadonlyMap<string, string>;
+  /** Shows which project a line is about. */
+  metProject?: boolean;
 }) {
   if (!regels.length) return <p className="ib-empty">Er is nog niets gewijzigd.</p>;
   const waarde = (v: string | null) => {
@@ -40,6 +45,7 @@ export default function Logboek({
           <tr>
             <th scope="col">Wanneer</th>
             <th scope="col">Wie</th>
+            {metProject && <th scope="col">Project</th>}
             <th scope="col">Wijziging</th>
             <th scope="col">Van en naar</th>
             <th scope="col">Reden</th>
@@ -55,6 +61,17 @@ export default function Logboek({
                 {r.door.naam}
                 <small>{r.rol ? ROL[r.rol] : 'Actiehouder'}</small>
               </td>
+              {metProject && (
+                <td>
+                  {r.project ? (
+                    <>
+                      <span className="ib-num">{r.project.nummer}</span> {r.project.naam}
+                    </>
+                  ) : (
+                    '–'
+                  )}
+                </td>
+              )}
               <td>
                 {ACTIE[r.actie]}: {opEenRegel(r.onderwerp)}
                 {r.mislukt && <small className="late">Niet gelukt, er is niets gewijzigd</small>}

@@ -30,11 +30,16 @@ jest.mock('@services/operaton.service', () => ({
     getSwimlaneModelOfDefinition: jest.fn(),
     claimTask: jest.fn(),
     completeTask: jest.fn(),
+    setTaskAssignee: jest.fn(),
   },
 }));
 jest.mock('@services/edocs.service', () => ({ edocsService: {} }));
 jest.mock('@services/rip-documents/rip-documents.service', () => ({
   checkTaskCompletion: jest.fn(async () => ({ missing: [], variables: {} })),
+}));
+const mockPersonen = jest.fn();
+jest.mock('@/infra-planning/personen', () => ({
+  bordPersonen: (...a: unknown[]) => mockPersonen(...a),
 }));
 jest.mock('@/infra-planning/planning.db', () => ({
   leesProjectPlanning: jest.fn(),
@@ -112,6 +117,12 @@ beforeEach(() => {
   });
   svc.claimTask.mockResolvedValue(undefined);
   svc.completeTask.mockResolvedValue(undefined);
+  svc.setTaskAssignee.mockReset().mockResolvedValue(undefined);
+  mockPersonen.mockResolvedValue([
+    { id: 'els', naam: 'Els', rollen: ['rip-ontwerper'] },
+    { id: 'piet', naam: 'Piet', rollen: ['rip-ontwerper'] },
+    { id: 'kim', naam: 'Kim', rollen: ['rip-projectleider'] },
+  ]);
   planning.mockResolvedValue({
     sleutel: 'k',
     projectleider: { id: 'jan', naam: 'Jan' },
@@ -204,6 +215,107 @@ it('claims a RIP task with a log line', async () => {
   expect(mockInsert.mock.calls[0][1]).toMatchObject({
     resourceId: 'pi-1',
     details: { naar: 'Naam piet', project: { nummer: '24102' } },
+  });
+});
+
+describe('putting a task on another name', () => {
+  const URL = '/v1/task/t1/assignee';
+  const OP = '/task/{id}/assignee';
+  const post = (deel: object = {}) =>
+    request(app)
+      .post(URL)
+      .send({ assignee: 'piet', reden: 'Els is met verlof', ...deel });
+
+  it.each([
+    ['the action owner', 'els', 'rip-ontwerper', 403],
+    ['the projectleider', 'jan', 'rip-projectleider', 200],
+    ['the projectondersteuner', 'ria', 'rip-projectondersteuner', 200],
+    ['the projectleider of another project', 'kim', 'rip-projectleider', 403],
+    ['the manager projectbeheersing', 'x', 'rip-manager-pb', 200],
+    ['the administrator', 'x', 'infra-beheerder', 200],
+    ["the road's manager", 'x', 'rip-beheerder', 403],
+  ])('by %s', async (_wie, id, rol, status) => {
+    als(id, rol);
+    const res = await post();
+    expect(res.status).toBe(status);
+    expectToMatchOperation(res, 'post', OP);
+    const lijst = await request(app).get(URL);
+    expect(lijst.status).toBe(status);
+    expectToMatchOperation(lijst, 'get', OP);
+    if (status === 200) expect(svc.setTaskAssignee).toHaveBeenCalledWith('t1', 'piet');
+    else expect(svc.setTaskAssignee).not.toHaveBeenCalled();
+  });
+
+  it('offers the people whose role the task accepts', async () => {
+    als('jan', 'rip-projectleider');
+    expect((await request(app).get(URL)).body.data).toEqual({
+      taskId: 't1',
+      assignee: 'els',
+      personen: [
+        { id: 'els', naam: 'Els' },
+        { id: 'piet', naam: 'Piet' },
+      ],
+    });
+  });
+
+  it('logs from whom, to whom and why', async () => {
+    als('jan', 'rip-projectleider');
+    await post();
+    expect(mockInsert.mock.calls[0][1]).toMatchObject({
+      action: 'rip.taak-overgezet',
+      details: { van: 'Els', naar: 'Piet', reden: 'Els is met verlof', rol: 'projectleider' },
+    });
+    svc.getTask.mockResolvedValue({ ...task, assignee: 'onbekend' });
+    await post();
+    svc.getTask.mockResolvedValue({ ...task, assignee: undefined });
+    await post();
+    expect(mockInsert.mock.calls.slice(1).map((c) => c[1].details.van)).toEqual(['onbekend', null]);
+  });
+
+  it.each(['kim', 'niemand', 'els'])('refuses %s: no role, not known, or has it', async (wie) => {
+    als('jan', 'rip-projectleider');
+    const res = await post({ assignee: wie });
+    expect(res.status).toBe(422);
+    expectToMatchOperation(res, 'post', OP);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it.each([{ reden: ' ok ' }, { reden: 5 }, { reden: 'x'.repeat(501) }, { assignee: null }])(
+    'needs a person and a reason, not %j',
+    async (deel) => {
+      als('jan', 'rip-projectleider');
+      const res = await post(deel);
+      expect(res.status).toBe(400);
+      expectToMatchOperation(res, 'post', OP);
+    }
+  );
+
+  it('changes nothing without a log line, and says when the engine refused', async () => {
+    als('jan', 'rip-projectleider');
+    mockInsert.mockRejectedValueOnce(new Error('db down'));
+    expect((await post()).status).toBe(500);
+    expect(svc.setTaskAssignee).not.toHaveBeenCalled();
+    svc.setTaskAssignee.mockRejectedValueOnce(new Error('engine'));
+    const res = await post();
+    expect(res.status).toBe(500);
+    expectToMatchOperation(res, 'post', OP);
+    expect((db.none as jest.Mock).mock.calls[0][1]).toEqual([7, 'engine']);
+  });
+
+  it('refuses another organisation, any other process and a task that is gone', async () => {
+    als('x', 'rip-manager-pb');
+    svc.getAccessVariables.mockResolvedValueOnce({ municipality: 'utrecht' });
+    expect((await post()).body.code).toBe('TENANT_MISMATCH');
+    svc.getTask.mockResolvedValueOnce({ ...task, processDefinitionId: 'HrProcess:1:x' });
+    expect((await post()).status).toBe(403);
+    svc.getTask.mockRejectedValue(
+      Object.assign(new Error('x'), { isAxiosError: true, response: { status: 404 } })
+    );
+    const weg = await post();
+    expect(weg.status).toBe(404);
+    expectToMatchOperation(weg, 'post', OP);
+    svc.getTask.mockRejectedValue('stuk');
+    expect((await request(app).get(URL)).status).toBe(500);
   });
 });
 

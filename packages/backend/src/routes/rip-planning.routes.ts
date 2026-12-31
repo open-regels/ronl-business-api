@@ -5,22 +5,15 @@
  */
 import express from 'express';
 import type { Request, RequestHandler, Response } from 'express';
-import {
-  buildProjects,
-  canEditStandardPlan,
-  managesAll,
-  RIP_PHASE_KEYS,
-  RIP_ROLE,
-  type LiveProject,
-} from '@ronl/shared';
+import { canEditStandardPlan, managesAll, RIP_ROLE } from '@ronl/shared';
 import { jwtMiddleware } from '@auth/jwt.middleware';
 import { metRol } from '@auth/realm-role';
 import { tenantMiddleware } from '@middleware/tenant.middleware';
 import { db } from '@services/audit.service';
-import { operatonService } from '@services/operaton.service';
 import { createLogger } from '@utils/logger';
 import { sendProblem } from '@utils/problem';
 import { leesPlanInhoud, leesTeam } from '@/infra-planning/invoer';
+import { liveProjecten } from '@/infra-planning/live-projecten';
 import {
   boardUser,
   leesLogboek,
@@ -29,6 +22,7 @@ import {
   schrijfRegel,
   teamIds,
 } from '@/infra-planning/logboek';
+import { bordPersonen, controleerTeam, onthoudBezoeker } from '@/infra-planning/personen';
 import {
   alleProjecten,
   bewaarTeam,
@@ -74,21 +68,6 @@ const ongeldig = (req: Request, res: Response, detail: string) =>
   sendProblem(res, req, { status: 400, code: 'INVALID_REQUEST', detail });
 const verboden = (req: Request, res: Response, detail: string) =>
   sendProblem(res, req, { status: 403, code: 'FORBIDDEN', detail });
-
-/** Every project the engine knows, with its position on the ladder. */
-async function liveProjecten(tenantId: string): Promise<LiveProject[]> {
-  const codes = new Map(RIP_PHASE_KEYS.map((p) => [p.processDefinitionKey as string, p.code]));
-  const lijst = async (state: 'active' | 'completed') => {
-    const rijen = await operatonService.getRipPhaseLists([...codes.keys()], tenantId, state);
-    return rijen.map((r) => ({
-      ...r,
-      endTime: r.endTime ?? '',
-      phaseCode: codes.get(r.processDefinitionKey) ?? '',
-    }));
-  };
-  const [active, completed] = await Promise.all([lijst('active'), lijst('completed')]);
-  return buildProjects(active, completed);
-}
 
 /** GET /v1/rip/standaardplanning: the current version. */
 router.get(
@@ -208,18 +187,28 @@ router.post(
   })
 );
 
-/** GET /v1/rip/projecten: what the board needs to calculate deadlines and permissions. */
+/**
+ * GET /v1/rip/projecten: what the board needs to calculate deadlines and
+ * permissions. Every tab reads it, so this is also where a visitor is noted.
+ */
 router.get(
   '/projecten',
   boardOnly,
-  handler(async (_req, res, tenantId) => {
-    const [projecten, deadlines] = await Promise.all([
+  handler(async (req, res, tenantId) => {
+    await onthoudBezoeker(req);
+    const [projecten, deadlines, personen] = await Promise.all([
       alleProjecten(tenantId),
       eigenDeadlines(tenantId),
+      bordPersonen(tenantId),
     ]);
     res.json({
       success: true,
-      data: { projecten, planZonderKopie: PLAN_ZONDER_KOPIE, eigenDeadlines: deadlines },
+      data: {
+        projecten,
+        planZonderKopie: PLAN_ZONDER_KOPIE,
+        eigenDeadlines: deadlines,
+        personen,
+      },
     });
   })
 );
@@ -248,19 +237,31 @@ router.put(
         detail: 'Dit project bestaat niet.',
       });
     }
+    const nieuw = await controleerTeam(
+      tenantId,
+      team.waarde,
+      await leesProjectPlanning(tenantId, sleutel)
+    );
+    if (!nieuw.ok) {
+      return sendProblem(res, req, {
+        status: 422,
+        code: 'PROJECTTEAM_ONGELDIG',
+        detail: nieuw.melding,
+      });
+    }
     await db.tx(async (t) => {
       const oud = await leesProjectPlanning(tenantId, sleutel, t);
-      await bewaarTeam(t, tenantId, sleutel, team.waarde);
+      await bewaarTeam(t, tenantId, sleutel, nieuw.waarde);
       await schrijfRegel(t, req, {
         actie: 'team-gewijzigd',
         project: { sleutel, nummer: live.row.projectNumber, naam: live.row.projectName },
         onderwerp: 'Projectteam',
         rol: rolIn(user, teamIds(oud)),
         van: teamTekst(oud),
-        naar: teamTekst(team.waarde),
+        naar: teamTekst(nieuw.waarde),
       });
     });
-    res.json({ success: true, data: { sleutel, ...team.waarde } });
+    res.json({ success: true, data: { sleutel, ...nieuw.waarde } });
   })
 );
 

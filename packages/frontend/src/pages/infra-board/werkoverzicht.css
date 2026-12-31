@@ -287,6 +287,55 @@
 .ib .ib-plan .seg .over, .ib .ib-planlegend .over { background: repeating-linear-gradient(135deg, var(--rba-infra-late) 0 5px, var(--rba-infra-late-bg) 5px 8px); }
 .ib .ib-plan .seg .over { position: absolute; right: 0; top: 0; bottom: 0; }
 
+/* ── Beheer ── */
+.ib .ib-manage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ib .ib-manage > .wide { grid-column: 1 / -1; order: 1; }
+.ib .ib-manage .ib-panel { margin: 0; }
+.ib .ib-manage .ib-hint { margin: 0 0 13px; }
+.ib .ib-stack { display: grid; gap: 14px; align-content: start; }
+.ib .ib-manage .ib-field, .ib .ib-publish .ib-field { display: block; margin: 0 0 13px; border: 0; padding: 0; }
+.ib .ib-field select { min-height: 40px; max-width: 100%; border: 1px solid var(--rba-infra-ctl); border-radius: 6px; background: var(--rba-infra-paper); color: var(--rba-infra-ink); padding: 0 10px; font-size: 15px; }
+.ib .ib-manage .ib-field select, .ib .ib-manage .ib-field input, .ib .ib-publish .ib-field > select, .ib .ib-publish .ib-field > input, .ib .ib-teams .ib-field select { width: 100%; }
+.ib .ib-field legend { font-weight: 600; font-size: 14px; margin-bottom: 4px; padding: 0; }
+.ib .ib-radio { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.ib .ib-radio input { width: 17px; min-height: 17px; height: 17px; flex-shrink: 0; accent-color: var(--rba-infra-blue); margin: 0; }
+.ib .ib-manage form + .ib-ok, .ib .ib-manage form + .ib-err { margin: 14px 0 0; }
+.ib .ib-meer { margin-top: 14px; }
+
+/* ── Standard plan ── */
+.ib .ib-plan-title { margin-bottom: 14px; }
+.ib .ib-plan-title h2 { font-size: 21px; margin: 0 0 6px; }
+.ib .ib-warn { margin-top: 14px; padding: 11px 14px; border-radius: 6px; background: var(--rba-infra-late-bg); }
+.ib .ib-warn p { margin: 3px 0 0; max-width: 95ch; }
+.ib .ib-soft { color: var(--rba-infra-ink-3); }
+.ib .ib-tight { color: var(--rba-infra-late); font-weight: 600; }
+.ib .ib-table > tbody > tr > th[scope='row'] { padding: 11px 12px; border-bottom: 1px solid var(--rba-infra-line); vertical-align: top; font-weight: 400; }
+.ib .ib-table > tbody > .group > th { background: var(--rba-infra-blue-50); font-weight: 600; padding: 8px 12px; }
+.ib .ib-table > tbody > .group > th span { float: right; font-weight: 400; color: var(--rba-infra-ink-2); }
+.ib .ib-table > tbody > tr.changed > * { background: var(--rba-infra-soon-bg); }
+.ib .ib-table > tbody > tr.changed .ib-soft { color: var(--rba-infra-ink-2); }
+.ib .ib-stdplan > tbody > tr:last-child > * { border-bottom: 1px solid var(--rba-infra-line); }
+.ib .ib-stdplan > tbody > tr > th[scope='row'] { min-width: 250px; }
+.ib .ib-stdplan.edit > tbody > tr > th[scope='row'] { width: 38%; min-width: 320px; }
+.ib .ib-stdplan small { display: block; font-size: 13px; color: var(--rba-infra-ink-3); }
+.ib .ib-stdplan .step { display: flex; gap: 10px; }
+.ib .ib-stdplan .step > span:last-child { flex: 1; }
+.ib .ib-stdplan .nr { font-weight: 600; }
+.ib .ib-stdplan .tl { position: relative; width: 26%; min-width: 200px; padding-inline: 0; }
+.ib .ib-stdplan thead .tl { padding-left: 4px; }
+.ib .ib-stdplan .bar { position: absolute; top: 13px; height: 16px; min-width: 3px; border-radius: 2px; background: var(--rba-infra-blue); }
+.ib .ib-stdplan th input { width: 100%; }
+.ib .ib-stdplan th input + input { margin-top: 4px; }
+.ib .ib-stdplan .lag { display: block; margin-top: 4px; font-size: 13px; }
+.ib .ib-stdplan .lag input { width: 56px; }
+.ib .dur { display: inline-flex; align-items: center; gap: 6px; }
+.ib .dur input { width: 70px; }
+.ib .ib-table input, .ib .ib-table select { min-height: 34px; max-width: 100%; padding: 0 8px; border: 1px solid var(--rba-infra-ctl); border-radius: 6px; background: var(--rba-infra-paper); color: var(--rba-infra-ink); font-size: 14.5px; }
+.ib .ib-leads { display: flex; flex-wrap: wrap; gap: 8px 40px; }
+.ib .ib-taskrules { margin: 16px 0 12px; }
+.ib .ib-changes { margin: 0 0 16px; padding-left: 20px; }
+.ib .ib-publish { max-width: 640px; }
+
 @media (max-width: 1000px) {
   .ib .ib-head { flex-wrap: wrap; }
   .ib .ib-title { flex-basis: calc(100% - 200px); }
@@ -314,5 +363,5 @@
   .ib .ib-search kbd { display: none; }
   .ib .ib-tabs { overflow-x: auto; }
   .ib .ib-tabs button { white-space: nowrap; }
-  .ib .ib-more { grid-template-columns: minmax(0, 1fr); }
+  .ib .ib-more, .ib .ib-manage { grid-template-columns: minmax(0, 1fr); }
 }

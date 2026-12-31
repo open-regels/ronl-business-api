@@ -5,6 +5,7 @@
  *                         current plan is the highest one
  *   rip_project           a project's team and its own copy of the plan
  *   rip_eigen_deadline    the deadline someone set for a task themselves
+ *   rip_bordgebruiker     who has opened the board (see personen.ts)
  *
  * In the audit log's database, so a change and its log line share a
  * transaction. Tables are created at start-up, like the zaakmap ones.
@@ -67,6 +68,15 @@ export async function initPlanningDb(): Promise<void> {
         updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY (tenant_id, task_id)
       );
+
+      CREATE TABLE IF NOT EXISTS rip_bordgebruiker (
+        tenant_id   TEXT NOT NULL,
+        id          TEXT NOT NULL,
+        naam        TEXT NOT NULL,
+        rollen      JSONB NOT NULL,
+        gezien_op   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (tenant_id, id)
+      );
     `);
     await db.none(
       `INSERT INTO rip_planning_versies
@@ -80,6 +90,7 @@ export async function initPlanningDb(): Promise<void> {
       `CREATE INDEX IF NOT EXISTS idx_audit_logs_rip_logboek
          ON audit_logs (tenant_id, id) WHERE resource_type = 'rip-logboek'`
     );
+    await db.none(`DELETE FROM rip_bordgebruiker WHERE gezien_op < NOW() - INTERVAL '1 year'`);
     logger.info('Infra planning tables ready');
   } catch (err) {
     logger.warn('Infra planning DB init failed', {

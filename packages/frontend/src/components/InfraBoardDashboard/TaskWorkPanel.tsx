@@ -11,11 +11,14 @@ export default function TaskWorkPanel({
   task,
   onDone,
   onClaimed,
+  zonderClaim = false,
 }: {
   task: Task;
   onDone: (completed: Task) => void;
   /** After a successful claim: the parent refreshes the open tasks, so the list and the diagram show the new assignee. */
   onClaimed: () => void;
+  /** Whoever manages the task finishes it without putting it on their own name. */
+  zonderClaim?: boolean;
 }) {
   const [claiming, setClaiming] = useState(false);
   const [isClaimed, setIsClaimed] = useState(!!task.assignee);
@@ -94,7 +97,7 @@ export default function TaskWorkPanel({
 
       <section className="v2-taken-section">
         <h3>Acties</h3>
-        {!isClaimed ? (
+        {!isClaimed && !zonderClaim ? (
           <button type="button" className="v2-btn" onClick={claim} disabled={claiming}>
             {claiming ? 'Claimen…' : 'Taak claimen'}
           </button>

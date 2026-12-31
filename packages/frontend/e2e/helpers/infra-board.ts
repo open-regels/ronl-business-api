@@ -9,9 +9,12 @@ export async function openInfraTab(page: Page, tab: InfraTab): Promise<void> {
   await infraTabs(page).filter({ hasText: tab }).click();
 }
 
-/** A section's button on Beheer's start page, by its exact name. */
+/** A section's button on Beheer's start page: in the list, or in a panel of its own. */
 export const beheerItem = (page: Page, label: string): Locator =>
-  page.locator('.ib-more').getByRole('button', { name: label, exact: true });
+  page
+    .locator('.ib-manage')
+    .getByRole('button', { name: label, exact: true })
+    .or(page.locator('.ib-manage').getByRole('button', { name: `${label} openen`, exact: true }));
 
 /** Opens a section of Beheer, from anywhere on the board. */
 export async function openBeheer(page: Page, label: string): Promise<void> {

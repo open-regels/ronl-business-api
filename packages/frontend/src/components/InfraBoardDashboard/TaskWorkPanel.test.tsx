@@ -104,3 +104,12 @@ it('marks a deadline the engine holds only when it has passed', () => {
   expect(voorbij).toHaveClass('v2-taken-overdue');
   expect(straks).not.toHaveClass('v2-taken-overdue');
 });
+
+it('whoever manages the task gets its form without claiming it', async () => {
+  const t = { id: 't1', name: 'Taak A', created: '2026-01-01T09:00:00Z' } as Task;
+  render(<TaskWorkPanel task={t} onDone={onDone} onClaimed={onClaimed} zonderClaim />);
+  expect(screen.queryByRole('button', { name: 'Taak claimen' })).not.toBeInTheDocument();
+  await klik('formulier-klaar');
+  expect(onDone).toHaveBeenCalledWith(t);
+  expect(task.claim).not.toHaveBeenCalled();
+});

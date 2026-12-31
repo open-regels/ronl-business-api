@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { leesPlek, plekNaarSearch, type BoardPlek } from './board-plek';
 
-const VRAAG =
-  'Je hebt wijzigingen in het zaakmap-sjabloon die nog niet zijn opgeslagen. Toch weggaan? Dan vervallen ze.';
+const VRAAG = 'Je hebt wijzigingen die nog niet zijn opgeslagen. Toch weggaan? Dan vervallen ze.';
 
 /**
  * The place on the board, from the address, and the way to another one. While

@@ -49,17 +49,32 @@ const eigenaarschap = (taak: RipTaak, candidateGroups: string[]) => ({
   candidateGroups,
 });
 
-/** The action owner and whoever may manage the task. */
-export const magPlannen = (req: Request, taak: RipTaak): boolean =>
-  isTaskOwner(boardUser(req), eigenaarschap(taak, [])) ||
+/** Projectleider and projectondersteuner of the project, and the managers of every project. */
+export const magBeheren = (req: Request, taak: RipTaak): boolean =>
   canManageTasks(boardUser(req), teamIds(taak.planning));
 
+/** The same for a project known by its key only, as the document routes have it. */
+export const beheertProject = async (req: Request, sleutel: string): Promise<boolean> =>
+  canManageTasks(
+    boardUser(req),
+    teamIds(await leesProjectPlanning(req.user?.tenantId ?? '', sleutel))
+  );
+
+/** The action owner and whoever may manage the task. */
+export const magPlannen = (req: Request, taak: RipTaak): boolean =>
+  isTaskOwner(boardUser(req), eigenaarschap(taak, [])) || magBeheren(req, taak);
+
 /** Answers 403, audited, when the caller may not finish the task. Returns whether it did. */
-export async function weigerAfronden(req: Request, res: Response, taak: RipTaak): Promise<boolean> {
+export async function weigerAfronden(
+  req: Request,
+  res: Response,
+  taak: RipTaak,
+  action = 'task.complete'
+): Promise<boolean> {
   const { groups } = await operatonService.getTaskCandidates(taak.task.id);
   if (canFinishTask(boardUser(req), eigenaarschap(taak, groups), teamIds(taak.planning)))
     return false;
-  weiger(req, res, taak.task, 'task.complete');
+  weiger(req, res, taak.task, action);
   return true;
 }
 
@@ -89,7 +104,7 @@ export async function berekendeDeadline(taak: RipTaak): Promise<Date | null> {
 export const taakRegel = (
   req: Request,
   taak: RipTaak,
-  regel: Pick<NieuweRegel, 'actie' | 'van' | 'naar'>
+  regel: Pick<NieuweRegel, 'actie' | 'van' | 'naar' | 'reden'>
 ): NieuweRegel => ({
   project: taak.project,
   onderwerp: taak.task.name,

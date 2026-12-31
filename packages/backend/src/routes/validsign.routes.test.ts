@@ -11,6 +11,7 @@ import type { Request, Response, NextFunction } from 'express';
 
 jest.mock('@utils/config', () => ({
   config: {
+    audit: { includeIp: false },
     validsign: {
       callbackSecret: 'secret',
       senderEmail: 'sender@flevoland.nl',
@@ -44,6 +45,7 @@ jest.mock('@auth/jwt.middleware', () => ({
     req.user = {
       userId: 'u1',
       tenantId: 'flevoland',
+      roles: ((req.headers['x-test-roles'] as string | undefined) ?? '').split(',').filter(Boolean),
       email: (req.headers['x-test-email'] as string | undefined) ?? 'signer@flevoland.nl',
       ...(claims === 'full' ? { givenName: 'Jan' } : {}),
       ...(claims === 'nameless' ? {} : { familyName: 'van der Berg' }),
@@ -65,7 +67,18 @@ jest.mock('@services/operaton.service', () => ({
     getTaskCandidates: jest.fn(),
     getHistoricTaskVariables: jest.fn(),
     setProcessVariables: jest.fn(),
+    getRipInstanceHead: jest.fn(),
   },
+}));
+
+const mockInsert = jest.fn();
+jest.mock('@services/audit.service', () => ({
+  db: { none: jest.fn() },
+  insertAuditLog: (...a: unknown[]) => mockInsert(...a),
+}));
+const mockProject = jest.fn();
+jest.mock('@/infra-planning/planning.db', () => ({
+  leesProjectPlanning: (...a: unknown[]) => mockProject(...a),
 }));
 
 jest.mock('@middleware/audit.middleware', () => ({ auditLog: jest.fn() }));
@@ -1432,6 +1445,65 @@ describe('POST /v1/validsign/task/:taskId/package, further cases', () => {
     expect(res.body.code).toBe('NOT_CANDIDATE');
     expect(mockValidsign.createPackage).not.toHaveBeenCalled();
     expect(operatonService.setProcessVariables).not.toHaveBeenCalled();
+  });
+
+  describe('on a RIP task', () => {
+    const pakket = (roles: string) =>
+      request(app)
+        .post('/v1/validsign/task/task-1/package')
+        .set(authHeader)
+        .set('x-test-roles', roles);
+    beforeEach(() => {
+      specStubs();
+      (operatonService.getTask as jest.Mock).mockResolvedValue({
+        id: 'task-1',
+        name: 'Accorderen',
+        assignee: 'els',
+        processInstanceId: 'pi-1',
+        taskDefinitionKey: 'Task_Akkoord',
+        processDefinitionId: 'RipR21Process:3:x',
+      });
+      (operatonService.getRipInstanceHead as jest.Mock).mockResolvedValue({
+        processDefinitionId: 'RipR21Process:3:x',
+        businessKey: 'k',
+        startTime: '2026-12-14T09:00:00Z',
+        projectNumber: '24102',
+        projectName: 'Weg',
+      });
+      mockGetTaskCandidates.mockResolvedValue({ groups: ['rip-ao'], users: [] });
+      mockProject.mockResolvedValue({ projectleider: null, projectondersteuner: null });
+      mockInsert.mockReset().mockResolvedValue(7);
+    });
+
+    it('lets a manager sign for someone else, with a log line first', async () => {
+      const res = await pakket('rip-manager-pb');
+      expect(res.status).toBe(200);
+      expect(mockInsert.mock.calls[0][1]).toMatchObject({
+        action: 'rip.taak-ondertekening',
+        details: { van: 'els', rol: 'managerProjectbeheersing' },
+      });
+      mockInsert.mockRejectedValue(new Error('db down'));
+      mockValidsign.createPackage.mockClear();
+      expect((await pakket('rip-manager-pb')).status).toBe(500);
+      expect(mockValidsign.createPackage).not.toHaveBeenCalled();
+    });
+
+    it('refuses a colleague of the same role, as finishing it does', async () => {
+      const res = await pakket('rip-ao');
+      expect(res.status).toBe(403);
+      expectToMatchOperation(res, 'post', '/validsign/task/{taskId}/package');
+      expect(mockValidsign.createPackage).not.toHaveBeenCalled();
+    });
+
+    it('logs nothing for the action owner, and an unclaimed task as nobody’s', async () => {
+      const taak = await operatonService.getTask('task-1');
+      (operatonService.getTask as jest.Mock).mockResolvedValue({ ...taak, assignee: 'u1' });
+      expect((await pakket('')).status).toBe(200);
+      expect(mockInsert).not.toHaveBeenCalled();
+      (operatonService.getTask as jest.Mock).mockResolvedValue({ ...taak, assignee: undefined });
+      expect((await pakket('rip-ao')).status).toBe(200);
+      expect(mockInsert.mock.calls[0][1].details.van).toBeNull();
+    });
   });
 
   it('falls back to the signer as sender when no sender email is configured', async () => {

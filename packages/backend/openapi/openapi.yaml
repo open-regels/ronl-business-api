@@ -1321,7 +1321,17 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '409':
-          $ref: '#/components/responses/AmbiguousDeployment'
+          description: |
+            - `AMBIGUOUS_DEPLOYMENT`: the key is deployed under several tenants
+              (see AmbiguousDeployment).
+            - `PROJECT_BESTAAT_AL`: `RipR21Process` with the number of an
+              existing RIP project.
+          $ref: '#/components/responses/Error'
+        '422':
+          description: |
+            `PROJECTTEAM_ONGELDIG`: `team` names someone who has not opened the
+            Infra-board with the role that goes with the place.
+          $ref: '#/components/responses/Error'
         '500':
           description: |
             Operaton refused the start (`PROCESS_START_FAILED`). Two extension
@@ -2201,6 +2211,106 @@ paths:
           $ref: '#/components/responses/TaskRefused'
         '500':
           description: '`TASK_CLAIM_FAILED`.'
+          $ref: '#/components/responses/Error'
+
+  /task/{id}/assignee:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      operationId: getTaskAssignee
+      tags: [Task]
+      summary: Who has a RIP task, and who it can go to
+      description: |
+        For whoever manages the project's tasks. `personen` are the people who
+        have opened the Infra-board and hold a role the task accepts.
+      responses:
+        '200':
+          description: The assignee and the people the task can go to.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, const: true }
+                  data:
+                    type: object
+                    required: [taskId, assignee, personen]
+                    properties:
+                      taskId: { type: string }
+                      assignee: { type: [string, 'null'] }
+                      personen:
+                        type: array
+                        items: { $ref: '#/components/schemas/Persoon' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TaskRefused'
+        '404':
+          description: '`TASK_NOT_FOUND`.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`TASK_ASSIGNEE_FAILED`.'
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: setTaskAssignee
+      tags: [Task]
+      summary: Put a RIP task on another name
+      description: |
+        For the project's projectleider and projectondersteuner, the manager
+        projectbeheersing and the administrator of the Infra-board. The
+        deadline does not change. Logged, with the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignee, reden]
+              properties:
+                assignee: { type: string, description: Keycloak user id. }
+                reden: { type: string, minLength: 4, maxLength: 500 }
+      responses:
+        '200':
+          description: The task is on the new name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, const: true }
+                  data:
+                    type: object
+                    required: [taskId, assignee]
+                    properties:
+                      taskId: { type: string }
+                      assignee: { type: [string, 'null'] }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          description: '`INVALID_REQUEST` or `MALFORMED_BODY`.'
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TaskRefused'
+        '404':
+          description: '`TASK_NOT_FOUND`.'
+          $ref: '#/components/responses/Error'
+        '422':
+          description: |
+            `ACTIEHOUDER_ONGELDIG`: the task is on that name already, or the person
+            has no role for it or has never opened the Infra-board.
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`TASK_ASSIGNEE_FAILED`.'
           $ref: '#/components/responses/Error'
 
   /task/{id}/eigen-deadline:
@@ -6319,6 +6429,11 @@ paths:
         '404':
           description: '`PROJECT_ONBEKEND`.'
           $ref: '#/components/responses/Error'
+        '422':
+          description: |
+            `PROJECTTEAM_ONGELDIG`: someone who has not opened the Infra-board
+            with the role that goes with the place.
+          $ref: '#/components/responses/Error'
         '500':
           description: '`PLANNING_FAILED`: nothing was changed.'
           $ref: '#/components/responses/Error'
@@ -8686,7 +8801,7 @@ components:
 
     ProjectenPlanning:
       type: object
-      required: [projecten, planZonderKopie, eigenDeadlines]
+      required: [projecten, planZonderKopie, eigenDeadlines, personen]
       properties:
         projecten:
           type: array
@@ -8703,6 +8818,18 @@ components:
           type: object
           description: By task id.
           additionalProperties: { type: string, format: date }
+        personen:
+          type: array
+          description: |
+            Who has opened the Infra-board in the past year, by name, with the
+            RIP and board roles they had then: who can be chosen for a team.
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Persoon'
+              - type: object
+                required: [rollen]
+                properties:
+                  rollen: { type: array, items: { type: string } }
 
     LogRegel:
       type: object
@@ -8732,6 +8859,8 @@ components:
             - planning-gepubliceerd
             - taak-geclaimd
             - taak-afgehandeld
+            - taak-overgezet
+            - taak-ondertekening
             - eigen-deadline
         onderwerp: { type: string }
         van: { type: [string, 'null'] }

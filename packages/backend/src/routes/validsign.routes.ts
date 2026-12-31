@@ -50,6 +50,8 @@ import { jwtMiddleware } from '@auth/jwt.middleware';
 import { denyTenant, tenantAllows } from '@auth/tenant-access';
 import { refuseNonCandidate } from '@auth/task-access';
 import { tenantMiddleware } from '@middleware/tenant.middleware';
+import { metLogregel } from '@/infra-planning/logboek';
+import { ripTaak, taakRegel, weigerAfronden } from '@/infra-planning/rip-taak';
 import { config } from '@utils/config';
 import { formatDutchDateTime } from '@utils/dutch-datetime';
 import { createLogger } from '@utils/logger';
@@ -813,7 +815,10 @@ router.post('/task/:taskId/package', async (req, res) => {
       return denyTenant(req, res, { taskId, taskTenant: variables['municipality'] });
     }
     // Signing completes the task, so it asks what completing asks.
-    if (await refuseNonCandidate(req, res, user, task, 'validsign.package')) return;
+    const rip = await ripTaak(task, user.tenantId);
+    if (rip) {
+      if (await weigerAfronden(req, res, rip, 'validsign.package')) return;
+    } else if (await refuseNonCandidate(req, res, user, task, 'validsign.package')) return;
     const spec = await operatonService.getTaskSignatureSpec(
       task.processInstanceId,
       task.taskDefinitionKey
@@ -863,7 +868,7 @@ router.post('/task/:taskId/package', async (req, res) => {
     const rendered = renderTemplate(spec.template, variables);
     const pdf = await toPdf(rendered);
 
-    const { packageId, roleId } = await validsignService.createPackage({
+    const pakket: Parameters<typeof validsignService.createPackage>[0] = {
       name: spec.template.name,
       senderEmail: config.validsign.senderEmail || user.email,
       signer: {
@@ -879,8 +884,22 @@ router.post('/task/:taskId/package', async (req, res) => {
       // origin (config.corsOrigin) is the only sane source for a URL a
       // signer's browser must be able to reach on the public internet.
       handOverUrl: deriveBoardHandOverUrl(),
-    });
-    await validsignService.sendPackage(packageId);
+    };
+    const verstuur = async () => {
+      const gemaakt = await validsignService.createPackage(pakket);
+      await validsignService.sendPackage(gemaakt.packageId);
+      return gemaakt;
+    };
+    // Signing finishes the task later, without this person: what they do for
+    // someone else goes in the log now.
+    const { packageId, roleId } =
+      rip && task.assignee !== user.userId
+        ? await metLogregel(
+            req,
+            taakRegel(req, rip, { actie: 'taak-ondertekening', van: task.assignee ?? null }),
+            verstuur
+          )
+        : await verstuur();
 
     const processVariables: Record<string, OperatonVariable> = {
       validsignPackageId: { value: packageId, type: 'String' },

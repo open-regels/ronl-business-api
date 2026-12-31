@@ -2,6 +2,7 @@ import type { KeycloakUser } from '@ronl/shared';
 import {
   phaseCodeFromSectionId,
   phaseSectionId,
+  PLANNING_SECTION_ID,
   ZAAKMAP_SECTION_ID,
 } from '../../pages/infra-board/board.config';
 import type { BoardPlek } from '../../pages/infra-board/board-plek';
@@ -9,7 +10,10 @@ import type { TenantConfig } from '../../services/tenant';
 import MijnTaken from './MijnTaken';
 import Projectenoverzicht from './Projectenoverzicht';
 import MijnProjecten from './MijnProjecten';
-import BeheerStart from './BeheerStart';
+import Beheer from './Beheer';
+import LogboekPagina from './LogboekPagina';
+import Projectteams from './Projectteams';
+import Standaardplanning from './Standaardplanning';
 import PhaseDetail from './PhaseDetail';
 import ZaakmapSjabloonPagina from './ZaakmapSjabloonPagina';
 import { getMockUpdates } from '../../pages/infra-board/infra-board.data';
@@ -86,8 +90,14 @@ export default function InfraSectionRouter({
   }
 
   const { onderdeel } = plek;
-  if (!onderdeel) return <BeheerStart onOpen={openOnderdeel} />;
+  if (!onderdeel) return <Beheer taak={plek.taak} onGa={onGa} />;
   const phaseCode = phaseCodeFromSectionId(onderdeel);
+
+  const eigen = {
+    logboek: <LogboekPagina user={user} />,
+    projectteams: <Projectteams />,
+    [PLANNING_SECTION_ID]: <Standaardplanning onUnsavedChange={onUnsavedChange} />,
+  }[onderdeel];
 
   // The existing sections, unchanged.
   const inhoud = () => {
@@ -123,7 +133,7 @@ export default function InfraSectionRouter({
       <button type="button" className="ib-link" onClick={() => openOnderdeel()}>
         Terug naar Beheer
       </button>
-      <div className="ib-panel ib-bestaand">{inhoud()}</div>
+      {eigen ?? <div className="ib-panel ib-bestaand">{inhoud()}</div>}
     </>
   );
 }

@@ -1760,6 +1760,12 @@ export class OperatonService {
     }
   }
 
+  /** Put a task on someone's name, also when it is on somebody else's. */
+  async setTaskAssignee(taskId: string, userId: string): Promise<void> {
+    await this.client.post(`/task/${engineSegment(taskId)}/assignee`, { userId });
+    logger.info('Task assigned', { taskId, userId });
+  }
+
   /**
    * Evaluate a DMN decision
    */

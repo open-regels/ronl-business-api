@@ -26,6 +26,8 @@ export interface TaakActies {
   onVoltooid: (task: Task) => void;
   onGeclaimd: () => void;
   onDeadline: () => void;
+  /** Opens Beheer with this task chosen. */
+  onBeheer: (taskId: string) => void;
 }
 
 export default function TaskTable({
@@ -188,6 +190,15 @@ export default function TaskTable({
                           )}
                         </div>
                         <div className="ib-detail-act">
+                          {beheert && !t.klaarOp && (
+                            <button
+                              type="button"
+                              className="ib-btn quiet"
+                              onClick={() => acties.onBeheer(t.id)}
+                            >
+                              Taak beheren
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="ib-btn quiet"

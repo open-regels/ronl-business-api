@@ -9,6 +9,16 @@ import { getMockUpdates } from '../../pages/infra-board/infra-board.data';
 import { INFRA_PROCESS_KEYS } from '../../services/infra.api';
 
 vi.mock('./MijnTaken', () => ({ default: () => <div>mijn-taken</div> }));
+const mockBeheer = vi.hoisted(() => vi.fn());
+vi.mock('./Beheer', () => ({
+  default: (props: never) => {
+    mockBeheer(props);
+    return <div>beheer-start</div>;
+  },
+}));
+vi.mock('./LogboekPagina', () => ({ default: () => <div>logboek</div> }));
+vi.mock('./Projectteams', () => ({ default: () => <div>projectteams</div> }));
+vi.mock('./Standaardplanning', () => ({ default: () => <div>standaardplanning</div> }));
 vi.mock('./Projectenoverzicht', () => ({ default: () => <div>projectenoverzicht</div> }));
 
 const mockMijnProjecten = vi.hoisted(() => vi.fn());
@@ -83,11 +93,18 @@ describe('InfraSectionRouter', () => {
     expect(onGa).toHaveBeenCalledWith(plek);
   });
 
-  it('Beheer starts on the list of its sections, and each of them opens', async () => {
-    const onGa = toon({ tab: 'beheer' });
+  it('Beheer starts on its start page, with the task it was opened for', () => {
+    const onGa = toon({ tab: 'beheer', taak: 't1' });
+    expect(screen.getByText('beheer-start')).toBeInTheDocument();
+    expect(mockBeheer).toHaveBeenCalledWith({ taak: 't1', onGa });
+  });
+
+  it('every section shows something of its own', () => {
     for (const o of BEHEER_ONDERDELEN) {
-      await userEvent.click(screen.getByRole('button', { name: o.label }));
-      expect(onGa).toHaveBeenLastCalledWith({ tab: 'beheer', onderdeel: o.id });
+      toon({ tab: 'beheer', onderdeel: o.id });
+      expect(document.body).not.toHaveTextContent(/^Terug naar Beheer$/);
+      if (o.id !== 'profiel') expect(screen.queryByText('profiel')).not.toBeInTheDocument();
+      cleanup();
     }
   });
 
@@ -95,6 +112,9 @@ describe('InfraSectionRouter', () => {
     ['profiel', 'profiel'],
     ['rollen', 'rollen'],
     ['faseladder', 'faseladder'],
+    ['logboek', 'logboek'],
+    ['projectteams', 'projectteams'],
+    ['standaardplanning', 'standaardplanning'],
     ['zaakmap-sjabloon', 'zaakmap-sjabloon'],
     ['iou-gebruiksscenario', 'iou-gebruiksscenario'],
     ['iou-feedback', 'iou-feedback'],

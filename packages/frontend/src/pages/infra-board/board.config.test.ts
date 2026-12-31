@@ -10,7 +10,7 @@ import { leesPlek, plekNaarSearch, type BoardPlek } from './board-plek';
 import { RIP_PHASES } from './rip-phases.catalog';
 
 describe('the sections of Beheer', () => {
-  it('keeps every section the board had before the werkoverzicht', () => {
+  it('has every section the board had before the werkoverzicht, and the new ones', () => {
     expect(BEHEER_ONDERDELEN.map((o) => o.id).sort()).toEqual([
       'archief',
       'faseladder',
@@ -19,9 +19,12 @@ describe('the sections of Beheer', () => {
       'iou-archief',
       'iou-feedback',
       'iou-gebruiksscenario',
+      'logboek',
       'profiel',
       'project-updates',
+      'projectteams',
       'rollen',
+      'standaardplanning',
       'zaakmap-sjabloon',
     ]);
   });
@@ -45,6 +48,7 @@ describe('the place in the address', () => {
     { tab: 'overzicht', weergave: 'planning' },
     { tab: 'beheer', onderdeel: 'faseladder' },
     { tab: 'beheer', onderdeel: 'fase-r5-3' },
+    { tab: 'beheer', taak: 'a1-b2' },
   ])('comes back as it went in: %o', (plek) => {
     expect(leesPlek(plekNaarSearch(plek))).toEqual(plek);
   });

@@ -247,6 +247,26 @@ describe('linkDocument', () => {
     expect(result?.link.linkedBy).toBe('u-assigned');
   });
 
+  it.each([true, false])('asks whether someone else manages the project: %p', async (beheert) => {
+    svc.getOpenTasksOfInstance.mockResolvedValue([
+      { id: 't-1', taskDefinitionKey: 'Task_UitvoerenPSU', name: 'PSU', assignee: 'u-assigned' },
+    ]);
+    const e = edocs();
+    e.listContents.mockResolvedValue([item()]);
+    const beheertProject = jest.fn(async () => beheert);
+    const link = linkDocument(
+      'pi',
+      'rip-psu-presentatie',
+      '3500501',
+      { userId: 'manager', roles: ['rip-manager-pb'], beheertProject },
+      e,
+      allow
+    );
+    if (beheert) expect((await link)?.link.linkedBy).toBe('manager');
+    else await expect(link).rejects.toMatchObject({ code: 'NOT_CANDIDATE' });
+    expect(beheertProject).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['an undeclared slug', 'rip-onbekend', PL, 404, 'UNKNOWN_DOCUMENT'],
     [

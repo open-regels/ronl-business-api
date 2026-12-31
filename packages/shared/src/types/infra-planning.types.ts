@@ -25,6 +25,12 @@ export interface Persoon {
   naam: string;
 }
 
+/** Someone who has opened the Infra-board, with the roles they had then. */
+export interface BordPersoon extends Persoon {
+  /** Only the roles of RIP projects and the board. */
+  rollen: string[];
+}
+
 export interface Projectteam {
   projectleider: Persoon | null;
   projectondersteuner: Persoon | null;
@@ -42,6 +48,8 @@ export interface ProjectenPlanning {
   planZonderKopie: PlanCopy;
   /** By task id, 'YYYY-MM-DD'. The earlier of this and the calculated deadline counts. */
   eigenDeadlines: Record<string, string>;
+  /** Everyone who has opened the board in the past year, by name: who can be chosen for a team. */
+  personen: BordPersoon[];
 }
 
 export type LogActie =
@@ -50,6 +58,8 @@ export type LogActie =
   | 'planning-gepubliceerd'
   | 'taak-geclaimd'
   | 'taak-afgehandeld'
+  | 'taak-overgezet'
+  | 'taak-ondertekening'
   | 'eigen-deadline';
 
 /** The role someone acted in; null for the action owner. */

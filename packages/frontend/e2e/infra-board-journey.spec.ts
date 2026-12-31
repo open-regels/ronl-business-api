@@ -108,15 +108,15 @@ test.describe('Infra board', () => {
     await expect(page.getByRole('combobox', { name: 'Project' })).toBeVisible();
 
     await openInfraTab(page, 'Beheer');
-    await expect(page.getByRole('heading', { name: 'Beheer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Beheer', exact: true })).toBeVisible();
 
     // Returning must re-render Mijn taken rather than leave Beheer's panel up.
     await openInfraTab(page, 'Mijn taken');
     await expect(page.getByRole('heading', { name: 'Mijn taken' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Beheer' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Beheer', exact: true })).toHaveCount(0);
 
     await page.goBack();
-    await expect(page.getByRole('heading', { name: 'Beheer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Beheer', exact: true })).toBeVisible();
     await expect(page).toHaveURL(/tab=beheer/);
   });
 
@@ -206,7 +206,7 @@ test.describe('Infra board', () => {
     expect(labels.length).toBeGreaterThan(0);
     for (const label of labels) {
       await openBeheer(page, label.trim());
-      await expect(page.locator('main .ib-bestaand')).not.toHaveText('');
+      await expect(page.locator('main .ib-panel').first()).not.toHaveText('');
     }
     await openBeheer(page, 'Faseladder');
     for (const code of PHASE_CODES) {

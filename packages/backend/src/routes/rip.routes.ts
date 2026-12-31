@@ -11,6 +11,7 @@ import {
   RipDocumentError,
   uploadDocument,
 } from '@services/rip-documents/rip-documents.service';
+import { beheertProject } from '@/infra-planning/rip-taak';
 import { auditLog } from '@middleware/audit.middleware';
 import { config } from '@utils/config';
 import { createLogger } from '@utils/logger';
@@ -429,6 +430,7 @@ function sendDocumentError(req: Request, res: Response, error: unknown, fallback
 const callerOf = (req: Request) => ({
   userId: req.user?.userId ?? '',
   roles: req.user?.roles ?? [],
+  beheertProject: (sleutel: string) => beheertProject(req, sleutel),
 });
 
 /** Answers 403 TENANT_MISMATCH on `res` when the instance is not the caller's. */
@@ -472,7 +474,7 @@ router.get(
  * POST /v1/rip/instances/:instanceId/documents/:slug/link   { documentId }
  * Link a document (or, for a map, a folder) from the projectmap to a linked
  * document the instance's open task declares, for a caller in its candidate
- * groups.
+ * groups or one who manages the project's tasks.
  */
 router.post(
   '/instances/:instanceId/documents/:slug/link',

@@ -14,9 +14,11 @@ import type {
   ActivityHistoryItem,
   HistoricTask,
   LogRegel,
+  Persoon,
   RipOpenTask,
   PhaseSwimlaneModel,
   ProjectenPlanning,
+  StandaardplanningVersie,
 } from '@ronl/shared';
 import { RIP_PHASES } from '../pages/infra-board/rip-phases.catalog';
 import type { InstanceDocument, InstanceDocumentsData } from './rip-documents.types';
@@ -496,6 +498,22 @@ export const usePhaseModels = (codes: readonly string[]) =>
 
 /** Every project's team, plan and own deadlines: what deadlines and permissions follow from. */
 export const usePlanning = () => useAsync<ProjectenPlanning>(() => businessApi.rip.projecten(), []);
+
+/** Every version of the standard plan, newest first. */
+export const usePlanVersies = () =>
+  useAsync<StandaardplanningVersie[]>(() => businessApi.rip.planVersies(), []);
+
+/** Who a task can go to. Never the answer for another task; null skips the request. */
+export const useOverzettenNaar = (taskId: string | null) => {
+  const state = useAsync<{ taskId: string; personen: Persoon[] }>(
+    () =>
+      taskId
+        ? businessApi.task.overzettenNaar(taskId)
+        : Promise.resolve({ success: true, data: { taskId: '', personen: [] } }),
+    [taskId]
+  );
+  return { ...state, data: state.data?.taskId === taskId ? state.data!.personen : null };
+};
 
 /** The log of one project; null (an example project) has none. */
 export const useLogboek = (sleutel: string | null) =>

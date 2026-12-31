@@ -117,6 +117,10 @@ jest.mock('@services/rip-documents/rip-documents.service', () => {
     uploadDocument: jest.fn(),
   };
 });
+const mockBeheert = jest.fn();
+jest.mock('@/infra-planning/rip-taak', () => ({
+  beheertProject: (...a: unknown[]) => mockBeheert(...a),
+}));
 jest.mock('@middleware/audit.middleware', () => ({ auditLog: jest.fn() }));
 jest.mock('@utils/logger', () => ({
   createLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
@@ -844,7 +848,7 @@ describe('linked documents (Infra-board, werkwijze B / B+)', () => {
         'pi-1',
         'rip-psu-presentatie',
         '3500001',
-        { userId: 'u', roles: [] },
+        { userId: 'u', roles: [], beheertProject: expect.any(Function) },
         { person: true },
         expect.any(Function)
       );
@@ -854,6 +858,9 @@ describe('linked documents (Infra-board, werkwijze B / B+)', () => {
         'success',
         expect.objectContaining({ slug: 'rip-psu-presentatie', documentNumber: '3500001' })
       );
+      // The service asks this for a caller who is not in the task's own groups.
+      await docs.linkDocument.mock.calls[0][3].beheertProject?.('k');
+      expect(mockBeheert).toHaveBeenCalledWith(expect.anything(), 'k');
     });
 
     it('the tenant gate it hands the service refuses another tenant with 403', async () => {

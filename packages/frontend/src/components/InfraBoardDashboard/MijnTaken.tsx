@@ -106,6 +106,7 @@ export default function MijnTaken({
             },
             onGeclaimd: open.reload,
             onDeadline: planning.reload,
+            onBeheer: (taak) => onGa({ tab: 'beheer', taak }),
           }}
           leeg={
             laden

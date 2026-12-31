@@ -32,12 +32,12 @@ export function useBordProjecten() {
   };
 }
 
-/** Names by user id, as far as the board knows them: the teams, and the user. */
+/** Names by user id, as far as the board knows them: who opened it, the teams, and the user. */
 export function namenVan(
   planning: ReturnType<typeof usePlanning>['data'],
   user: KeycloakUser | null
 ): Map<string, string> {
-  const namen = new Map<string, string>();
+  const namen = new Map((planning?.personen ?? []).map((p) => [p.id, p.naam]));
   for (const p of planning?.projecten ?? []) {
     for (const lid of [p.projectleider, p.projectondersteuner])
       if (lid) namen.set(lid.id, lid.naam);

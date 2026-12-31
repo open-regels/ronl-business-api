@@ -29,6 +29,7 @@ const taak = (over: Partial<BordTaak> = {}): BordTaak => ({
   ...over,
 });
 const onDeadline = vi.fn();
+const onBeheer = vi.fn();
 const teamVan = (t: ProjectTeam) => {
   const lid = (id: string | null) => (id ? { id, naam: id } : null);
   return {
@@ -56,7 +57,7 @@ function Tabel({
       vandaag={dag(5)}
       openId={openId}
       onOpen={setOpenId}
-      acties={{ onVoltooid: vi.fn(), onGeclaimd: vi.fn(), onDeadline }}
+      acties={{ onVoltooid: vi.fn(), onGeclaimd: vi.fn(), onDeadline, onBeheer }}
       leeg="Niets."
     />
   );
@@ -212,4 +213,17 @@ it('the log says who changed what, with names and dates people can read', () => 
   expect(rijen[2]).toHaveTextContent('Taak geclaimd: Taak A––');
   rerender(<Logboek namen={new Map()} regels={[]} />);
   expect(screen.getByText('Er is nog niets gewijzigd.')).toBeInTheDocument();
+});
+
+it('offers to manage an open task to whoever may, whichever role it is for', async () => {
+  const user = userEvent.setup();
+  const ikLeid = { projectleider: 'ik', projectondersteuner: null };
+  const ander = taak({ assignee: 'jan', task: undefined });
+  const { rerender } = render(<Tabel taken={[ander]} team={ikLeid} open="t1" />);
+  await user.click(screen.getByRole('button', { name: 'Taak beheren' }));
+  expect(onBeheer).toHaveBeenCalledWith('t1');
+  rerender(<Tabel taken={[{ ...ander, klaarOp: dag(2) }]} team={ikLeid} open="t1" />);
+  expect(screen.queryByRole('button', { name: 'Taak beheren' })).not.toBeInTheDocument();
+  rerender(<Tabel taken={[ander]} open="t1" />);
+  expect(screen.queryByRole('button', { name: 'Taak beheren' })).not.toBeInTheDocument();
 });

@@ -62,6 +62,7 @@ function Project({
   fase,
   user,
   onFase,
+  onBeheer,
   kiezer,
 }: {
   project: BordProject;
@@ -70,6 +71,7 @@ function Project({
   fase?: string;
   user: KeycloakUser | null;
   onFase: (fase: string | undefined) => void;
+  onBeheer: (taskId: string) => void;
   kiezer: React.ReactNode;
 }) {
   const viewer = useViewer();
@@ -223,6 +225,7 @@ function Project({
               planning.reload();
               log.reload();
             },
+            onBeheer,
           }}
           docsTick={docsTick}
           log={log}
@@ -257,6 +260,7 @@ export default function MijnProjecten({ project: ref, fase, user, onGa }: Props)
         fase={fase}
         user={user}
         onFase={(code) => onGa({ tab: 'project', project: ref, fase: code })}
+        onBeheer={(taak) => onGa({ tab: 'beheer', taak })}
         kiezer={kiezer}
       />
     );
