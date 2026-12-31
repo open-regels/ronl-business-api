@@ -13,24 +13,17 @@ import {
   firstWorkday,
   linesOf,
   phaseDays,
+  phaseIndex,
   UNPLANNED_DAYS,
+  type PhaseRun,
   type PlanLine,
+  type Position,
 } from '@ronl/shared';
-import { phaseIndex, type Position } from './phases';
 import { RIP_PHASES } from './rip-phases.catalog';
 
 const DAY = 86_400_000;
 export const daysBetween = (a: Date, b: Date): number =>
   Math.round((b.getTime() - a.getTime()) / DAY);
-
-/** One run of a sub-phase, as the engine reports it, in Dutch calendar days. */
-export interface PhaseRun {
-  code: string;
-  /** The process instance, for its own diagram and documents. */
-  instanceId: string;
-  start: Date;
-  end?: Date;
-}
 
 export type SegmentState = 'done' | 'current' | 'planned';
 export interface Segment {
@@ -44,7 +37,7 @@ export interface Segment {
 
 /**
  * One segment per sub-phase that ran or is still to come. `runs` holds at most
- * one run per sub-phase (see projects.ts).
+ * one run per sub-phase (see buildProjects).
  *
  * A sub-phase before the current one without a run gets no segment: the
  * project passed it outside the IOU, and its dates are not known. A finished

@@ -58,6 +58,13 @@ export const canManageTasks = (u: BoardUser, team: ProjectTeam): boolean =>
 /** Everyone on the board may read the plan; this is for changing it. */
 export const canEditStandardPlan = (u: BoardUser): boolean => has(u, RIP_ROLE.planningBeheer);
 
+/**
+ * Finish a task. Its action owner does, and whoever may manage it; a task
+ * nobody has claimed is open to everyone it is meant for.
+ */
+export const canFinishTask = (u: BoardUser, t: TaskOwnership, team: ProjectTeam): boolean =>
+  isTaskOwner(u, t) || canClaimTask(u, t) || canManageTasks(u, team);
+
 export const isTaskOwner = (u: BoardUser, t: TaskOwnership): boolean => t.assignee === u.id;
 
 export const canClaimTask = (u: BoardUser, t: TaskOwnership): boolean =>

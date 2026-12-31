@@ -2040,6 +2040,34 @@ export class OperatonService {
     return { variables, intakeReport, psuReport, pdp };
   }
 
+  /** The sub-phase a task belongs to: when it started, on which model, for which project. */
+  async getRipInstanceHead(processInstanceId: string): Promise<{
+    processDefinitionId: string;
+    businessKey: string | null;
+    startTime: string;
+    projectNumber: string;
+    projectName: string;
+  }> {
+    const [instance, vars] = await Promise.all([
+      this.client.get(`/history/process-instance/${engineSegment(processInstanceId)}`),
+      this.client.post('/history/variable-instance', {
+        processInstanceIdIn: [processInstanceId],
+        variableNameIn: ['projectNumber', 'projectName'],
+      }),
+    ]);
+    const valueOf = (name: string) =>
+      String(
+        (vars.data as { name: string; value: unknown }[]).find((v) => v.name === name)?.value ?? ''
+      );
+    return {
+      processDefinitionId: instance.data.processDefinitionId,
+      businessKey: instance.data.businessKey ?? null,
+      startTime: instance.data.startTime,
+      projectNumber: valueOf('projectNumber'),
+      projectName: valueOf('projectName'),
+    };
+  }
+
   /**
    * What the RIP document views need of one instance, running or finished:
    * its model, its variables (history, so a finished instance answers too)
@@ -2191,6 +2219,14 @@ export class OperatonService {
     tenantId?: string
   ): Promise<PhaseSwimlaneModel> {
     const definitionId = await this.getCurrentDefinitionId(processKey, tenantId);
+    return this.getSwimlaneModelOfDefinition(definitionId, phaseCode);
+  }
+
+  /** The model of one version of a process: the one an instance runs on. */
+  async getSwimlaneModelOfDefinition(
+    definitionId: string,
+    phaseCode: string
+  ): Promise<PhaseSwimlaneModel> {
     const cacheKey = `${definitionId}::${phaseCode}`;
     const cached = this.phaseSwimlaneCache.get(cacheKey);
     if (cached) return cached;

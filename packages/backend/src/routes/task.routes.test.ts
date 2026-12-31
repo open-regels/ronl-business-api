@@ -43,7 +43,13 @@ jest.mock('@services/operaton.service', () => ({
     getTaskCandidates: jest.fn(),
     claimTask: jest.fn(),
     completeTask: jest.fn(),
+    getRipInstanceHead: jest.fn(),
   },
+}));
+// What the Infra-board adds is in task.rip.routes.test.ts.
+jest.mock('@services/audit.service', () => ({ db: {}, insertAuditLog: jest.fn(async () => 1) }));
+jest.mock('@/infra-planning/planning.db', () => ({
+  leesProjectPlanning: jest.fn(async () => ({ projectleider: null, projectondersteuner: null })),
 }));
 jest.mock('@middleware/audit.middleware', () => ({ auditLog: jest.fn() }));
 jest.mock('@services/edocs.service', () => ({ edocsService: { serviceAccount: true } }));
@@ -748,6 +754,7 @@ describe('POST /v1/task/:id/complete -- linked documents (Infra-board)', () => {
       })
     );
     svc.getAccessVariables.mockResolvedValue({ municipality: 'flevoland' });
+    svc.getRipInstanceHead.mockResolvedValue({ businessKey: 'k' });
     svc.completeTask.mockResolvedValue(undefined);
   });
 

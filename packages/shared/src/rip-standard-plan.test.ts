@@ -10,7 +10,9 @@ import {
   EXCEL_LINES,
   finishOf,
   firstWorkday,
+  isoDay,
   isRework,
+  parseDay,
   milestoneOf,
   phaseDays,
   PLAN_V1,
@@ -122,6 +124,17 @@ describe('days', () => {
     expect(iso(calendarDay('2026-12-15T23:30:00.000+0000'))).toBe('2026-12-16');
     expect(iso(calendarDay('2026-12-15T22:30:00.000+0000'))).toBe('2026-12-15');
     expect(iso(calendarDay('2026-07-15T22:30:00.000+0000'))).toBe('2026-07-16');
+  });
+});
+
+describe('isoDay and parseDay', () => {
+  it('write and read the same day', () => {
+    expect(isoDay(day('2026-03-29'))).toBe('2026-03-29');
+    expect(parseDay('2026-03-29')).toEqual(day('2026-03-29'));
+  });
+  it('refuse what is no existing day', () => {
+    for (const x of ['2026-02-30', '2026-2-3', 'morgen', '', null, 20260203])
+      expect(parseDay(x)).toBeNull();
   });
 });
 
@@ -310,24 +323,26 @@ describe('checkOwnDeadline', () => {
 });
 
 describe('applyToRunning', () => {
-  const doc = model([node('a', 'Opstellen dossier'), node('s', '', { kind: 'start' })], []);
-  const models = { 'R2.1': doc, 'R6.1': doc };
+  const doc = model([node('a', 'Opstellen dossier')], []);
+  const a = doc.nodes[0];
   const next = {
     version: 2,
     lines: EXCEL_LINES.map((l) => ({ ...l, amount: l.amount + 1 })),
     leadTimes: { overleg: 4, document: 6, overig: 4 },
-    rules: { 'R6.1/a': { days: 2 } },
+    rules: { 'R6.1/a': { days: 2 }, 'R2.1/a': { days: 1 } },
   };
   const old = { version: 1, ...PLAN_V1 };
+  const inR21 = (p: string) => p === 'R2.1';
 
-  it('keeps the steps and lead times of a sub-phase that has started', () => {
-    const out = applyToRunning(old, next, (p) => p === 'R2.1', models);
+  it('keeps the steps, lead times and deadlines of a sub-phase that has started', () => {
+    const out = applyToRunning(old, next, inR21);
     expect(out.version).toBe(2);
     expect(out.lines.map((l) => l.nr)).toEqual(EXCEL_LINES.map((l) => l.nr));
     expect(out.lines[0].amount).toBe(4);
     expect(out.lines[1].amount).toBe(13);
-    expect(taskDays(out, 'R2.1', doc.nodes[0])).toBe(5);
-    expect(taskDays(out, 'R6.1', doc.nodes[0])).toBe(2);
+    expect(taskDays(out, 'R2.1', a)).toBe(5);
+    expect(taskDays(out, 'R2.2', a)).toBe(6);
+    expect(taskDays(out, 'R6.1', a)).toBe(2);
     const at = day('2026-01-05');
     expect(taskDeadline(out, 'R2.1', doc, 'a', at)).toEqual(
       taskDeadline(old, 'R2.1', doc, 'a', at)
@@ -336,12 +351,16 @@ describe('applyToRunning', () => {
 
   it('keeps an exception made in a started sub-phase', () => {
     const own = { ...old, rules: { 'R2.1/a': { days: 8 } } };
-    expect(applyToRunning(own, next, (p) => p === 'R2.1', models).rules['R2.1/a'].days).toBe(8);
+    expect(applyToRunning(own, next, inR21).rules['R2.1/a'].days).toBe(8);
   });
 
-  it('writes no exception when the lead time did not change', () => {
-    const same = { ...next, leadTimes: PLAN_V1.leadTimes, rules: {} };
-    expect(applyToRunning(old, same, () => true, models).rules).toEqual({});
+  it('keeps what a sub-phase started with through several versions', () => {
+    const second = applyToRunning(old, next, inR21);
+    const third = { ...next, version: 3, leadTimes: { overleg: 9, document: 9, overig: 9 } };
+    const out = applyToRunning(second, third, (p) => inR21(p) || p === 'R2.2');
+    expect([taskDays(out, 'R2.1', a), taskDays(out, 'R2.2', a), taskDays(out, 'R2.3', a)]).toEqual([
+      5, 6, 9,
+    ]);
   });
 });
 

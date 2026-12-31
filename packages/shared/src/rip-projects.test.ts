@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildProjects } from './projects';
+import { buildProjects, subPhaseStatus, type Position } from './rip-projects';
+
+const at = (current: string, state: Position['state'] = 'loopt'): Position => ({ current, state });
 
 const active = (id: string, phaseCode: string, businessKey: string | null, start: string) => ({
   id,
@@ -117,5 +119,14 @@ describe('buildProjects', () => {
   it('reads a start late in the evening as the Dutch day', () => {
     const row = { ...active('x', 'R2.1', 'k', '2026-12-15'), startTime: '2026-12-15T23:30:00Z' };
     expect(buildProjects([row], [])[0].runs[0].start).toEqual(new Date(2026, 11, 16));
+  });
+});
+
+describe('subPhaseStatus', () => {
+  it('counts an earlier sub-phase as finished and a later one as to do', () => {
+    expect(subPhaseStatus('R2.1', at('R2.2'))).toBe('done');
+    expect(subPhaseStatus('R2.2', at('R2.2'))).toBe('current');
+    expect(subPhaseStatus('R2.2', at('R2.2', 'wachtend'))).toBe('done');
+    expect(subPhaseStatus('R2.3', at('R2.2'))).toBe('todo');
   });
 });

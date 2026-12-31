@@ -1,5 +1,6 @@
 import axios from 'axios';
 import express from 'express';
+import type { Request, Response } from 'express';
 import { jwtMiddleware } from '@auth/jwt.middleware';
 import { tenantMiddleware } from '@middleware/tenant.middleware';
 import { operatonService } from '@services/operaton.service';
@@ -14,6 +15,19 @@ import { OperatonVariable, Task } from '@ronl/shared';
 import { toOperatonVariable } from '@utils/operaton-variables';
 import { denyTenant, reservedVariablesIn, tenantAllows } from '@auth/tenant-access';
 import { refuseNonCandidate } from '@auth/task-access';
+import { db } from '@services/audit.service';
+import { calendarDay, checkOwnDeadline, isoDay, parseDay } from '@ronl/shared';
+import { metLogregel, schrijfRegel } from '@/infra-planning/logboek';
+import { zetEigenDeadline } from '@/infra-planning/planning.db';
+import {
+  berekendeDeadline,
+  claimRegel,
+  magPlannen,
+  ripTaak,
+  taakRegel,
+  weiger,
+  weigerAfronden,
+} from '@/infra-planning/rip-taak';
 
 const router = express.Router();
 const logger = createLogger('task-routes');
@@ -279,7 +293,11 @@ router.post('/:id/claim', async (req, res) => {
 
     if (await refuseNonCandidate(req, res, req.user, task, 'task.claim')) return;
 
-    await operatonService.claimTask(id, req.user.userId);
+    const { userId, tenantId } = req.user;
+    const claim = () => operatonService.claimTask(id, userId);
+    const rip = await ripTaak(task, tenantId);
+    if (rip) await metLogregel(req, claimRegel(req, rip), claim);
+    else await claim();
 
     auditLog(req, 'task.claim', 'success', { taskId: id, userId: req.user.userId });
 
@@ -300,7 +318,9 @@ router.post('/:id/claim', async (req, res) => {
 /**
  * POST /v1/task/:id/complete
  * Complete a task with the submitted variables. The caller must be one of the
- * people the task names, also when a colleague has claimed it.
+ * people the task names, also when a colleague has claimed it. On the
+ * Infra-board a claimed task is its action owner's: only they finish it, or
+ * someone who manages the project's tasks, and then the log says so.
  */
 router.post('/:id/complete', async (req, res) => {
   if (!req.user) {
@@ -322,7 +342,10 @@ router.post('/:id/complete', async (req, res) => {
       return denyTenant(req, res, { taskId: id, taskTenant });
     }
 
-    if (await refuseNonCandidate(req, res, req.user, task, 'task.complete')) return;
+    const rip = await ripTaak(task, req.user.tenantId);
+    if (rip) {
+      if (await weigerAfronden(req, res, rip)) return;
+    } else if (await refuseNonCandidate(req, res, req.user, task, 'task.complete')) return;
 
     // The tenant label and the applicant are set at start and must not be
     // rewritten by a completion (#218): Operaton would store them on the
@@ -389,7 +412,11 @@ router.post('/:id/complete', async (req, res) => {
     // done for (spec §6). The reserved check above has already refused a sent value.
     Object.assign(operatonVariables, edocsAuthorVariables(req.user));
 
-    await operatonService.completeTask(id, { variables: operatonVariables });
+    const complete = () => operatonService.completeTask(id, { variables: operatonVariables });
+    if (rip && task.assignee !== req.user.userId) {
+      const regel = taakRegel(req, rip, { actie: 'taak-afgehandeld', van: task.assignee ?? null });
+      await metLogregel(req, regel, complete);
+    } else await complete();
 
     auditLog(req, 'task.complete', 'success', { taskId: id, userId: req.user.userId });
 
@@ -406,5 +433,71 @@ router.post('/:id/complete', async (req, res) => {
     });
   }
 });
+
+/**
+ * PUT /v1/task/:id/eigen-deadline   { datum }
+ * DELETE /v1/task/:id/eigen-deadline
+ * A deadline of one's own on a RIP task, never later than the calculated one.
+ * For the action owner and whoever may manage the task.
+ */
+const eigenDeadline = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const datum = req.method === 'DELETE' ? null : parseDay(req.body?.datum);
+  if (req.method !== 'DELETE' && !datum) {
+    return sendProblem(res, req, {
+      status: 400,
+      code: 'INVALID_REQUEST',
+      detail: 'datum is a day, as YYYY-MM-DD.',
+    });
+  }
+  try {
+    const task = await operatonService.getTask(id);
+    const taskTenant = await taskMunicipality(task);
+    if (!req.user || !tenantAllows(req.user, taskTenant)) {
+      return denyTenant(req, res, { taskId: id, taskTenant });
+    }
+    const { tenantId } = req.user;
+    const rip = await ripTaak(task, tenantId);
+    if (!rip || !magPlannen(req, rip)) return weiger(req, res, task, 'task.eigen-deadline');
+
+    const deadline = await berekendeDeadline(rip);
+    if (datum) {
+      const fout = deadline
+        ? checkOwnDeadline(datum, deadline, calendarDay(new Date()))
+        : 'Deze taak heeft geen deadline uit de planning.';
+      if (fout) {
+        return sendProblem(res, req, {
+          status: 422,
+          code: 'EIGEN_DEADLINE_ONGELDIG',
+          detail: fout,
+          extensions: { deadline: deadline && isoDay(deadline) },
+        });
+      }
+    }
+    const naar = datum && isoDay(datum);
+    await db.tx(async (t) => {
+      const van = await zetEigenDeadline(t, tenantId, id, naar);
+      if (van !== naar)
+        await schrijfRegel(t, req, taakRegel(req, rip, { actie: 'eigen-deadline', van, naar }));
+    });
+    res.json({
+      success: true,
+      data: { taskId: id, eigenDeadline: naar, deadline: deadline && isoDay(deadline) },
+    });
+  } catch (error) {
+    logger.error('Failed to set own deadline', {
+      taskId: id,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    const weg = axios.isAxiosError(error) && error.response?.status === 404;
+    sendProblem(res, req, {
+      status: weg ? 404 : 500,
+      code: weg ? 'TASK_NOT_FOUND' : 'EIGEN_DEADLINE_FAILED',
+      detail: weg ? 'Task not found' : 'The deadline could not be saved. Nothing was changed.',
+    });
+  }
+};
+router.put('/:id/eigen-deadline', eigenDeadline);
+router.delete('/:id/eigen-deadline', eigenDeadline);
 
 export default router;

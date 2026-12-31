@@ -5,6 +5,7 @@
  * Used by the board and the server alike: the server needs the same
  * calculation to check a deadline somebody enters.
  */
+import { RIP_PHASE_KEYS } from './rip-phases';
 import type { PhaseSwimlaneModel, SwimNode } from './rip-swimlane';
 
 // ── Days ────────────────────────────────────────────────────────────────────
@@ -46,6 +47,16 @@ export function addWorkdays(d: Date, n: number): Date {
   }
   return out;
 }
+/** 'YYYY-MM-DD', as the API writes a day. */
+export const isoDay = (d: Date): string =>
+  [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+/** The day `isoDay` wrote; null for anything that is no existing day. */
+export function parseDay(text: unknown): Date | null {
+  if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const [y, m, d] = text.split('-').map(Number);
+  const day = new Date(y, m - 1, d);
+  return isoDay(day) === text ? day : null;
+}
 /** d itself, or the Monday after when d falls in a weekend. */
 export const firstWorkday = (d: Date): Date => (isWorkday(d) ? d : addWorkdays(d, 1));
 /** Last day of work that starts on `start` and takes `days` working days. */
@@ -82,6 +93,11 @@ export interface PlanContent {
   lines: PlanLine[];
   leadTimes: Record<TaskKind, number>;
   rules: Record<string, TaskRule>;
+  /**
+   * Only in a project's copy: the lead times of sub-phases that had started
+   * when a new version was applied to it (see applyToRunning).
+   */
+  startedLeadTimes?: Record<string, Record<TaskKind, number>>;
 }
 
 const line = (
@@ -243,14 +259,14 @@ export function taskKind(n: SwimNode): TaskKind | null {
   return 'overig';
 }
 export function taskDays(
-  plan: Pick<PlanContent, 'leadTimes' | 'rules'>,
+  plan: Pick<PlanContent, 'leadTimes' | 'rules' | 'startedLeadTimes'>,
   phase: string,
   n: SwimNode
 ): number {
   const own = taskKind(n);
   if (!own) return 0;
   const rule = plan.rules[`${phase}/${n.id}`];
-  return rule?.days ?? plan.leadTimes[rule?.kind ?? own];
+  return rule?.days ?? (plan.startedLeadTimes?.[phase] ?? plan.leadTimes)[rule?.kind ?? own];
 }
 
 /**
@@ -400,31 +416,27 @@ export interface PlanCopy extends PlanContent {
 
 /**
  * A new version on a running project: sub-phases that have started keep their
- * steps and lead times, so no deadline moves under someone's hands. The rest
- * takes the new ones.
+ * steps, lead times and exceptions, so no deadline moves under someone's
+ * hands. The rest takes the new ones.
+ *
+ * It does not look at the process model. A running sub-phase stays on the
+ * version of the model it started with, which need not be the deployed one.
  */
 export function applyToRunning(
   old: PlanCopy,
   next: PlanCopy,
-  started: (phase: string) => boolean,
-  models: Record<string, PhaseSwimlaneModel>
+  started: (phase: string) => boolean
 ): PlanCopy {
-  const rules: PlanCopy['rules'] = {};
-  for (const [phase, model] of Object.entries(models))
-    for (const n of model.nodes) {
-      const kind = taskKind(n);
-      const key = `${phase}/${n.id}`;
-      if (!kind) continue;
-      if (started(phase)) {
-        const days = taskDays(old, phase, n);
-        if (old.rules[key] || days !== next.leadTimes[kind])
-          rules[key] = { kind: old.rules[key]?.kind ?? kind, days };
-      } else if (next.rules[key]) rules[key] = next.rules[key];
-    }
+  const pick = <T>(from: Record<string, T>, keep: (phase: string) => boolean): Record<string, T> =>
+    Object.fromEntries(Object.entries(from).filter(([key]) => keep(key.split('/')[0])));
+  const phases = RIP_PHASE_KEYS.map((p) => p.code).filter(started);
   return {
     version: next.version,
     leadTimes: next.leadTimes,
-    rules,
+    rules: { ...pick(old.rules, started), ...pick(next.rules, (p) => !started(p)) },
+    startedLeadTimes: Object.fromEntries(
+      phases.map((p) => [p, old.startedLeadTimes?.[p] ?? old.leadTimes])
+    ),
     lines: [
       ...old.lines.filter((l) => started(l.phase)),
       ...next.lines.filter((l) => !started(l.phase)),

@@ -1262,6 +1262,10 @@ paths:
         inherits the key its R2.1 run minted, so every phase of one project
         shares it. Either way the key grants nothing: access runs on
         `municipality` alone.
+
+        Starting `RipR21Process` starts a RIP project: `team` and a copy of the
+        current standard plan are stored with it, and the start is logged. For
+        any other process `team` is ignored.
       parameters:
         - $ref: '#/components/parameters/ProcessKey'
       requestBody:
@@ -1277,6 +1281,8 @@ paths:
                     Optional. When absent the service mints one, prefixed with the
                     OWNING organisation. When supplied it is kept verbatim, which is
                     how a RIP phase inherits the key its R2.1 run minted (#234).
+                team:
+                  $ref: '#/components/schemas/Projectteam'
                 variables:
                   $ref: '#/components/schemas/PlainVariableMap'
       responses:
@@ -1355,8 +1361,16 @@ paths:
                       required: [key, name, hasStartForm]
                       properties:
                         key: { type: string, description: 'Process definition key.' }
-                        name: { type: string, description: 'Process name, or the key when it has none.' }
-                        hasStartForm: { type: boolean, description: 'Whether a start event of the process itself has a form, by formRef or formKey.' }
+                        name:
+                          {
+                            type: string,
+                            description: 'Process name, or the key when it has none.',
+                          }
+                        hasStartForm:
+                          {
+                            type: boolean,
+                            description: 'Whether a start event of the process itself has a form, by formRef or formKey.',
+                          }
           headers:
             API-Version:
               $ref: '#/components/headers/ApiVersion'
@@ -2189,6 +2203,80 @@ paths:
           description: '`TASK_CLAIM_FAILED`.'
           $ref: '#/components/responses/Error'
 
+  /task/{id}/eigen-deadline:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    put:
+      operationId: setEigenDeadline
+      tags: [Task]
+      summary: Set a deadline of one's own on a RIP task
+      description: |
+        For the task's action owner and whoever may manage the project's tasks.
+        Never later than the deadline calculated from the project's plan. It
+        stays when that deadline moves; the earlier of the two counts. Logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [datum]
+              properties:
+                datum: { type: string, format: date }
+      responses:
+        '200':
+          description: The own deadline, null when there is none, and the calculated one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EigenDeadlineResponse' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          description: '`INVALID_REQUEST` or `MALFORMED_BODY`.'
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TaskRefused'
+        '404':
+          description: '`TASK_NOT_FOUND`.'
+          $ref: '#/components/responses/Error'
+        '422':
+          description: |
+            `EIGEN_DEADLINE_ONGELDIG`: in the past, or later than the calculated
+            deadline, which the extra member `deadline` gives.
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`EIGEN_DEADLINE_FAILED`: nothing was changed.'
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteEigenDeadline
+      tags: [Task]
+      summary: Remove a deadline of one's own
+      description: For the same people as setting it. Logged.
+      responses:
+        '200':
+          description: The own deadline, null when there is none, and the calculated one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EigenDeadlineResponse' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TaskRefused'
+        '404':
+          description: '`TASK_NOT_FOUND`.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`EIGEN_DEADLINE_FAILED`: nothing was changed.'
+          $ref: '#/components/responses/Error'
+
   /task/{id}/complete:
     post:
       operationId: completeTask
@@ -2198,7 +2286,8 @@ paths:
         Completes the task with the supplied variables, advancing the process.
         Admits the owning organisation only, and within it the task's candidates
         and its assignee. A claimed task may be completed by a colleague of the
-        same candidate group.
+        same candidate group. A claimed task of a RIP process is its assignee's:
+        only they complete it, or someone who manages the project's tasks.
 
         **Three variables are set once at start and can never be written here**:
         `municipality`, `originTenantId` and `applicantId`. A body containing any
@@ -5980,6 +6069,278 @@ paths:
           description: '`EDOCS_ERROR`.'
           $ref: '#/components/responses/Error'
 
+  /rip/standaardplanning:
+    get:
+      operationId: getStandaardplanning
+      tags: [RIP]
+      summary: The current RIP standard plan
+      description: |
+        The steps and lead times every new project's schedule and task
+        deadlines are calculated from. For everyone on the Infra-board.
+      responses:
+        '200':
+          description: The highest version.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlainEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/StandaardplanningVersie' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: not in the Infra project team.'
+          $ref: '#/components/responses/Error'
+        '404':
+          description: '`STANDAARDPLANNING_ONBEKEND`: the organisation has no plan.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`PLANNING_FAILED`: nothing was changed.'
+          $ref: '#/components/responses/Error'
+
+  /rip/standaardplanning/versies:
+    get:
+      operationId: listStandaardplanningVersies
+      tags: [RIP]
+      summary: The versions of the standard plan
+      description: Every published version with its content, newest first.
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlainEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/StandaardplanningVersie' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: not in the Infra project team.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`PLANNING_FAILED`: nothing was changed.'
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: publishStandaardplanning
+      tags: [RIP]
+      summary: Publish the standard plan as a new version
+      description: |
+        Publishes the version after `basisVersie`. Requires the
+        `infra-planning-beheer` role. `nieuw` applies it to projects that start
+        later. `lopend` also changes the copies of running projects: sub-phases
+        that have started keep their steps and lead times. The version, the
+        copies and the log line are saved together, or none of them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inhoud, basisVersie, aanleiding, toelichting, toepassenOp]
+              properties:
+                inhoud: { $ref: '#/components/schemas/PlanInhoud' }
+                basisVersie:
+                  type: integer
+                  minimum: 0
+                  description: The version the change was made on.
+                aanleiding: { type: string, minLength: 1, maxLength: 80 }
+                toelichting: { type: string, minLength: 1, maxLength: 500 }
+                toepassenOp: { type: string, enum: [nieuw, lopend] }
+      responses:
+        '201':
+          description: The new version.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, const: true }
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/StandaardplanningVersie'
+                      - type: object
+                        required: [bijgewerkteProjecten]
+                        properties:
+                          bijgewerkteProjecten: { type: integer, minimum: 0 }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          description: '`INVALID_REQUEST` or `MALFORMED_BODY`.'
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: without the `infra-planning-beheer` role.'
+          $ref: '#/components/responses/Error'
+        '409':
+          description: |
+            `STANDAARDPLANNING_VEROUDERD`: someone else published meanwhile. The
+            extra members `door` and `versie` say who, and which version.
+          $ref: '#/components/responses/Error'
+        '422':
+          description: '`STANDAARDPLANNING_ONGELDIG`: `detail` says which step is wrong.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`PLANNING_FAILED`: nothing was changed.'
+          $ref: '#/components/responses/Error'
+
+  /rip/projecten:
+    get:
+      operationId: getProjectenPlanning
+      tags: [RIP]
+      summary: Teams, plans and own deadlines of the RIP projects
+      description: |
+        What is stored of each project next to its processes. A project that
+        started before copies were kept is not listed: it has no team and
+        counts with `planZonderKopie`.
+      responses:
+        '200':
+          description: The projects.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlainEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ProjectenPlanning' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: not in the Infra project team.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`PLANNING_FAILED`: nothing was changed.'
+          $ref: '#/components/responses/Error'
+
+  /rip/projecten/{sleutel}/team:
+    put:
+      operationId: setProjectteam
+      tags: [RIP]
+      summary: Change the projectleider and projectondersteuner of a project
+      description: |
+        For the manager projectbeheersing (`rip-manager-pb`) and the
+        administrator of the Infra-board (`infra-beheerder`). Leaving one out
+        empties that place. Logged.
+      parameters:
+        - name: sleutel
+          in: path
+          required: true
+          description: The project's `businessKey`.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Projectteam' }
+      responses:
+        '200':
+          description: The team as it is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, const: true }
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/Projectteam'
+                      - type: object
+                        required: [sleutel]
+                        properties:
+                          sleutel: { type: string }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          description: '`INVALID_REQUEST` or `MALFORMED_BODY`.'
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: may not change project teams.'
+          $ref: '#/components/responses/Error'
+        '404':
+          description: '`PROJECT_ONBEKEND`.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`PLANNING_FAILED`: nothing was changed.'
+          $ref: '#/components/responses/Error'
+
+  /rip/logboek:
+    get:
+      operationId: getRipLogboek
+      tags: [RIP]
+      summary: Who changed what on the Infra-board
+      description: |
+        Newest first, read-only. With `project`, the lines of one project,
+        including the plan versions that changed its copy.
+      parameters:
+        - name: project
+          in: query
+          description: The project's `businessKey`.
+          schema: { type: string }
+        - name: voor
+          in: query
+          description: Only lines older than the line with this id.
+          schema: { type: integer, minimum: 1 }
+        - name: aantal
+          in: query
+          description: At most this many lines; above 200 counts as 200.
+          schema: { type: integer, minimum: 1, default: 100 }
+      responses:
+        '200':
+          description: The lines.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlainEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/LogRegel' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '400':
+          description: '`INVALID_REQUEST`.'
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`FORBIDDEN`: not in the Infra project team.'
+          $ref: '#/components/responses/Error'
+        '500':
+          description: '`PLANNING_FAILED`: nothing was changed.'
+          $ref: '#/components/responses/Error'
+
   /rip/instances/{instanceId}/documents:
     get:
       operationId: getRipInstanceDocuments
@@ -8052,7 +8413,22 @@ components:
     RipInstanceDocument:
       type: object
       description: One document an instance's model declares.
-      required: [slug, label, kind, format, taskKey, taskName, candidateGroups, optional, map, status, edocs, figures, checklist]
+      required:
+        [
+          slug,
+          label,
+          kind,
+          format,
+          taskKey,
+          taskName,
+          candidateGroups,
+          optional,
+          map,
+          status,
+          edocs,
+          figures,
+          checklist,
+        ]
       properties:
         slug: { type: string }
         label: { type: string }
@@ -8105,7 +8481,8 @@ components:
         The kredietcheck of one task: the raming total against the
         projectkrediet (`beschikbaarProjectkrediet`), the suggestion in the
         gateway variable's own values, and the confirmed answer.
-      required: [variable, slug, taskKey, taskName, raming, krediet, voorstel, answer, afwijking, values]
+      required:
+        [variable, slug, taskKey, taskName, raming, krediet, voorstel, answer, afwijking, values]
       properties:
         variable: { type: string }
         slug: { type: string }
@@ -8192,6 +8569,156 @@ components:
                 type: string
                 enum: [infra, voorstel]
                 description: Whether Infra named the folder, or it is still a proposal.
+
+    PlanDoorlooptijden:
+      type: object
+      description: Working days per kind of task.
+      required: [overleg, document, overig]
+      properties:
+        overleg: { type: integer, minimum: 1 }
+        document: { type: integer, minimum: 1 }
+        overig: { type: integer, minimum: 1 }
+
+    PlanInhoud:
+      type: object
+      required: [lines, leadTimes, rules]
+      properties:
+        lines:
+          type: array
+          description: The steps, in the order of the RIP sub-phases.
+          items:
+            type: object
+            required: [id, nr, name, amount, unit, phase, lag]
+            properties:
+              id: { type: string }
+              nr: { type: string, description: The number in the Infra team's plan. }
+              name: { type: string, maxLength: 120 }
+              amount: { type: integer, minimum: 1 }
+              unit: { type: string, enum: [d, w], description: Working days or weeks. }
+              phase: { type: string, description: 'The sub-phase it is part of, such as R2.1.' }
+              lag: { type: integer, minimum: 0, description: Working days left free before it. }
+              note: { type: string, maxLength: 300 }
+        leadTimes: { $ref: '#/components/schemas/PlanDoorlooptijden' }
+        rules:
+          type: object
+          description: Exceptions per task, by `{sub-phase}/{task id in the model}`.
+          additionalProperties:
+            type: object
+            properties:
+              kind: { type: string, enum: [overleg, document, overig] }
+              days: { type: integer, minimum: 1 }
+
+    PlanKopie:
+      description: A project's own copy of the standard plan.
+      allOf:
+        - $ref: '#/components/schemas/PlanInhoud'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, minimum: 1, description: The version it was taken from. }
+            startedLeadTimes:
+              type: object
+              description: |
+                By sub-phase, the lead times it started with, for sub-phases
+                that had started when a newer version was applied.
+              additionalProperties: { $ref: '#/components/schemas/PlanDoorlooptijden' }
+
+    StandaardplanningVersie:
+      type: object
+      required: [versie, inhoud, door, aanleiding, toelichting, toepassenOp, createdAt]
+      properties:
+        versie: { type: integer, minimum: 1 }
+        inhoud: { $ref: '#/components/schemas/PlanInhoud' }
+        door: { type: string }
+        aanleiding: { type: string }
+        toelichting: { type: string }
+        toepassenOp: { type: string, enum: [nieuw, lopend] }
+        createdAt: { type: string, format: date-time }
+
+    Persoon:
+      type: object
+      required: [id, naam]
+      properties:
+        id: { type: string, maxLength: 64, description: Keycloak user id. }
+        naam: { type: string, maxLength: 120 }
+
+    Projectteam:
+      type: object
+      properties:
+        projectleider:
+          oneOf: [{ $ref: '#/components/schemas/Persoon' }, { type: 'null' }]
+        projectondersteuner:
+          oneOf: [{ $ref: '#/components/schemas/Persoon' }, { type: 'null' }]
+
+    ProjectenPlanning:
+      type: object
+      required: [projecten, planZonderKopie, eigenDeadlines]
+      properties:
+        projecten:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Projectteam'
+              - type: object
+                required: [sleutel, projectleider, projectondersteuner, plan]
+                properties:
+                  sleutel: { type: string, description: The project's `businessKey`. }
+                  plan: { $ref: '#/components/schemas/PlanKopie' }
+        planZonderKopie: { $ref: '#/components/schemas/PlanKopie' }
+        eigenDeadlines:
+          type: object
+          description: By task id.
+          additionalProperties: { type: string, format: date }
+
+    LogRegel:
+      type: object
+      required: [id, wanneer, project, door, rol, actie, onderwerp, van, naar, reden, mislukt]
+      properties:
+        id: { type: integer }
+        wanneer: { type: string, format: date-time }
+        project:
+          description: Null for a change that is not about one project.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [sleutel, nummer, naam]
+              properties:
+                sleutel: { type: string }
+                nummer: { type: string }
+                naam: { type: string }
+        door: { $ref: '#/components/schemas/Persoon' }
+        rol:
+          type: [string, 'null']
+          description: The role they acted in; null for the action owner.
+        actie:
+          type: string
+          enum:
+            - project-gestart
+            - team-gewijzigd
+            - planning-gepubliceerd
+            - taak-geclaimd
+            - taak-afgehandeld
+            - eigen-deadline
+        onderwerp: { type: string }
+        van: { type: [string, 'null'] }
+        naar: { type: [string, 'null'] }
+        reden: { type: [string, 'null'] }
+        mislukt:
+          type: boolean
+          description: The process engine refused the change after the line was saved.
+
+    EigenDeadlineResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [taskId, eigenDeadline, deadline]
+          properties:
+            taskId: { type: string }
+            eigenDeadline: { type: [string, 'null'], format: date }
+            deadline: { type: [string, 'null'], format: date }
 
     ZaakmapSjabloonVersie:
       type: object

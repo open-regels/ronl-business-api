@@ -24,6 +24,8 @@ import { config } from '@utils/config';
 import { OperatonVariable } from '@ronl/shared';
 import { toOperatonVariable } from '@utils/operaton-variables';
 import { mayStart } from '@utils/starter-groups';
+import { leesTeam } from '@/infra-planning/invoer';
+import { PROJECT_START_KEY, startProject } from '@/infra-planning/project-start';
 
 const router = express.Router();
 const logger = createLogger('process-routes');
@@ -68,6 +70,12 @@ router.post(
         code: 'UNAUTHORIZED',
         detail: 'Authentication required',
       });
+    }
+
+    // Only R2.1 starts a RIP project, so only there does a team mean anything.
+    const team = leesTeam(key === PROJECT_START_KEY ? req.body.team : null);
+    if (!team.ok) {
+      return sendProblem(res, req, { status: 400, code: 'INVALID_REQUEST', detail: team.melding });
     }
 
     try {
@@ -173,15 +181,30 @@ router.post(
         req.body.businessKey || `${startTenant.municipality}-${Date.now()}`;
 
       // Start process
-      const processInstance = await operatonService.startProcess(
-        key,
-        {
-          businessKey,
-          variables: operatonVariables,
-        },
-        req.user.tenantId,
-        deployedTenant
-      );
+      const callerTenant = req.user.tenantId;
+      const start = () =>
+        operatonService.startProcess(
+          key,
+          {
+            businessKey,
+            variables: operatonVariables,
+          },
+          callerTenant,
+          deployedTenant
+        );
+      const processInstance =
+        key === PROJECT_START_KEY
+          ? await startProject(
+              req,
+              {
+                sleutel: businessKey,
+                nummer: String(variables.projectNumber ?? ''),
+                naam: String(variables.projectName ?? ''),
+                team: team.waarde,
+              },
+              start
+            )
+          : await start();
 
       // Audit log
       auditLog(req, `process.start.${key}`, 'success', {

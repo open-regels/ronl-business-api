@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAN_V1 } from '@ronl/shared';
-import type { Position } from './phases';
+import { PLAN_V1, type PhaseRun, type Position } from '@ronl/shared';
 import {
   axisPosition,
   buildSchedule,
@@ -8,7 +7,6 @@ import {
   deadlineStatus,
   monthAxis,
   projectStatus,
-  type PhaseRun,
 } from './planning';
 
 const day = (iso: string): Date => {

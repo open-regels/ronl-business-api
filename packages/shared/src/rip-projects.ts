@@ -1,26 +1,62 @@
 /**
  * The live projects: every running and finished sub-phase the engine reports,
- * joined into one project per businessKey, with its position on the ladder.
+ * joined into one project per businessKey, with its position on the ladder. The
+ * board shows it; the server uses it to see which sub-phases a new version of
+ * the standard plan may still change.
  */
-import { calendarDay } from '@ronl/shared';
-import type { RipPhaseCompletedRow, RipPhaseInstanceRow } from '../../services/infra.api';
-import { phaseIndex, type Position } from './phases';
-import type { PhaseRun } from './planning';
-import { RIP_PHASES } from './rip-phases.catalog';
+import { RIP_PHASE_KEYS } from './rip-phases';
+import { calendarDay } from './rip-standard-plan';
 
-type ActiveRow = Pick<
-  RipPhaseInstanceRow,
-  'id' | 'businessKey' | 'startTime' | 'projectNumber' | 'projectName' | 'leadRole' | 'phaseCode'
->;
-type CompletedRow = ActiveRow & Pick<RipPhaseCompletedRow, 'endTime'>;
-type Row = ActiveRow & { endTime?: string };
+export const phaseIndex = (code: string): number =>
+  RIP_PHASE_KEYS.findIndex((p) => p.code === code);
+
+/**
+ * Where a project stands on the ladder. `current` is the sub-phase it is in or,
+ * when it is between two sub-phases, the one it finished last.
+ */
+export interface Position {
+  current: string;
+  /** 'wachtend': current is finished, the next one has not started. */
+  state: 'loopt' | 'wachtend' | 'afgerond';
+}
+
+export type PhaseStatus = 'done' | 'current' | 'todo';
+
+export function subPhaseStatus(code: string, pos: Position): PhaseStatus {
+  const idx = phaseIndex(code);
+  const cur = phaseIndex(pos.current);
+  if (idx < cur) return 'done';
+  if (idx > cur) return 'todo';
+  return pos.state === 'loopt' ? 'current' : 'done';
+}
+
+/** One run of a sub-phase, as the engine reports it, in Dutch calendar days. */
+export interface PhaseRun {
+  code: string;
+  /** The process instance, for its own diagram and documents. */
+  instanceId: string;
+  start: Date;
+  end?: Date;
+}
+
+/** A sub-phase instance as the engine lists it. */
+export interface RipRunRow {
+  id: string;
+  businessKey: string | null;
+  startTime: string;
+  projectNumber: string;
+  projectName: string;
+  leadRole: string;
+  phaseCode: string;
+}
+type Row = RipRunRow & { endTime?: string };
 
 export interface LiveProject {
   /** The businessKey, or the instance id of a row that has none. */
   key: string;
   businessKey: string | null;
   /** The row the project's position comes from: its name, number and lead. */
-  row: ActiveRow;
+  row: RipRunRow;
   pos: Position;
   /** One per sub-phase that ran, in ladder order. */
   runs: PhaseRun[];
@@ -57,7 +93,7 @@ function toProject(key: string, rows: Row[]): LiveProject {
   // Otherwise the one that finished last: a project that went back to R5.2 and
   // finished it again waits for R5.3, although R5.3 has a finished run.
   const row = running ?? latest.reduce((a, b) => (time(b.endTime) >= time(a.endTime) ? b : a));
-  const last = RIP_PHASES[RIP_PHASES.length - 1].code;
+  const last = RIP_PHASE_KEYS[RIP_PHASE_KEYS.length - 1].code;
   return {
     key,
     businessKey: row.businessKey,
@@ -82,11 +118,11 @@ function toProject(key: string, rows: Row[]): LiveProject {
  * duplicate is recoverable and a hidden project is not.
  */
 export function buildProjects(
-  active: ReadonlyArray<ActiveRow>,
-  completed: ReadonlyArray<CompletedRow>
+  active: ReadonlyArray<RipRunRow>,
+  completed: ReadonlyArray<RipRunRow & { endTime: string }>
 ): LiveProject[] {
   const groups = new Map<string, Row[]>();
-  for (const r of [...active, ...completed] as Row[]) {
+  for (const r of [...active, ...completed]) {
     if (phaseIndex(r.phaseCode) < 0) continue;
     const key = r.businessKey || r.id;
     groups.set(key, [...(groups.get(key) ?? []), r]);

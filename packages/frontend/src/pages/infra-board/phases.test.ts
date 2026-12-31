@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  defaultSubPhase,
-  MAIN_PHASES,
-  mainPhaseStatus,
-  shortCode,
-  subPhasesOf,
-  subPhaseStatus,
-  type Position,
-} from './phases';
+import type { Position } from '@ronl/shared';
+import { defaultSubPhase, MAIN_PHASES, mainPhaseStatus, shortCode, subPhasesOf } from './phases';
 import { RIP_PHASES } from './rip-phases.catalog';
 
 const at = (current: string, state: Position['state'] = 'loopt'): Position => ({ current, state });
@@ -52,15 +45,6 @@ describe('mainPhaseStatus', () => {
 
   it('has no argument for what the user selected', () => {
     expect(mainPhaseStatus).toHaveLength(2);
-  });
-});
-
-describe('subPhaseStatus', () => {
-  it('counts an earlier sub-phase as finished and a later one as to do', () => {
-    expect(subPhaseStatus('R2.1', at('R2.2'))).toBe('done');
-    expect(subPhaseStatus('R2.2', at('R2.2'))).toBe('current');
-    expect(subPhaseStatus('R2.2', at('R2.2', 'wachtend'))).toBe('done');
-    expect(subPhaseStatus('R2.3', at('R2.2'))).toBe('todo');
   });
 });
 

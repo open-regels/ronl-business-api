@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canClaimTask,
   canEditStandardPlan,
+  canFinishTask,
   canManageTasks,
   inTeam,
   isTaskOwner,
@@ -62,6 +63,15 @@ describe('the other rules', () => {
     expect(canClaimTask(user('x', 'rip-adviseur'), task)).toBe(true);
     expect(canClaimTask(user('x', 'rip-ao'), task)).toBe(false);
     expect(canClaimTask(user('x', 'rip-adviseur'), { ...task, assignee: 'y' })).toBe(false);
+  });
+
+  it("keeps a colleague's claimed task from others of the same role, not from who manages it", () => {
+    const task = { assignee: 'y', candidateGroups: ['rip-adviseur'] };
+    expect(canFinishTask(user('y'), task, team)).toBe(true);
+    expect(canFinishTask(user('x', 'rip-adviseur'), task, team)).toBe(false);
+    expect(canFinishTask(user('x', 'rip-adviseur'), { ...task, assignee: null }, team)).toBe(true);
+    expect(canFinishTask(user('jan', 'rip-projectleider'), task, team)).toBe(true);
+    expect(canFinishTask(user('jan', 'rip-projectleider'), task, nobody)).toBe(false);
   });
 
   it('knows whose task it is', () => {

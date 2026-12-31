@@ -3065,3 +3065,38 @@ describe('getProjectVariables', () => {
     expect(mockClient.get).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('getRipInstanceHead', () => {
+  const instance = {
+    processDefinitionId: 'RipR22Process:3:x',
+    businessKey: 'k',
+    startTime: '2026-12-14T09:00:00.000+0000',
+  };
+
+  it('gives the start, the model version and the project of an instance', async () => {
+    mockClient.get.mockResolvedValue({ data: instance });
+    mockClient.post.mockResolvedValue({
+      data: [
+        { name: 'projectNumber', value: 24102 },
+        { name: 'projectName', value: 'Weg' },
+      ],
+    });
+    expect(await svc.getRipInstanceHead('pi-1')).toEqual({
+      ...instance,
+      projectNumber: '24102',
+      projectName: 'Weg',
+    });
+    expect(mockClient.get).toHaveBeenCalledWith('/history/process-instance/pi-1');
+    expect(mockClient.post.mock.calls[0][1]).toMatchObject({ processInstanceIdIn: ['pi-1'] });
+  });
+
+  it('copes with an instance without a key or a project', async () => {
+    mockClient.get.mockResolvedValue({ data: { ...instance, businessKey: undefined } });
+    mockClient.post.mockResolvedValue({ data: [] });
+    expect(await svc.getRipInstanceHead('pi-1')).toMatchObject({
+      businessKey: null,
+      projectNumber: '',
+      projectName: '',
+    });
+  });
+});

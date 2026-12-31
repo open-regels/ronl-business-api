@@ -4,6 +4,7 @@
  * The sub-phases are RIP_PHASES. RIP_STAGES starts at R2, because the API and
  * the process models do; Verkenning (R1) exists only in MAIN_PHASES.
  */
+import { subPhaseStatus, type PhaseStatus, type Position } from '@ronl/shared';
 import { RIP_PHASES, RIP_STAGES, type RipPhase } from './rip-phases.catalog';
 
 export interface MainPhase {
@@ -24,30 +25,9 @@ export const MAIN_PHASES: MainPhase[] = [
   })),
 ];
 
-export const phaseIndex = (code: string): number => RIP_PHASES.findIndex((p) => p.code === code);
 export const subPhasesOf = (main: string): RipPhase[] => RIP_PHASES.filter((p) => p.stage === main);
 /** 'R2.1' as the team says it: '2.1'. */
 export const shortCode = (code: string): string => code.replace(/^R/, '');
-
-/**
- * Where a project stands on the ladder. `current` is the sub-phase it is in or,
- * when it is between two sub-phases, the one it finished last.
- */
-export interface Position {
-  current: string;
-  /** 'wachtend': current is finished, the next one has not started. */
-  state: 'loopt' | 'wachtend' | 'afgerond';
-}
-
-export type PhaseStatus = 'done' | 'current' | 'todo';
-
-export function subPhaseStatus(code: string, pos: Position): PhaseStatus {
-  const idx = phaseIndex(code);
-  const cur = phaseIndex(pos.current);
-  if (idx < cur) return 'done';
-  if (idx > cur) return 'todo';
-  return pos.state === 'loopt' ? 'current' : 'done';
-}
 
 /**
  * Status of a main phase. It is 'done' ONLY when every sub-phase in it is
