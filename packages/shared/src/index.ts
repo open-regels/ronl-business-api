@@ -16,3 +16,5 @@ export * from './rip-phases';
 export * from './rip-swimlane';
 export * from './awb-phases';
 export * from './citizen-services';
+export * from './rip-standard-plan';
+export * from './rip-permissions';

@@ -30,7 +30,6 @@
     "check-supply-chain": "node scripts/check-supply-chain.mjs",
     "check-mirror": "bash scripts/check-mirror.sh",
     "check-previews": "bash scripts/check-previews.sh",
-    "check-shared": "node scripts/check-shared-declarations.mjs",
     "check:css-equivalence": "node scripts/css-colour/check-equivalence.mjs",
     "check:css-move": "node scripts/css-colour/check-move.mjs",
     "sync:keycloak-tokens": "node scripts/keycloak/sync-tokens.mjs",

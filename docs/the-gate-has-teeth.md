@@ -50,7 +50,7 @@ across four acceptance and production pipelines.
 | **The register still describes the workflows**               | `check-supply-chain`                            | **yes, since #83**                      |
 | `renovate.json` is valid and not silently auto-migrated      | `renovate-config-validator --strict`            | yes                                     |
 | Formatting holds on the shared branch, not just pre-push     | `prettier --check`                              | yes                                     |
-| **`@ronl/shared` stays free of unmeasured logic**            | `check-shared`                                  | **yes, since #84**                      |
+| **Logic in `@ronl/shared` is tested and measured**           | `Test @ronl/shared` in the `audit` job          | **yes, since #84**                      |
 | Backend tests and the per-file branch floor run before merge | `Deploy Backend to Azure ACC` on `pull_request` | **yes, since linked-data-explorer#119** |
 | Vulnerable and outdated npm packages are surfaced            | Semgrep Code + Supply Chain                     | **yes, since linked-data-explorer#119** |
 | Pins stay current instead of freezing                        | Renovate, under a 14-day cooldown               | n/a                                     |
@@ -420,10 +420,9 @@ stayed behind.
   merge leaves it red for that PR's entire life.
 - **`audit` failed on your PR?** Read the annotation on the diff, or the step
   log. Each of the seven checks names the file and the rule.
-- **Adding a helper to `@ronl/shared`?** Don't — it has no test runner, so the
-  logic would escape the per-file branch floor entirely. `check-shared` fails the
-  audit and says where the function should live. `packages/shared/README.md`
-  records the decision and the documented way out.
+- **Adding a helper to `@ronl/shared`?** Add its test next to it. The package has
+  a Vitest suite with the same per-file 80% branch floor as the other
+  workspaces, and the `audit` job runs it on every pull request.
 - **Cutting a release?** `/bump-release` handles it, including reconciling open
   PRs first and checking the mirror afterwards. It opens a PR rather than
   fast-forwarding `acc`, because the ruleset forbids the latter.

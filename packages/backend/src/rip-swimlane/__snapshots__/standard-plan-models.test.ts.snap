@@ -1,0 +1,271 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`the standard plan against the deployed models R2.1: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_AanlevrenProjectplan: overig, 3 days, 18 days before the end of 2.1",
+  "Task_VerberenKwaliteit: overig, 3 days, rework, from its own start",
+  "Task_OrganiserenIntakeoverleg: overleg, 3 days, 17 days before the end of 2.1",
+  "Task_OpstellenRisicodossier: document, 5 days, 9 days before the end of 2.1",
+  "Task_OpstellenPlanning: document, 5 days, 4 days before the end of 2.1",
+  "Task_AanvullenProjectplan2: document, 5 days, 13 days before the end of 2.1",
+  "Task_InitierenPSU: overleg, 3 days, 11 days before the end of 2.1",
+  "Task_AanvullenProjectplan4: document, 5 days, 2 days before the end of 2.1",
+  "Task_UitvoerenIntakeoverleg: overleg, 3 days, 16 days before the end of 2.1",
+  "Task_AccorderenProjectplan2: overig, 3 days, 12 days before the end of 2.1",
+  "Task_UitvoerenPSU: document, 5 days, 6 days before the end of 2.1",
+  "Task_HoudenOverlegVO: overleg, 3 days, 1 days before the end of 2.1",
+  "Task_AccorderenProjectplan4: overig, 3 days, 0 days before the end of 2.1",
+]
+`;
+
+exports[`the standard plan against the deployed models R2.2: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_UitvoerenConditionerendeOnderzoeken: overig, 3 days, 0 days before the end of 2.2",
+  "Task_OpstellenConceptVO: document, 5 days, 0 days before the end of 2.2",
+  "Task_VerzamelenKlanteisen: document, 5 days, 0 days before the end of 2.2",
+  "Task_InventariserenKabelsLeidingen: overig, 3 days, 0 days before the end of 2.2",
+  "Task_AanvragenRaamvergunning: overig, 3 days, 0 days before the end of 2.2",
+  "Task_BesprekenConceptVO: overleg, 3 days, 5 days before the end of 2.3",
+  "Task_BesprekenKlanteisenKL: overleg, 3 days, 5 days before the end of 2.3",
+  "Task_TerugkoppelenKlanteisen: overig, 3 days, 0 days before the end of 2.3",
+  "Task_OpstellenDefinitiefVO: document, 5 days, 0 days before the end of 2.3",
+]
+`;
+
+exports[`the standard plan against the deployed models R2.3: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_BepalenRamingsroute: overig, 3 days, 9 days before the end of 2.4",
+  "Task_LatenOpstellenVoRaming: document, 5 days, 7 days before the end of 2.4",
+  "Task_OpstellenVoRaming: document, 5 days, 7 days before the end of 2.4",
+  "Task_OpstellenSskRaming: document, 5 days, 6 days before the end of 2.4",
+  "Task_ControlerenProjectramingVO: overig, 3 days, 5 days before the end of 2.4",
+  "Task_BepalenInkoopstrategie: document, 5 days, 0 days before the end of 2.4",
+  "Task_OpstellenMemoProjectkrediet: document, 5 days, 3 days before the end of 2.4",
+  "Task_BesluitenOverProjectkrediet: document, 5 days, 2 days before the end of 2.4",
+  "Task_VerwerkenProjectraming: overig, 3 days, 1 days before the end of 2.4",
+  "Task_AccorderenProjectplan: document, 5 days, 0 days before the end of 2.4",
+  "Task_UpdatenProjectplanning: document, 5 days, 0 days before the end of 2.4",
+  "Task_EvaluerenPlanvoorbereiding: document, 5 days, 0 days before the end of 2.4",
+  "Task_AnalyserenVerbeterpunten: overig, 3 days, 0 days before the end of 2.4",
+]
+`;
+
+exports[`the standard plan against the deployed models R2.4: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_OpdrachtExternIB: overig, 3 days, 10 days before the end of 2.5",
+  "Task_LatenUitvoerenAanvullendeOnderzoeken: overig, 3 days, 5 days before the end of 2.5",
+  "Task_LatenInventariserenVergunningen: document, 5 days, 5 days before the end of 2.5",
+  "Task_LatenOpstellenConceptDO: document, 5 days, 0 days before the end of 2.5",
+  "Task_BesprekenConceptDO: overleg, 3 days, 5 days before the end of 2.6",
+  "Task_LatenAanpassenDO: overig, 3 days, rework, from its own start",
+  "Task_ToetsenAanpassingen: overig, 3 days, rework, from its own start",
+  "Task_LatenOpstellenDefinitiefDO: document, 5 days, 0 days before the end of 2.6",
+  "Task_LatenOpstellenDefinitieveDORaming: document, 5 days, 8 days before the end of 2.7",
+  "Task_OpstellenProjectramingDO: document, 5 days, 7 days before the end of 2.7",
+  "Task_AccorderenBeschikbaarKrediet: overig, 3 days, 4 days before the end of 2.7",
+  "Task_OpstellenMemoProjectkredietDO: document, 5 days, 6 days before the end of 2.7",
+  "Task_BesluitenOverProjectkredietDO: document, 5 days, 5 days before the end of 2.7",
+  "Task_VerwerkenProjectramingDO: overig, 3 days, 4 days before the end of 2.7",
+  "Task_InvullenILS: document, 5 days, 3 days before the end of 2.7",
+  "Task_BeoordelenRetournerenILS: overig, 3 days, 2 days before the end of 2.7",
+  "Task_OntvangenBeoordeeldeILS: overig, 3 days, 2 days before the end of 2.7",
+  "Task_SamenstellenVerzamelmapVG: document, 5 days, 1 days before the end of 2.7",
+  "Task_AccorderenProjectplanDO: document, 5 days, 0 days before the end of 2.7",
+]
+`;
+
+exports[`the standard plan against the deployed models R3.1: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_LatenOpstellenConceptBestekstekeningen: document, 5 days, 0 days before the end of 3.1",
+  "Task_ToetsenConceptBestekstekeningen: document, 5 days, 5 days before the end of 3.2",
+  "Task_LatenAanpassenBestekstekeningen: overig, 3 days, rework, from its own start",
+  "Task_ToetsenAanpassingenBestekstekeningen: overig, 3 days, rework, from its own start",
+  "Task_DefinitiefMakenBestekstekeningen: document, 5 days, 0 days before the end of 3.2",
+  "Task_LatenOpstellenBestek: document, 5 days, 0 days before the end of 3.3",
+  "Task_ToetsenBestek: document, 5 days, 0 days before the end of 3.4",
+  "Task_LatenAanpassenBestek: overig, 3 days, rework, from its own start",
+  "Task_ToetsenAanpassingenBestek: overig, 3 days, rework, from its own start",
+  "Task_ToetsenInschrijfleidraad: document, 5 days, 0 days before the end of 3.4",
+  "Task_LatenAanpassenInschrijfleidraad: overig, 3 days, rework, from its own start",
+  "Task_ToetsenAanpassingenInschrijfleidraad: overig, 3 days, rework, from its own start",
+]
+`;
+
+exports[`the standard plan against the deployed models R3.2: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_VerzamelenDocumenten: document, 5 days, 26 days before the end of 4.1",
+  "Task_OpstellenVersturenConceptToezichtplan: document, 5 days, 13 days before the end of 4.1",
+  "Task_BeoordelenConceptToezichtplan: overig, 3 days, 11 days before the end of 4.1",
+  "Task_AanpassenConceptToezichtplan: overig, 3 days, rework, from its own start",
+  "Task_AccorderenVersturenConceptToezichtplan: overig, 3 days, 10 days before the end of 4.1",
+  "Task_OntvangenGeaccordeerdToezichtplan: overig, 3 days, 8 days before the end of 4.1",
+  "Task_OpstellenProjectramingBestek: document, 5 days, 23 days before the end of 4.1",
+  "Task_AccorderenBeschikbaarKrediet: overig, 3 days, 21 days before the end of 4.1",
+  "Task_OntvangenProjectramingBestekKcd: overig, 3 days, 18 days before the end of 4.1",
+  "Task_OntvangenProjectramingBestekPl: overig, 3 days, 20 days before the end of 4.1",
+  "Task_VersturenGeaccordeerdeProjectraming: overig, 3 days, 18 days before the end of 4.1",
+  "Task_AccorderenProjectramingBestek: overig, 3 days, 16 days before the end of 4.1",
+  "Task_OpstellenMemoProjectkredietBestek: document, 5 days, 13 days before the end of 4.1",
+  "Task_BesluitenOverProjectkredietBestek: document, 5 days, 10 days before the end of 4.1",
+  "Task_VerwerkenProjectramingBestek: overig, 3 days, 8 days before the end of 4.1",
+  "Task_VersturenGetoetsteDocumenten: overig, 3 days, 6 days before the end of 4.1",
+  "Task_EvaluerenContractvorming: document, 5 days, 3 days before the end of 4.1",
+  "Task_AccorderenProjectplanContractvorming: document, 5 days, 0 days before the end of 4.1",
+]
+`;
+
+exports[`the standard plan against the deployed models R4.1: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_VerzoekenTotAanbesteden: overig, 3 days, 42 days before the end of 4.2",
+  "Task_ControlerenAanbestedingsdocumenten: document, 5 days, 37 days before the end of 4.2",
+  "Task_HerstellenDossier: overig, 3 days, rework, from its own start",
+  "Task_ActualiserenProjectraming: document, 5 days, 32 days before the end of 4.2",
+  "Task_ControlerenWijzigingenNotaVanInlichtingen: document, 5 days, 27 days before the end of 4.2",
+  "Task_TerzijdeLeggenOnrechtmatigeInschrijving: overig, 3 days, 3 days before the end of 4.2",
+  "Task_AfwijzenInschrijving: overig, 3 days, 0 days before the end of 4.2",
+  "Task_ControlerenEenheidsprijzen: document, 5 days, 22 days before the end of 4.2",
+  "Task_OpvragenVerduidelijkingInschrijving: overig, 3 days, rework, from its own start",
+  "Task_OpstellenVoornemenTotGunnen: document, 5 days, 17 days before the end of 4.2",
+  "Task_OpstellenNotaBesluitvormingConcerndirecteur: document, 5 days, 12 days before the end of 4.2",
+  "Task_OpstellenNotaBesluitvormingAo: document, 5 days, 12 days before the end of 4.2",
+  "Task_VaststellenNotaBesluitvormingConcerndirecteur: overig, 3 days, 9 days before the end of 4.2",
+  "Task_VaststellenNotaBesluitvormingAo: overig, 3 days, 9 days before the end of 4.2",
+  "Task_VerwerkenProjectramingAanbesteding: overig, 3 days, 6 days before the end of 4.2",
+  "Task_InformerenInkoopadviseur: overig, 3 days, 3 days before the end of 4.2",
+  "Task_AfrondenInkoopprocedure: overig, 3 days, 0 days before the end of 4.2",
+]
+`;
+
+exports[`the standard plan against the deployed models R5.1: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_OpstellenWerkbestek: document, 5 days, 35 days before the end of 5.1",
+  "Task_HoudenOverlegUitgangspunten: overleg, 3 days, 32 days before the end of 5.1",
+  "Task_UpdatenRisicodossier: document, 5 days, 27 days before the end of 5.1",
+  "Task_VersturenVerzoekVisi: document, 5 days, 19 days before the end of 5.1",
+  "Task_InrichtenVisi: overig, 3 days, 16 days before the end of 5.1",
+  "Task_VersturenVerzoekBetterPerformance: overig, 3 days, 19 days before the end of 5.1",
+  "Task_InrichtenBetterPerformance: overig, 3 days, 16 days before the end of 5.1",
+  "Task_UpdatenToezichtsplan: document, 5 days, 22 days before the end of 5.1",
+  "Task_VersturenToezichtsplan: overig, 3 days, 19 days before the end of 5.1",
+  "Task_BesprekenToezichtsplan: overleg, 3 days, 16 days before the end of 5.1",
+  "Task_InrichtenBesteksadministratie: overig, 3 days, 16 days before the end of 5.1",
+  "Task_InitierenStartoverleg: overleg, 3 days, 19 days before the end of 5.1",
+  "Task_HoudenStartoverleg: overleg, 3 days, 16 days before the end of 5.1",
+  "Task_CommunicerenOverdrachtInstallatiedeel: overig, 3 days, 13 days before the end of 5.1",
+  "Task_ControlerenDocumentenON: overig, 3 days, 10 days before the end of 5.1",
+  "Task_VersturenDocumentVG: overig, 3 days, 7 days before the end of 5.1",
+  "Task_BeoordelenDocumentVG: document, 5 days, 2 days before the end of 5.1",
+  "Task_LatenAanpassenDocumentenON: overig, 3 days, rework, from its own start",
+  "Task_HoudenOverlegVgCoordinator: overleg, 3 days, 0 days before the end of 5.1",
+]
+`;
+
+exports[`the standard plan against the deployed models R5.2: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_UitvoerenWerkzaamhedenToezichtsplan: overig, 3 days, 33 days before the end of 5.2",
+  "Task_OpstellenWeekstaat: document, 5 days, 28 days before the end of 5.2",
+  "Task_VersturenWeekstaat: overig, 3 days, 25 days before the end of 5.2",
+  "Task_BeoordelenEnSturenBeoordelingWeekstaat: overig, 3 days, 22 days before the end of 5.2",
+  "Task_BeoordelenWeekstaat: overig, 3 days, 22 days before the end of 5.2",
+  "Task_AanpassenWeekstaat: overig, 3 days, rework, from its own start",
+  "Task_InvoerenAantallenWeekstaat: overig, 3 days, 19 days before the end of 5.2",
+  "Task_MeldenAfwijking: document, 5 days, 24 days before the end of 5.2",
+  "Task_AfstemmenAfwijking: document, 5 days, 19 days before the end of 5.2",
+  "Task_AanpassenAfwijkingenrapport: overig, 3 days, rework, from its own start",
+  "Task_Directievoering: document, 5 days, 14 days before the end of 5.2",
+  "Task_DoorsturenGeaccordeerdeTermijn: document, 5 days, 3 days before the end of 5.2",
+  "Task_SturenOverzichtAwr: document, 5 days, 9 days before the end of 5.2",
+  "Task_BeoordelenOverzichtAwr: overig, 3 days, 6 days before the end of 5.2",
+  "Task_RetourSturenOverzichtAwr: overig, 3 days, rework, from its own start",
+  "Task_OnderhandelenPrijzen: overig, 3 days, 0 days before the end of 5.2",
+  "Task_SturenAangepastOverzichtAwr: overig, 3 days, rework, from its own start",
+  "Task_VersturenOverzichtAwrKc: overig, 3 days, 3 days before the end of 5.2",
+  "Task_VersturenOverzichtAwrDv: overig, 3 days, 0 days before the end of 5.2",
+  "Task_SturenFactuurAanOg: overig, 3 days, 6 days before the end of 5.2",
+  "Task_AccorderenFactuurDoorsturenAo: overig, 3 days, 3 days before the end of 5.2",
+  "Task_AccorderenFactuur: overig, 3 days, 0 days before the end of 5.2",
+  "Task_AanvragenTotOpneming: overig, 3 days, 28 days before the end of 5.2",
+  "Task_VerzoekenTotUitstelOpleveren: document, 5 days, 23 days before the end of 5.2",
+  "Task_BeoordelenVerzoekOpleverenDv: overig, 3 days, 20 days before the end of 5.2",
+  "Task_SturenAdviesVerzoekOpleveren: overig, 3 days, 17 days before the end of 5.2",
+  "Task_SturenVerzoekOpleveringEnBeoordeling: overig, 3 days, 14 days before the end of 5.2",
+  "Task_BeoordelenVerzoekOpleveringAo: overig, 3 days, 11 days before the end of 5.2",
+  "Task_OpstellenBriefAkkoordAfwijzing: document, 5 days, 6 days before the end of 5.2",
+  "Task_IndienenBriefBijBesluitvorming: overig, 3 days, 3 days before the end of 5.2",
+  "Task_PlaatsenBriefInVisi: overig, 3 days, 0 days before the end of 5.2",
+  "Task_BeoordelenVerzoekOpleveringPl: overig, 3 days, 10 days before the end of 5.2",
+  "Task_MakenNotaConcerndirecteur: document, 5 days, 5 days before the end of 5.2",
+  "Task_MakenNotaAo: document, 5 days, 5 days before the end of 5.2",
+  "Task_LatenInvullenWebformulierAtb: overig, 3 days, 5 days before the end of 5.2",
+  "Task_InvullenWebformulierAtb: document, 5 days, 0 days before the end of 5.2",
+]
+`;
+
+exports[`the standard plan against the deployed models R5.3: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_OrganiserenInterneSchouw: overleg, 3 days, 20 days after the start",
+  "Task_UitvoerenOpleverschouwIntern: document, 5 days, 20 days after the start",
+  "Task_OpleverschouwMetAannemer: overleg, 3 days, 20 days after the start",
+  "Task_VaststellenOpleveringschouw: document, 5 days, 20 days after the start",
+  "Task_UitvoerenIngebruiknameschouwIntern: document, 5 days, 20 days after the start",
+  "Task_IngebruiknameschouwMetAannemer: overleg, 3 days, 20 days after the start",
+  "Task_VaststellenIngebruiknameschouw: document, 5 days, 20 days after the start",
+]
+`;
+
+exports[`the standard plan against the deployed models R5.4: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_OntvangenOpleverdossier: document, 5 days, 66 days before the end of 5.3",
+  "Task_ToetsenEnVersturenOpleverdossier: overig, 3 days, 63 days before the end of 5.3",
+  "Task_VersturenOpleverdossierNaarBeheerder: overig, 3 days, 60 days before the end of 5.3",
+  "Task_ControlerenOpleverdossierBeheerder: overig, 3 days, 57 days before the end of 5.3",
+  "Task_ControlerenOpleverdossierDatabeheerder: overig, 3 days, 54 days before the end of 5.3",
+  "Task_ReagerenNaarAannemer: overig, 3 days, rework, from its own start",
+  "Task_VerwerkenOpleverdossierInBeheersysteem: overig, 3 days, 51 days before the end of 5.3",
+  "Task_OverdragenIvSchap: overig, 3 days, 48 days before the end of 5.3",
+  "Task_InitierenOverlegOnderhoudsperiode: overleg, 3 days, 45 days before the end of 5.3",
+  "Task_HoudenOverlegOnderhoudsperiode: overleg, 3 days, 42 days before the end of 5.3",
+  "Task_VersturenVerslagSchouw: overig, 3 days, 39 days before the end of 5.3",
+  "Task_BeoordelenRestpunten: document, 5 days, 34 days before the end of 5.3",
+  "Task_VersturenKennisgevingSchorsing: document, 5 days, 29 days before the end of 5.3",
+  "Task_OpstellenEindafrekening: document, 5 days, 24 days before the end of 5.3",
+  "Task_BriefBinnenAanneemsom: document, 5 days, 14 days before the end of 5.3",
+  "Task_NotaAoEindafrekening: document, 5 days, 19 days before the end of 5.3",
+  "Task_BriefBinnenKrediet: document, 5 days, 14 days before the end of 5.3",
+  "Task_NotaConcerndirecteurEindafrekening: document, 5 days, 19 days before the end of 5.3",
+  "Task_BriefBuitenKrediet: document, 5 days, 14 days before the end of 5.3",
+  "Task_OpstellenBriefBesluitvorming: document, 5 days, 9 days before the end of 5.3",
+  "Task_OpstellenBriefBesluitvormingAtb: document, 5 days, 9 days before the end of 5.3",
+  "Task_OpstellenBriefBesluitvormingAtbBuiten: document, 5 days, 9 days before the end of 5.3",
+  "Task_VersturenBriefEindafrekening: overig, 3 days, 6 days before the end of 5.3",
+  "Task_TerugsturenBankgarantie: overig, 3 days, 3 days before the end of 5.3",
+  "Task_PlaatsenBriefEindafrekeningVisi: overig, 3 days, 3 days before the end of 5.3",
+  "Task_GereedmeldenVisi: overig, 3 days, 0 days before the end of 5.3",
+]
+`;
+
+exports[`the standard plan against the deployed models R6.1: kind, lead time and place in the plan of every task 1`] = `
+[
+  "Task_OpstartenDecharge: overig, 3 days, 32 days before the end of 6.1",
+  "Task_AanmakenFinancieelOverzicht: document, 5 days, 21 days before the end of 6.1",
+  "Task_InvullenFinancieelOverzicht: document, 5 days, 17 days before the end of 6.1",
+  "Task_ControlerenOndertekenenFinancieelOverzicht: overig, 3 days, 14 days before the end of 6.1",
+  "Task_OpstellenOverdrachtsverklaring: document, 5 days, 28 days before the end of 6.1",
+  "Task_VersturenOverdrachtsverklaring: overig, 3 days, 25 days before the end of 6.1",
+  "Task_VersturenOverdrachtsverklaringTerOndertekening: overig, 3 days, 22 days before the end of 6.1",
+  "Task_BeoordelenOndertekenenOverdrachtsverklaring: overig, 3 days, 20 days before the end of 6.1",
+  "Task_VersturenOndertekendeOverdrachtsverklaring: overig, 3 days, 17 days before the end of 6.1",
+  "Task_InformerenPlOverOndertekening: overig, 3 days, 14 days before the end of 6.1",
+  "Task_OpstellenVersturenEindevaluatie: document, 5 days, 24 days before the end of 6.1",
+  "Task_PlannenAfspraakEindevaluatie: overig, 3 days, 21 days before the end of 6.1",
+  "Task_BesprekenEindevaluatie: overleg, 3 days, 19 days before the end of 6.1",
+  "Task_UpdatenEindevaluatie: document, 5 days, 14 days before the end of 6.1",
+  "Task_OpstellenDechargedossier: document, 5 days, 10 days before the end of 6.1",
+  "Task_AccorderenDechargedossier: overig, 3 days, 7 days before the end of 6.1",
+  "Task_InformerenPoOverAkkoord: overig, 3 days, 5 days before the end of 6.1",
+  "Task_VersturenGeaccordeerdDechargedossier: overig, 3 days, 2 days before the end of 6.1",
+  "Task_VerwerkenFinancieleEindstand: overig, 3 days, 0 days before the end of 6.1",
+  "Task_LatenSluitenProjectmap: overig, 3 days, 0 days before the end of 6.1",
+  "Task_LatenAanpassenRechtenRelatics: overig, 3 days, 0 days before the end of 6.1",
+]
+`;
