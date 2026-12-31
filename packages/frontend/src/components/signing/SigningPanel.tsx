@@ -58,7 +58,7 @@ export default function SigningPanel({ taskId, spec, onCompleted, onDeclined }: 
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
 
-  // Held in a ref, not a dependency: ProjectDetail passes a fresh closure on
+  // Held in a ref, not a dependency: MijnProjecten passes a fresh closure on
   // every render, and including it in the poll effect's deps below would
   // re-run (and re-fire the immediate poll) on any unrelated parent
   // re-render, not just on entering ceremony/sent.

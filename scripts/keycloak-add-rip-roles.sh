@@ -136,6 +136,7 @@ if [[ -z "$TOKEN" ]]; then
     echo "  response: $(head -c 400 "$TMPD/token.out" 2>/dev/null)"
     echo
     echo "  401 invalid_grant      -> wrong username/password"
+    echo "  403, empty response    -> your IP address is not on the admin allowlist"
     echo "  404 / realm not found  -> the admin is not in '${ADMIN_REALM}'; try ADMIN_REALM=${REALM}"
     echo "  HTML instead of JSON   -> the URL is not hitting Keycloak directly (proxy/ingress)"
   } >&2

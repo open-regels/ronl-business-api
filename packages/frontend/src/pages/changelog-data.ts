@@ -112,6 +112,92 @@ export const changelog: Changelog = {
   versions: [
     {
       format: 'commits',
+      version: '2026.12.7',
+      status: 'Upcoming',
+      date: '31 dec 2026',
+      scope: ['frontend', 'backend'],
+      commits: [
+        {
+          sha: 'd37922d',
+          author: 'Steven Gort',
+          type: 'refactor',
+          subject: 'Infra-board: unused code removed, keyboard use tested',
+          details: [
+            "The example projects no longer carry the data of the old Gantt chart and kanban, and the old project page's styles are gone. The search (Ctrl+K) lists the same live projects as the Projectenoverzicht, and also finds an open task of an earlier sub-phase.",
+            'New tests go through Mijn projecten and the schedule with the keyboard.',
+          ],
+        },
+        {
+          sha: 'fc673e6',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject:
+            'Infra-board: Beheer starts projects, manages tasks and publishes the standard plan',
+          details: [
+            'Beheer is a working page. A project is started with its projectleider and projectondersteuner, and a project number that already exists is refused. Tasks can be finished through their normal form or put on another name with a reason (new: GET and POST /v1/task/:id/assignee). The standard plan can be edited and published as a new version, for new projects or also for running ones; when somebody else published in between, the draft is kept. Every change is in the Logboek.',
+            "Names come from the people who have opened the board, kept in the new table rip_bordgebruiker. Only the task's owner, the project's team and managers can send a claimed RIP task for signature; before, every colleague with the role could.",
+            'After deployment the realm roles infra-planning-beheer and infra-beheerder must exist in Keycloak and be granted. scripts/keycloak-add-planning-role.sh does that.',
+          ],
+        },
+        {
+          sha: '27cfd6b',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Infra-board: Projectenoverzicht shows all projects as a table and a schedule',
+          details: [
+            'The table sorts by every column and shows late projects first. The schedule shows finished, current and expected sub-phases per project and marks an expected end as an expectation. Example projects are marked as such. New: GET /v1/rip/tasks/open lists the open tasks of all projects.',
+          ],
+        },
+        {
+          sha: '3d7fdfc',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Infra-board: Mijn taken shows my own tasks across all projects',
+          details: [
+            "The board opens on the user's own tasks with their deadlines, late ones first. This replaces the greeting page and its example to-do list.",
+          ],
+        },
+        {
+          sha: 'cc635db',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: "Infra-board: Mijn projecten is built around the project's phases",
+          details: [
+            'Six main phases and their sub-phases show what is finished, what is current and what is selected as three separate signals. The process diagram, tasks and documents always belong to the selected sub-phase. The action owner can set a deadline of their own, never later than the calculated one.',
+          ],
+        },
+        {
+          sha: '9db43eb',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Infra-board: new header and four tabs',
+          details: [
+            "Mijn taken, Mijn projecten, Projectenoverzicht and Beheer replace the three modes and the side rail, in Provincie Flevoland's house style. Every section that was reachable before is under Beheer, and each screen has its own address.",
+          ],
+        },
+        {
+          sha: 'b9eefdf',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject: 'Infra-board: standard plan, project teams, own deadlines and log are stored',
+          details: [
+            "The backend keeps the versions of the standard plan, a copy per project, the project's team, own deadlines and a log. It creates the tables at start-up. A change is only made when its log line can be saved, and the server decides who may do what.",
+          ],
+        },
+        {
+          sha: 'a032c13',
+          author: 'Steven Gort',
+          type: 'feat',
+          subject:
+            'Infra-board: deadlines are calculated from the standard plan and the process models',
+          details: [
+            'The calculation counts back from the end of the plan step a task belongs to. It lives in the shared package with its own tests, one of which lists every task of the twelve process models with its kind, lead time and place in the plan.',
+          ],
+        },
+      ],
+    },
+    {
+      format: 'commits',
       version: '2026.12.6',
       status: 'Released',
       date: '30 dec 2026',

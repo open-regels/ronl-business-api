@@ -4,6 +4,7 @@ import { expectNoNewViolations } from './helpers/a11y';
 import { loginAsMedewerker } from './helpers/auth';
 import { watchForRateLimit } from './helpers/rate-limit';
 import { isLocalTarget } from './helpers/target';
+import { openBeheer, openPhaseFromFaseladder } from './helpers/infra-board';
 
 /**
  * Accessibility checks with axe-core, one scan per page type (#409; design:
@@ -141,8 +142,7 @@ test.describe('Accessibility — axe-core, one scan per page type', () => {
   // nothing: only "Opslaan als" writes. Needs the infra-zaakmap-beheer role.
   test('infra-board: Zaakmap-sjabloon while editing', async ({ page }, testInfo) => {
     await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
-    await page.locator('.v2-tabs button', { hasText: 'Beheer' }).click();
-    await page.locator('.v2-rail button', { hasText: 'Zaakmap-sjabloon' }).click();
+    await openBeheer(page, 'Zaakmap-sjabloon');
     // The default structure, loaded into the editor and not saved: the saved
     // template can be anything.
     const terug = page.getByRole('button', { name: 'Terugzetten naar 28103' });
@@ -160,8 +160,8 @@ test.describe('Accessibility — axe-core, one scan per page type', () => {
   // The case folder block with its number field. Filled in, never started.
   test('infra-board: R2.1 starten with a case folder', async ({ page }, testInfo) => {
     await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
-    await page.locator('.v2-tabs button', { hasText: 'Beheer' }).click();
-    await page.locator('.v2-rail button', { hasText: 'R2.1' }).first().click();
+    await openBeheer(page, 'Faseladder');
+    await openPhaseFromFaseladder(page, 'R2.1');
     await page.getByLabel('Projectnummer').fill('E2E-A11Y', { timeout: FORM_TIMEOUT });
     await page.getByLabel('Projectnaam').fill('E2E toegankelijkheid');
     await page.getByRole('radio', { name: 'Bestaande zaakmap koppelen' }).check();

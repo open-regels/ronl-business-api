@@ -36,6 +36,8 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
   'hr-medewerker': 'Beheren van medewerker onboarding',
   admin: 'Beheerder',
   'infra-zaakmap-beheer': 'Zaakmap-sjabloon beheren (Infra-board)',
+  'infra-planning-beheer': 'Standaardplanning beheren (Infra-board)',
+  'infra-beheerder': 'Beheerder van het Infra-board: taken en projectteams in alle projecten',
 
   // Granted on ACC but absent from the local seed realm. Kept deliberately.
   'rip-verkenner': 'Verkenningsfase van RIP-projecten',

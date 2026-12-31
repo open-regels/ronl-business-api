@@ -30,6 +30,7 @@ test('the backend runs on the host network with every integration stubbed', () =
     '-e DOCCLE_STUB_MODE=true',
     '-e LLM_STUB_ENABLED=true',
     '-e MCP_ENABLED=true',
+    '-e RATE_LIMIT_MAX_REQUESTS=5000',
     '-e PORT=3002',
     '-e LDE_API_URL=http://localhost:3001/v1',
   ]) {

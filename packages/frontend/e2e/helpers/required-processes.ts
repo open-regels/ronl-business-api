@@ -52,8 +52,8 @@ const PROCESS_SPECS: ProcessSpec[] = [
     fixtureKey: 'RipR21Process',
     tenantId: 'flevoland',
   },
-  // process-view.spec.ts starts its own R2.2 project (the infra board's
-  // Mijn dag) and its own R2.4 (a parallel split, for the marks and bars): #560.
+  // process-view.spec.ts starts its own R2.2 project (for the
+  // Infra-board) and its own R2.4 (a parallel split, for the marks and bars): #560.
   {
     fixtureKey: 'RipR22Process',
     tenantId: 'flevoland',

@@ -1,39 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  finishedProjectName,
   getMockGereedRows,
   getMockPhaseCounts,
   getMockPhaseInstanceDetail,
   getMockPortfolio,
-  getMockTodos,
   getMockUpdates,
   getMockWipRows,
   getOutOfSequenceProjects,
   getReadyProjects,
   liveProjectName,
   liveProjectNumber,
-  liveProjectRows,
-  makeLivePhaseRow,
-  makeWaitingPhaseRow,
-  normalizeLeadRole,
-  TL,
-  waitingInstances,
 } from './infra-board.data';
 import { getKlaarCounts } from './rip-phase-counts';
 import { RIP_PHASES } from './rip-phases.catalog';
-
-describe('normalizeLeadRole', () => {
-  it('passes through a known rip-model role key unchanged', () => {
-    expect(normalizeLeadRole('manager-pb')).toBe('manager-pb');
-  });
-
-  it('falls back to projectleider when the raw value is undefined', () => {
-    expect(normalizeLeadRole(undefined)).toBe('projectleider');
-  });
-
-  it('falls back to projectleider for an unrecognised role key', () => {
-    expect(normalizeLeadRole('not-a-real-role')).toBe('projectleider');
-  });
-});
 
 describe('liveProjectName / liveProjectNumber', () => {
   it('keeps a real name and number', () => {
@@ -51,274 +31,24 @@ describe('liveProjectName / liveProjectNumber', () => {
     expect(liveProjectName('', 'R2.2')).toBe('RIP R2.2 project');
   });
 
+  it('names a nameless finished instance by the phase it finished, not as an open intake', () => {
+    expect(finishedProjectName('Testweg', 'R2.1')).toBe('Testweg');
+    expect(finishedProjectName('', 'R2.1')).toBe('RIP R2.1 afgerond');
+  });
+
+  it('reads the dash an older backend sends for a missing value as missing', () => {
+    expect(liveProjectName('—', 'R2.1')).toBe('Nieuw R2.1-project · intake open');
+  });
+
   it('falls back to the instance id prefix for a missing number', () => {
     expect(liveProjectNumber('', 'abcdefgh-1234')).toBe('abcdefgh');
     expect(liveProjectNumber('—', 'abcdefgh-1234')).toBe('abcdefgh');
   });
 });
 
-describe('waitingInstances', () => {
-  const done = (
-    id: string,
-    phaseCode: string,
-    businessKey: string | null,
-    endTime = '2026-10-08T10:00:00Z'
-  ) => ({
-    id,
-    businessKey,
-    startTime: '2026-09-01T10:00:00Z',
-    endTime,
-    projectNumber: id.toUpperCase(),
-    projectName: `Project ${id}`,
-    leadRole: '',
-    phaseCode,
-  });
-
-  it('keeps a project whose finished phase has no running successor', () => {
-    expect(waitingInstances([], [done('a', 'R2.1', 'k-a')]).map((r) => r.id)).toEqual(['a']);
-  });
-
-  it('drops a project that is running somewhere on the ladder', () => {
-    const active = [{ businessKey: 'k-a' }];
-    expect(waitingInstances(active, [done('a', 'R2.1', 'k-a')])).toEqual([]);
-  });
-
-  it('keeps only the furthest finished phase of one project', () => {
-    const rows = waitingInstances([], [done('a1', 'R2.1', 'k-a'), done('a2', 'R2.2', 'k-a')]);
-    expect(rows.map((r) => r.id)).toEqual(['a2']);
-  });
-
-  it('takes the latest run when one phase finished more than once', () => {
-    const rows = waitingInstances(
-      [],
-      [
-        done('old', 'R2.1', 'k-a', '2026-09-01T10:00:00Z'),
-        done('new', 'R2.1', 'k-a', '2026-10-01T10:00:00Z'),
-      ]
-    );
-    expect(rows.map((r) => r.id)).toEqual(['new']);
-  });
-
-  it('keeps every instance without a businessKey: a duplicate is recoverable, a hidden project is not', () => {
-    const rows = waitingInstances(
-      [{ businessKey: null }],
-      [done('x', 'R2.1', null), done('y', 'R2.2', null)]
-    );
-    expect(rows.map((r) => r.id).sort()).toEqual(['x', 'y']);
-  });
-
-  it('ignores a row whose phase code the catalogue does not know', () => {
-    expect(waitingInstances([], [done('a', 'R9.9', 'k-a')])).toEqual([]);
-  });
-});
-
-describe('liveProjectRows', () => {
-  const running = {
-    id: 'run-1',
-    businessKey: 'k-run',
-    startTime: '2026-09-01T10:00:00Z',
-    projectNumber: '111',
-    projectName: 'Loopt',
-    leadRole: '',
-    phaseCode: 'R2.2',
-  };
-  const finished = (id: string, businessKey: string, phaseCode: string) => ({
-    id,
-    businessKey,
-    startTime: '2026-08-01T10:00:00Z',
-    endTime: '2026-09-01T09:00:00Z',
-    projectNumber: id,
-    projectName: `Klaar ${id}`,
-    leadRole: '',
-    phaseCode,
-  });
-
-  it('lists running projects first, then the ones waiting between phases', () => {
-    const rows = liveProjectRows(
-      [running],
-      [finished('old', 'k-run', 'R2.1'), finished('wait', 'k-wait', 'R2.1')]
-    );
-    expect(rows.map((r) => [r.instanceId, r.ripPhaseState])).toEqual([
-      ['run-1', 'wip'],
-      ['wait', 'wachtend'],
-    ]);
-  });
-
-  it('copes with either list still loading', () => {
-    expect(liveProjectRows(null, null)).toEqual([]);
-    expect(liveProjectRows(null, [finished('wait', 'k-wait', 'R2.1')])).toHaveLength(1);
-  });
-});
-
-describe('makeWaitingPhaseRow', () => {
-  const inst = (over: Record<string, unknown> = {}) => ({
-    id: 'abcdefgh-1234',
-    startTime: '2024-04-15T00:00:00Z',
-    projectNumber: '24099',
-    projectName: 'Test project',
-    leadRole: 'manager-pb',
-    ...over,
-  });
-
-  it('marks the finished phase wachtend, earlier phases done and later ones todo', () => {
-    const row = makeWaitingPhaseRow(inst(), 'R2.2');
-    expect(row.id).toBe('live-abcdefgh-1234');
-    expect(row.instanceId).toBe('abcdefgh-1234');
-    expect(row.ripPhaseCode).toBe('R2.2');
-    expect(row.ripPhaseState).toBe('wachtend');
-    expect(row.role).toBe('manager-pb');
-    expect(row.segments.map((s) => s.status).slice(0, 3)).toEqual(['done', 'wachtend', 'todo']);
-    expect(row.milestone).toBe('R2.2 afgerond · wacht op start van R2.3');
-    expect(row.start).toBe((2024 - TL.startYear) * 4 + 1);
-  });
-
-  it('shows a project that finished the last phase as done throughout', () => {
-    const lastCode = RIP_PHASES[RIP_PHASES.length - 1].code;
-    const row = makeWaitingPhaseRow(inst(), lastCode);
-    expect(row.ripPhaseState).toBe('afgerond');
-    expect(row.segments.every((s) => s.status === 'done')).toBe(true);
-    expect(row.milestone).toBe('RIP afgerond');
-  });
-
-  it('names a nameless finished instance by the phase it finished, not as an open intake', () => {
-    const row = makeWaitingPhaseRow(inst({ projectName: '', projectNumber: '' }), 'R2.1');
-    expect(row.naam).toBe('RIP R2.1 afgerond');
-    expect(row.nr).toBe('abcdefgh');
-  });
-});
-
-describe('makeLivePhaseRow', () => {
-  it('builds a live portfolio row anchored on the instance start quarter', () => {
-    const row = makeLivePhaseRow(
-      {
-        id: 'abcdefgh-1234',
-        startTime: '2024-04-15T00:00:00Z',
-        projectNumber: '24099',
-        projectName: 'Test project',
-        leadRole: 'manager-pb',
-      },
-      'R2.1'
-    );
-
-    const expectedStart = (2024 - TL.startYear) * 4 + (2 - 1); // April = Q2
-
-    expect(row.id).toBe('live-abcdefgh-1234');
-    expect(row.nr).toBe('24099');
-    expect(row.naam).toBe('Test project');
-    expect(row.ripPhaseCode).toBe('R2.1');
-    expect(row.ripPhaseState).toBe('wip');
-    expect(row.role).toBe('manager-pb');
-    expect(row.health).toBe('groen');
-    expect(row.start).toBe(expectedStart);
-    expect(row.segments).toHaveLength(RIP_PHASES.length);
-    const last = row.segments[row.segments.length - 1];
-    expect(row.end).toBe(last.from + last.len);
-    expect(row.segments[0].status).toBe('active');
-    expect(row.segments.slice(1).every((s) => s.status === 'todo')).toBe(true);
-  });
-
-  it('falls back to the instance id and a default name when nr/naam are blank', () => {
-    const row = makeLivePhaseRow(
-      {
-        id: 'abcdefgh-1234',
-        startTime: '2024-01-01T00:00:00Z',
-        projectNumber: '',
-        projectName: '',
-      },
-      'R2.1'
-    );
-
-    expect(row.nr).toBe('abcdefgh'); // first 8 chars of id
-    // An R2.1 instance has no name until its intake form is submitted.
-    expect(row.naam).toBe('Nieuw R2.1-project · intake open');
-    expect(row.role).toBe('projectleider'); // normalizeLeadRole(undefined)
-  });
-
-  it('treats the placeholder an older backend sends for a missing value as missing', () => {
-    // Before the backend stopped substituting it, a missing projectNumber or
-    // projectName arrived as an em dash. The frontend and backend deploy
-    // separately, so that value must still render as "no name yet".
-    const row = makeLivePhaseRow(
-      {
-        id: 'abcdefgh-1234',
-        startTime: '2024-01-01T00:00:00Z',
-        projectNumber: '—',
-        projectName: '—',
-      },
-      'R2.1'
-    );
-
-    expect(row.nr).toBe('abcdefgh');
-    expect(row.naam).toBe('Nieuw R2.1-project · intake open');
-  });
-
-  it('marks earlier phases done and later ones todo for a mid-ladder phase', () => {
-    // A live R2.2 instance means R2.1 is behind it -- the row must not claim
-    // the project is still sitting in the first phase.
-    const row = makeLivePhaseRow(
-      {
-        id: 'i-1',
-        startTime: '2024-04-15T00:00:00Z',
-        projectNumber: '24100',
-        projectName: 'VO project',
-      },
-      'R2.2'
-    );
-
-    expect(row.ripPhaseCode).toBe('R2.2');
-    expect(row.naam).toBe('VO project');
-    expect(row.milestone).toBe('R2.2 lopend');
-    expect(row.segments[0].status).toBe('done');
-    expect(row.segments[1].status).toBe('active');
-    expect(row.segments.slice(2).every((seg) => seg.status === 'todo')).toBe(true);
-  });
-});
-
 describe('getMockPortfolio', () => {
-  it('returns rows whose segments each span every RIP phase', () => {
-    const projects = getMockPortfolio();
-
-    expect(projects.length).toBeGreaterThan(0);
-    for (const project of projects) {
-      expect(project.segments).toHaveLength(RIP_PHASES.length);
-    }
-  });
-
-  it('marks phases before the current phase as done and after as todo', () => {
-    const project = getMockPortfolio().find((p) => {
-      const idx = RIP_PHASES.findIndex((rp) => rp.code === p.ripPhaseCode);
-      return idx > 0 && idx < RIP_PHASES.length - 1;
-    });
-    expect(project).toBeDefined();
-
-    const curIdx = RIP_PHASES.findIndex((rp) => rp.code === project!.ripPhaseCode);
-    project!.segments.forEach((seg, i) => {
-      if (i < curIdx) expect(seg.status).toBe('done');
-      if (i > curIdx) expect(seg.status).toBe('todo');
-    });
-  });
-
-  it('marks the current-phase segment status as wachtend exactly when ripPhaseState is wachtend', () => {
-    const project = getMockPortfolio().find((p) => p.ripPhaseState === 'wachtend');
-    expect(project).toBeDefined();
-
-    const curIdx = RIP_PHASES.findIndex((rp) => rp.code === project!.ripPhaseCode);
-    expect(project!.segments[curIdx].status).toBe('wachtend');
-  });
-
   it('memoizes the generated portfolio across calls', () => {
     expect(getMockPortfolio()).toBe(getMockPortfolio());
-  });
-});
-
-describe('getMockTodos', () => {
-  it('buckets todos into vandaag/deze_week/volgende_week', () => {
-    const todos = getMockTodos();
-
-    expect(todos.vandaag.length).toBeGreaterThan(0);
-    expect(todos.deze_week.length).toBeGreaterThan(0);
-    expect(todos.volgende_week.length).toBeGreaterThan(0);
-    expect(todos.vandaag.every((t) => t.prio === 'overdue')).toBe(true);
   });
 });
 

@@ -9,8 +9,7 @@
  *   Toeslagen).
  *
  * The backend derives the dashboard's cards and checks every start against
- * this list; labels, icons and forms are the frontend's. Data only: this
- * package holds no logic (scripts/check-shared-declarations.mjs).
+ * this list; labels, icons and forms are the frontend's.
  */
 export const CITIZEN_SERVICES = [
   { id: 'zorgtoeslag', processKey: 'AwbZorgtoeslagProcess', scope: 'cross-tenant' },

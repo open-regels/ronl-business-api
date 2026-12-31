@@ -108,6 +108,35 @@
   --rba-doc-b-bg:   #e6e7f3;
   --rba-doc-bp:     #7a4f0e;
   --rba-doc-bp-bg:  #f5ead6;
+
+  /* Infra-board, werkoverzicht: Provincie Flevoland's house style as the Infra
+     team uses it. The same in every view: green is finished, orange is where a
+     project is now, red is late, yellow is a deadline within two days, blue is
+     chosen or can be pressed. Only the Infra-board uses these. */
+  --rba-infra-blue:      #0060ac;
+  --rba-infra-blue-d:    #004a86;
+  --rba-infra-blue-50:   #eaf3f8;
+  --rba-infra-blue-100:  #d3e5f0;
+  --rba-infra-done:      #00893e;
+  --rba-infra-done-bg:   #e4f0df;
+  --rba-infra-here:      #ee7203;
+  --rba-infra-here-bg:   #fff1d5;
+  --rba-infra-late:      #b42328;
+  --rba-infra-late-bg:   #fbe4e4;
+  --rba-infra-soon:      #fdc600;
+  --rba-infra-soon-bg:   #fff3c4;
+  --rba-infra-ink:       #173449;
+  --rba-infra-ink-2:     #34556c;
+  --rba-infra-ink-3:     #55697a;
+  --rba-infra-line:      #dce5e9;
+  --rba-infra-line-2:    #b9ccd7;
+  --rba-infra-plan:      #e6edf1;
+  --rba-infra-plan-line: #a9bcc8;
+  /* Borders of controls: 3:1 on white. */
+  --rba-infra-ctl:       #6f8797;
+  --rba-infra-page:      #f5f7f8;
+  --rba-infra-paper:     #ffffff;
+  --rba-infra-font: "Fira Sans", Arial, sans-serif;
 }
 
 /* Flevoland's colours for the Flevoland tenant (#374, step 1; design:

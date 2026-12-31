@@ -199,6 +199,12 @@ jobs:
         working-directory: packages/pa-demo
         run: npm run type-check
 
+      # @ronl/shared is compiled into this app, so its suite explains a break
+      # in the suite below. Same per-file 80% branch floor (#80).
+      - name: Unit tests (shared)
+        working-directory: packages/shared
+        run: npm test
+
       - name: Unit tests
         working-directory: packages/pa-demo
         run: npm test

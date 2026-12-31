@@ -11,6 +11,7 @@ import {
   RipDocumentError,
   uploadDocument,
 } from '@services/rip-documents/rip-documents.service';
+import { beheertProject } from '@/infra-planning/rip-taak';
 import { auditLog } from '@middleware/audit.middleware';
 import { config } from '@utils/config';
 import { createLogger } from '@utils/logger';
@@ -138,6 +139,40 @@ router.get('/phases/active', phaseAggregate('active'));
  * alone drops it.
  */
 router.get('/phases/completed', phaseAggregate('completed'));
+
+/**
+ * GET /v1/rip/tasks/open
+ * Every open task of every running RIP project, whichever role it is for. The
+ * project overview counts them and takes each project's first deadline and
+ * status from them. GET /v1/task cannot serve that: it holds only the tasks of
+ * the user's own roles, so a project would look on schedule to everyone but
+ * the person who is late. Read-only: what a user may do with a task is decided
+ * where they do it.
+ */
+router.get('/tasks/open', async (req, res) => {
+  if (!req.user) {
+    return sendProblem(res, req, {
+      status: 401,
+      code: 'UNAUTHORIZED',
+      detail: 'Authentication required',
+    });
+  }
+  const tenantId = req.user.tenantId;
+  try {
+    const data = await operatonService.getRipOpenTasks(modelledKeys(), tenantId);
+    res.json({ success: true, data });
+  } catch (error) {
+    logger.error('Failed to list the open RIP tasks', {
+      tenantId,
+      error: error instanceof Error ? error.message : String(error ?? 'Unknown error'),
+    });
+    sendProblem(res, req, {
+      status: 500,
+      code: 'RIP_OPEN_TASKS_FAILED',
+      detail: 'Failed to retrieve the open RIP tasks',
+    });
+  }
+});
 
 /**
  * GET /v1/rip/phases/:code/active
@@ -395,6 +430,7 @@ function sendDocumentError(req: Request, res: Response, error: unknown, fallback
 const callerOf = (req: Request) => ({
   userId: req.user?.userId ?? '',
   roles: req.user?.roles ?? [],
+  beheertProject: (sleutel: string) => beheertProject(req, sleutel),
 });
 
 /** Answers 403 TENANT_MISMATCH on `res` when the instance is not the caller's. */
@@ -438,7 +474,7 @@ router.get(
  * POST /v1/rip/instances/:instanceId/documents/:slug/link   { documentId }
  * Link a document (or, for a map, a folder) from the projectmap to a linked
  * document the instance's open task declares, for a caller in its candidate
- * groups.
+ * groups or one who manages the project's tasks.
  */
 router.post(
   '/instances/:instanceId/documents/:slug/link',

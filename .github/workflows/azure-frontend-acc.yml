@@ -194,6 +194,12 @@ jobs:
         working-directory: packages/frontend
         run: npm run lint
 
+      # @ronl/shared is compiled into this app, so its suite explains a break
+      # in the suite below. Same per-file 80% branch floor (#80).
+      - name: Unit tests (shared)
+        working-directory: packages/shared
+        run: npm test
+
       # @ronl/pa-cockpit has no deploy workflow of its own — it is a library
       # this frontend consumes — so until now its 476 tests ran nowhere in CI.
       # This workflow's paths filter already includes packages/pa-cockpit/**,

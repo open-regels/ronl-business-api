@@ -9,10 +9,19 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { businessApi } from './api';
-import type { Task, ActivityHistoryItem, PhaseSwimlaneModel } from '@ronl/shared';
-import type { StatusKey } from '../pages/infra-board/rip-model';
+import type {
+  Task,
+  ActivityHistoryItem,
+  HistoricTask,
+  LogRegel,
+  Persoon,
+  RipOpenTask,
+  PhaseSwimlaneModel,
+  ProjectenPlanning,
+  StandaardplanningVersie,
+} from '@ronl/shared';
 import { RIP_PHASES } from '../pages/infra-board/rip-phases.catalog';
-import type { InstanceDocumentsData } from './rip-documents.types';
+import type { InstanceDocument, InstanceDocumentsData } from './rip-documents.types';
 
 export interface RipPhaseInstance {
   id: string;
@@ -33,7 +42,7 @@ export interface RipPhaseInstanceRow extends RipPhaseInstance {
   phaseCode: string;
 }
 
-interface AsyncState<T> {
+export interface AsyncState<T> {
   data: T | null;
   loading: boolean;
   error: boolean;
@@ -185,8 +194,8 @@ export const RipActiveAcrossPhasesContext = createContext<AsyncState<RipPhaseIns
  * Running instances portfolio-wide, across every deployed phase.
  *
  * Reads a single shared fetch out of `RipActiveAcrossPhasesContext` rather
- * than triggering its own request: Portfolio, InfraCommandPalette,
- * ProjectDetail and the Infra-board page root all called this hook
+ * than triggering its own request: the overview, InfraCommandPalette,
+ * MijnProjecten and the Infra-board page root all called this hook
  * independently, and since `useAsync` has no cache or dedup that meant four
  * separate requests for the same data on every render of the board.
  * `RipActiveAcrossPhasesProvider`, mounted once at the Infra-board root,
@@ -196,7 +205,7 @@ export const RipActiveAcrossPhasesContext = createContext<AsyncState<RipPhaseIns
  * back to its own fetch — the same choice `usePaData` makes in
  * `PaDataProvider.tsx`. Every real consumer today is inside the provider (see
  * `RipActiveAcrossPhasesProvider`'s own comment for how that was checked:
- * Portfolio/ProjectDetail only ever render via `InfraSectionRouter`, which
+ * the tabs only ever render via `InfraSectionRouter`, which
  * only `InfraBoardDashboard` imports, and `InfraCommandPalette` is mounted
  * directly by it too), so a call outside the provider is a wiring mistake —
  * a new consumer added somewhere else in the tree — worth failing loudly on
@@ -230,8 +239,8 @@ export const RipCompletedAcrossPhasesContext = createContext<AsyncState<
  * Finished instances portfolio-wide, across every phase: the running list's
  * counterpart, needed for a project that finished a phase and has not
  * started the next one -- it has no running instance, so
- * `useRipActiveAcrossPhases` alone leaves it out (see waitingInstances in
- * infra-board.data.ts). Shared by the same provider, refreshed with it, and
+ * `useRipActiveAcrossPhases` alone leaves it out (see buildProjects in
+ * @ronl/shared). Shared by the same provider, refreshed with it, and
  * throws outside it for the same reason.
  */
 export const useRipCompletedAcrossPhases = (): AsyncState<RipPhaseCompletedRow[]> => {
@@ -407,15 +416,26 @@ export const usePhaseSwimlane = (phaseCode: string | null): AsyncState<PhaseSwim
   };
 };
 
-/** Activity-history for a process instance — drives swimlane node status. */
-export const useActivityHistory = (instanceId: string | null) =>
-  useAsync<ActivityHistoryItem[]>(
-    () =>
-      instanceId
-        ? businessApi.process.activityHistory(instanceId)
-        : Promise.resolve({ success: true, data: [] }),
-    [instanceId]
-  );
+/**
+ * Activity-history for a process instance — drives swimlane node status. Never
+ * another instance's while this one's is on its way, as in usePhaseSwimlane:
+ * one sub-phase would show the steps and tasks of another.
+ */
+export const useActivityHistory = (
+  instanceId: string | null
+): AsyncState<ActivityHistoryItem[]> => {
+  const state = useAsync<{ van: string | null; items: ActivityHistoryItem[] }>(async () => {
+    if (!instanceId) return { success: true, data: { van: null, items: [] } };
+    const res = await businessApi.process.activityHistory(instanceId);
+    return { success: res.success, data: res.data && { van: instanceId, items: res.data } };
+  }, [instanceId]);
+  const past = state.data?.van === instanceId;
+  return {
+    ...state,
+    data: past ? state.data!.items : null,
+    loading: state.loading || (!past && !state.error),
+  };
+};
 
 /** An instance's documents + variables. The three names are R2.1's document
  *  set; instances of a phase that ships none get null for all three.
@@ -432,21 +452,76 @@ export const useInstanceDocuments = (instanceId: string | null, refreshKey: numb
     [instanceId, refreshKey]
   );
 
-// ── Mapping live tasks → "Mijn to do" rows ──────────────────────────────────
-export interface LiveTodo {
-  taskId: string;
-  prio: StatusKey;
-  titel: string;
-  proj: string;
-  sub: string;
-  processInstanceId: string;
-}
+/**
+ * The documents of several runs of one project, per sub-phase. Without the
+ * live eDOCS reads (versions, map checklists). Null skips the request.
+ */
+export const useDocumentsOfRuns = (
+  runs: readonly { code: string; instanceId: string }[] | null,
+  refreshKey: number
+) =>
+  useAsync<{ code: string; documents: InstanceDocument[] }[]>(
+    async () => ({
+      success: true,
+      data: await Promise.all(
+        (runs ?? []).map(async ({ code, instanceId }) => {
+          const res = await businessApi.rip.instanceDocuments(instanceId, { edocs: false });
+          if (!res.success) throw new Error('documents');
+          return { code, documents: res.data?.documents ?? [] };
+        })
+      ),
+    }),
+    [runs?.map((r) => r.instanceId).join(), refreshKey]
+  );
 
-function startOfDay(d: Date) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
+/** Every open task of every running project, whichever role it is for (GET /v1/rip/tasks/open). */
+export const useRipOpenTasks = () => useAsync<RipOpenTask[]>(() => businessApi.rip.openTasks(), []);
+
+/** The tasks finished last in the tenant, by anyone (GET /v1/task/history, 200 at most). */
+export const useFinishedTasks = () =>
+  useAsync<HistoricTask[]>(() => businessApi.task.history(), []);
+
+/** The process models of several sub-phases. One that cannot be read is left out: its deadlines are not known. */
+export const usePhaseModels = (codes: readonly string[]) =>
+  useAsync<Map<string, PhaseSwimlaneModel>>(async () => {
+    const gelezen = await Promise.all(
+      codes.map(async (code) => {
+        const res = await businessApi.rip.phaseModel(code).catch(() => null);
+        return [code, res?.data] as const;
+      })
+    );
+    return {
+      success: true,
+      data: new Map(gelezen.filter((g): g is [string, PhaseSwimlaneModel] => !!g[1])),
+    };
+  }, [codes.join()]);
+
+/** Every project's team, plan and own deadlines: what deadlines and permissions follow from. */
+export const usePlanning = () => useAsync<ProjectenPlanning>(() => businessApi.rip.projecten(), []);
+
+/** Every version of the standard plan, newest first. */
+export const usePlanVersies = () =>
+  useAsync<StandaardplanningVersie[]>(() => businessApi.rip.planVersies(), []);
+
+/** Who a task can go to. Never the answer for another task; null skips the request. */
+export const useOverzettenNaar = (taskId: string | null) => {
+  const state = useAsync<{ taskId: string; personen: Persoon[] }>(
+    () =>
+      taskId
+        ? businessApi.task.overzettenNaar(taskId)
+        : Promise.resolve({ success: true, data: { taskId: '', personen: [] } }),
+    [taskId]
+  );
+  return { ...state, data: state.data?.taskId === taskId ? state.data!.personen : null };
+};
+
+/** The log of one project; null (an example project) has none. */
+export const useLogboek = (sleutel: string | null) =>
+  useAsync<LogRegel[]>(
+    () =>
+      sleutel ? businessApi.rip.logboek(sleutel) : Promise.resolve({ success: true, data: [] }),
+    [sleutel]
+  );
 
 /**
  * Human label per infra process-definition key, derived from the phase
@@ -469,39 +544,3 @@ const PROCESS_DISPLAY_NAMES: Record<string, string> = Object.fromEntries(
  * boards (infra shows only these; caseworker hides them).
  */
 export const INFRA_PROCESS_KEYS: ReadonlySet<string> = new Set(Object.keys(PROCESS_DISPLAY_NAMES));
-
-/** Bucket the user's open tasks into Vandaag / Deze week / Volgende week by `due`. */
-export function groupTasksByHorizon(tasks: Task[]): {
-  vandaag: LiveTodo[];
-  deze_week: LiveTodo[];
-  volgende_week: LiveTodo[];
-} {
-  const today = startOfDay(new Date());
-  const weekEnd = new Date(today);
-  weekEnd.setDate(weekEnd.getDate() + (7 - today.getDay()));
-  const nextWeekEnd = new Date(weekEnd);
-  nextWeekEnd.setDate(nextWeekEnd.getDate() + 7);
-  const out = {
-    vandaag: [] as LiveTodo[],
-    deze_week: [] as LiveTodo[],
-    volgende_week: [] as LiveTodo[],
-  };
-
-  for (const t of tasks.filter((t) => INFRA_PROCESS_KEYS.has(t.processDefinitionKey ?? ''))) {
-    const due = t.due ? new Date(t.due) : null;
-    const overdue = due ? due < today : false;
-    const todo: LiveTodo = {
-      taskId: t.id,
-      processInstanceId: t.processInstanceId,
-      titel: PROCESS_DISPLAY_NAMES[t.processDefinitionKey ?? ''] ?? t.name,
-      proj: t.processDefinitionKey ?? t.processInstanceId.slice(0, 8),
-      sub: t.name,
-      prio: overdue ? 'overdue' : t.assignee ? 'active' : 'action',
-    };
-    if (!due || (due >= today && due <= weekEnd) || overdue)
-      out[overdue ? 'vandaag' : due && due <= weekEnd ? 'vandaag' : 'deze_week'].push(todo);
-    else if (due <= nextWeekEnd) out.volgende_week.push(todo);
-    else out.volgende_week.push(todo);
-  }
-  return out;
-}

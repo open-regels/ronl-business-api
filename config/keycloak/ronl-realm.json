@@ -358,6 +358,14 @@
         "description": "Infra-board: may change the eDOCS case folder template that new RIP projects start from"
       },
       {
+        "name": "infra-planning-beheer",
+        "description": "Infra-board: may publish a new version of the RIP standard plan"
+      },
+      {
+        "name": "infra-beheerder",
+        "description": "Infra-board: administrator, may manage tasks and project teams in every project. Not rip-beheerder, the road's manager in the process models"
+      },
+      {
         "name": "rip-aandrager",
         "description": "RIP Fase 1 (R2.1) — aandrager/indiener: levert het projectplan en intakeformulier aan"
       },
@@ -1061,6 +1069,7 @@
         "infra-projectteam",
         "infra-medewerker",
         "infra-zaakmap-beheer",
+        "infra-planning-beheer",
         "rip-aandrager",
         "rip-projectleider",
         "rip-ao",

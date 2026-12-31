@@ -3,7 +3,6 @@ import type { ActivityHistoryItem } from '@ronl/shared';
 import type { InstanceDocument } from '../../services/rip-documents.types';
 import {
   countReworkLoops,
-  FASE1_DOCS,
   FASE1_NODE_ROLE,
   getDocProgress,
   getWipStepInfo,
@@ -329,23 +328,13 @@ describe('getDocProgress', () => {
 // cannot rot silently"). Unlike `bpmn-swimlane.test.ts`'s backend version —
 // which checks a hand-copied TRANSCRIPTION of these ids against the actual
 // parsed BPMN, and so cannot see an edit made to the tables below — these
-// tests import FASE1_DOCS/FASE1_NODE_ROLE themselves, so editing either
+// tests import FASE1_NODE_ROLE itself, so editing either
 // table without updating the expected id set here fails immediately. The
 // expected sets are transcriptions in the other direction: hand-derived
 // from the same deployed R2.1 BPMN the backend test parses, not read from
 // it directly (this package has no BPMN parser). Together the two suites
 // triangulate the coupling from both ends; neither alone can.
 describe('rip-model — coupling with the deployed R2.1 BPMN (spec §6.1)', () => {
-  it('every FASE1_DOCS produceNode is one of the expected R2.1 BPMN ids', () => {
-    const expectedIds = new Set([
-      'Task_AanlevrenProjectplan',
-      'Task_AanvullenProjectplan2',
-      'Task_UitvoerenPSU',
-      'Task_AanvullenProjectplan4',
-    ]);
-    expect(FASE1_DOCS.map((d) => d.produceNode)).toEqual([...expectedIds]);
-  });
-
   it('FASE1_NODE_ROLE has exactly the 19 expected R2.1 BPMN ids as keys', () => {
     const expectedIds = [
       'StartEvent_RipPhase1',

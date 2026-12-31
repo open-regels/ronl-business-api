@@ -364,6 +364,28 @@ describe('Flevoland contrast', () => {
   ];
   const FILLS = ['--rba-accent-fill', '--rba-warn-fill'];
   const BACKGROUNDS = ['--rba-paper', '--rba-bg'];
+  /** The Infra-board's own set: text on each background it is used on. */
+  const INFRA_PLAIN = ['--rba-infra-paper', '--rba-infra-page', '--rba-infra-blue-50'];
+  const INFRA_TEXT: Record<string, string[]> = {
+    '--rba-infra-ink': [
+      ...INFRA_PLAIN,
+      '--rba-infra-blue-100',
+      '--rba-infra-done-bg',
+      '--rba-infra-here-bg',
+      '--rba-infra-late-bg',
+      '--rba-infra-soon-bg',
+      '--rba-infra-soon',
+      '--rba-infra-plan',
+    ],
+    '--rba-infra-ink-2': [...INFRA_PLAIN, '--rba-infra-plan'],
+    '--rba-infra-ink-3': INFRA_PLAIN,
+    '--rba-infra-blue': INFRA_PLAIN,
+    '--rba-infra-blue-d': INFRA_PLAIN,
+    '--rba-infra-late': ['--rba-infra-paper', '--rba-infra-late-bg'],
+    '--rba-infra-paper': ['--rba-infra-blue', '--rba-infra-blue-d', '--rba-infra-late'],
+  };
+  /** Borders and dots that carry meaning, on cards. */
+  const INFRA_MARKERS = ['--rba-infra-done', '--rba-infra-ctl'];
   /** Not held to a contrast floor, each for its own reason. */
   const EXEMPT: Record<string, string> = {
     '--rba-rule':
@@ -384,6 +406,12 @@ describe('Flevoland contrast', () => {
     '--rba-font-serif': 'a type family, not a colour',
     '--rba-font-sans': 'a type family, not a colour',
     '--rba-font-mono': 'a type family, not a colour',
+    '--rba-infra-here':
+      'the dot of the current phase, 2.98:1 on white; the dot always stands next to its text',
+    '--rba-infra-line': 'decorative separator, as --rba-rule',
+    '--rba-infra-line-2': 'decorative separator, as --rba-rule',
+    '--rba-infra-plan-line': 'edge of an expected bar; the dates stand in text beside it',
+    '--rba-infra-font': 'a type family, not a colour',
     '--rba-warn-bg-3': 'highlight behind --pac-ink text (a neutral ink, checked as text)',
   };
 
@@ -421,6 +449,17 @@ describe('Flevoland contrast', () => {
     }
   });
 
+  it("the Infra-board's text reaches 4.5:1 and its markers 3:1", () => {
+    for (const [fg, backgrounds] of Object.entries(INFRA_TEXT)) {
+      for (const bg of backgrounds) {
+        expect(contrastRatio(token(fg), token(bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for (const fg of INFRA_MARKERS) {
+      expect(contrastRatio(token(fg), token('--rba-infra-paper')), fg).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('disabled text reaches 4.5:1 on cards', () => {
     expect(contrastRatio(token('--rba-ink-4'), token('--rba-paper'))).toBeGreaterThanOrEqual(4.5);
   });
@@ -435,6 +474,9 @@ describe('Flevoland contrast', () => {
       ...Object.values(STATUS_TEXT).flat(),
       '--rba-on-accent-fill',
       '--rba-on-warn-fill',
+      ...Object.keys(INFRA_TEXT),
+      ...Object.values(INFRA_TEXT).flat(),
+      ...INFRA_MARKERS,
     ]);
     const names = [...TOKENS_CSS.matchAll(/^\s*(--rba-[\w-]+)\s*:/gm)].map((m) => m[1]);
     expect(names.length).toBeGreaterThan(20);

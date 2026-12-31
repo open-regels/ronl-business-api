@@ -18,7 +18,7 @@ jest.mock('@utils/logger', () => ({
   createLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
 }));
 
-import { persistAuditLog, initDb } from './audit.service';
+import { insertAuditLog, persistAuditLog, initDb, type Queryable } from './audit.service';
 import type { AuditLogEntry } from '@/types/audit.types';
 
 const baseEntry: AuditLogEntry = {
@@ -105,5 +105,21 @@ describe('initDb', () => {
   it('does not throw when the database is unavailable', async () => {
     mockDb.connect.mockRejectedValueOnce(new Error('ECONNREFUSED'));
     await expect(initDb()).resolves.toBeUndefined();
+  });
+});
+
+describe('insertAuditLog', () => {
+  it('returns the id of the line', async () => {
+    const one = jest.fn().mockResolvedValue({ id: 7 });
+    expect(await insertAuditLog({ one } as unknown as Queryable, baseEntry)).toBe(7);
+    expect(one.mock.calls[0][0]).toContain('RETURNING id');
+    expect(one.mock.calls[0][1]).toMatchObject({ tenantId: 'flevoland', resourceId: null });
+  });
+
+  it('throws when the line cannot be saved', async () => {
+    const one = jest.fn().mockRejectedValue(new Error('db down'));
+    await expect(insertAuditLog({ one } as unknown as Queryable, baseEntry)).rejects.toThrow(
+      'db down'
+    );
   });
 });

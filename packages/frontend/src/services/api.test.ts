@@ -596,6 +596,13 @@ describe('businessApi.rip', () => {
     expect(seen).toBe('/v1/rip/phases/completed');
   });
 
+  it('openTasks reads the open tasks of every role', async () => {
+    server.use(
+      http.get('*/rip/tasks/open', () => HttpResponse.json({ success: true, data: [{ id: 't' }] }))
+    );
+    expect(await businessApi.rip.openTasks()).toEqual({ success: true, data: [{ id: 't' }] });
+  });
+
   it('instanceDocuments fetches an instance document bundle', async () => {
     server.use(
       http.get('*/rip/instances/pi-1/documents', () =>
@@ -839,5 +846,63 @@ describe('businessApi.externalStatus', () => {
 describe('businessApi.getBaseUrl', () => {
   it('returns the configured API base URL', () => {
     expect(businessApi.getBaseUrl()).toBe(TEST_CONFIG.apiUrl);
+  });
+});
+
+describe('Beheer', () => {
+  const plan = {
+    inhoud: { lines: [], leadTimes: { overleg: 1, document: 1, overig: 1 }, rules: {} },
+    basisVersie: 1,
+    aanleiding: 'Correctie',
+    toelichting: 'x',
+    toepassenOp: 'nieuw' as const,
+  };
+  const team = { projectleider: { id: 'jan', naam: 'Jan' }, projectondersteuner: null };
+
+  it('sends each change to its own address', async () => {
+    const gezien: unknown[] = [];
+    server.use(
+      http.all('*', async ({ request }) => {
+        const { pathname, search } = new URL(request.url);
+        const body = request.method === 'GET' ? null : await request.json();
+        gezien.push([request.method, pathname.replace(/^.*\/v1/, '') + search, body]);
+        return HttpResponse.json({ success: true, data: [] });
+      })
+    );
+    await businessApi.process.start('RipR21Process', { projectNumber: '1' }, undefined, team);
+    await businessApi.task.overzettenNaar('t 1');
+    await businessApi.task.zetOver('t 1', 'jan', 'verlof');
+    await businessApi.rip.logboek();
+    await businessApi.rip.logboek('a', 7);
+    await businessApi.rip.bewaarTeam('a b', team);
+    await businessApi.rip.planVersies();
+    await businessApi.rip.publiceerPlan(plan);
+    expect(gezien).toEqual([
+      ['POST', '/process/RipR21Process/start', { variables: { projectNumber: '1' }, team }],
+      ['GET', '/task/t%201/assignee', null],
+      ['POST', '/task/t%201/assignee', { assignee: 'jan', reden: 'verlof' }],
+      ['GET', '/rip/logboek', null],
+      ['GET', '/rip/logboek?project=a&voor=7', null],
+      ['PUT', '/rip/projecten/a%20b/team', team],
+      ['GET', '/rip/standaardplanning/versies', null],
+      ['POST', '/rip/standaardplanning/versies', plan],
+    ]);
+  });
+
+  it('hands a refusal on with its reason, but not a lost connection', async () => {
+    server.use(
+      http.post('*/assignee', () =>
+        HttpResponse.json(
+          { status: 422, title: 'x', detail: 'Kies iemand', code: 'ACTIEHOUDER_ONGELDIG' },
+          { status: 422, headers: { 'Content-Type': 'application/problem+json' } }
+        )
+      )
+    );
+    expect(await businessApi.task.zetOver('t', 'x', 'verlof')).toMatchObject({
+      success: false,
+      error: { code: 'ACTIEHOUDER_ONGELDIG', message: 'Kies iemand' },
+    });
+    server.use(http.post('*/assignee', () => HttpResponse.error()));
+    await expect(businessApi.task.zetOver('t', 'x', 'verlof')).rejects.toThrow();
   });
 });

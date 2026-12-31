@@ -30,10 +30,13 @@ export async function initDb(): Promise<void> {
   }
 }
 
-export async function persistAuditLog(entry: AuditLogEntry & { azp?: string }): Promise<void> {
-  try {
-    await db.none(
-      `INSERT INTO audit_logs (
+/** The database, or a transaction on it. */
+export type Queryable = Pick<
+  pgPromise.ITask<object>,
+  'none' | 'one' | 'oneOrNone' | 'any' | 'result'
+>;
+
+const INSERT = `INSERT INTO audit_logs (
         timestamp, tenant_id, user_id, action,
         resource_type, resource_id, details,
         ip_address, user_agent, result, error_message, request_id
@@ -41,22 +44,36 @@ export async function persistAuditLog(entry: AuditLogEntry & { azp?: string }): 
         $<timestamp>, $<tenantId>, $<userId>, $<action>,
         $<resourceType>, $<resourceId>, $<details:json>,
         $<ipAddress>, $<userAgent>, $<result>, $<errorMessage>, $<requestId>
-      )`,
-      {
-        timestamp: entry.timestamp,
-        tenantId: entry.tenantId ?? entry.azp ?? 'unknown',
-        userId: entry.userId,
-        action: entry.action,
-        resourceType: entry.resourceType ?? null,
-        resourceId: entry.resourceId ?? null,
-        details: entry.details ?? null,
-        ipAddress: entry.ipAddress ? entry.ipAddress.replace(/:\d+$/, '') : null,
-        userAgent: entry.userAgent ?? null,
-        result: entry.result,
-        errorMessage: entry.errorMessage ?? null,
-        requestId: entry.requestId ?? null,
-      }
-    );
+      )`;
+
+const insertValues = (entry: AuditLogEntry & { azp?: string }) => ({
+  timestamp: entry.timestamp,
+  tenantId: entry.tenantId ?? entry.azp ?? 'unknown',
+  userId: entry.userId,
+  action: entry.action,
+  resourceType: entry.resourceType ?? null,
+  resourceId: entry.resourceId ?? null,
+  details: entry.details ?? null,
+  ipAddress: entry.ipAddress ? entry.ipAddress.replace(/:\d+$/, '') : null,
+  userAgent: entry.userAgent ?? null,
+  result: entry.result,
+  errorMessage: entry.errorMessage ?? null,
+  requestId: entry.requestId ?? null,
+});
+
+/**
+ * Saves a line that must be there, and returns its id. Unlike persistAuditLog
+ * it throws: call it in the transaction of the change it describes, so that
+ * neither exists without the other.
+ */
+export async function insertAuditLog(t: Queryable, entry: AuditLogEntry): Promise<number> {
+  const { id } = await t.one<{ id: number }>(`${INSERT} RETURNING id`, insertValues(entry));
+  return id;
+}
+
+export async function persistAuditLog(entry: AuditLogEntry & { azp?: string }): Promise<void> {
+  try {
+    await db.none(INSERT, insertValues(entry));
   } catch (error) {
     logger.error('Failed to persist audit log to database', {
       error: error instanceof Error ? error.message : String(error),

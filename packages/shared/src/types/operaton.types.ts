@@ -67,6 +67,8 @@ export interface HistoricTask {
   startTime: string;
   endTime: string;
   duration: number;
+  /** 'completed', or 'deleted' when the process was stopped before the task was done. */
+  deleteReason?: string | null;
   /**
    * Owning board, read from the process definition's `boardOwner` extension
    * property (tagged at deploy time by LDE). Null for untagged/legacy processes,
@@ -94,12 +96,20 @@ export interface ProcessLineage {
  * decisions, gateways and events — i.e. everything the engine executed,
  * including the automated steps a caseworker never sees in the task inbox.
  */
+/** An open task of a running RIP sub-phase, whoever it is for. */
+export type RipOpenTask = Pick<
+  Task,
+  'id' | 'name' | 'created' | 'processInstanceId' | 'taskDefinitionKey'
+> & { assignee: string | null };
+
 export interface ActivityHistoryItem {
   id: string;
   activityId: string;
   activityName: string | null;
   /** Operaton activity type, e.g. userTask, serviceTask, exclusiveGateway, startEvent. */
   activityType: string;
+  /** The task of a userTask step, also when it is not this user's to work on. */
+  taskId?: string | null;
   assignee: string | null;
   startTime: string;
   /** null while the step is still running. */

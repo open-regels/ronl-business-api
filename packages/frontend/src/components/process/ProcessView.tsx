@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode, type Ref } from 'react';
+import { useMemo, type ComponentProps, type ReactNode, type Ref } from 'react';
 import type { PhaseSwimlaneModel, SwimNode } from '@ronl/shared';
 import PhaseSwimlane from './PhaseSwimlane';
 import { myLaneKeys } from './laneSteps';
@@ -40,11 +40,14 @@ export default function ProcessView({
   onOpenCall,
   viewer: viewerOverride,
   titleRef,
+  activeLabel,
+  ...swimlane
 }: {
   model: PhaseSwimlaneModel;
   statusById: Record<string, StatusKey>;
   tasks?: readonly ProcessTask[];
-  title: ProcessViewTitle;
+  /** Leave it out where the page has its own heading. */
+  title?: ProcessViewTitle;
   stepper?: ReactNode;
   /** The task this view is about: outlined unless it is the viewer's own (that one has its tab). */
   focusNodeId?: string | null;
@@ -53,7 +56,12 @@ export default function ProcessView({
   onOpenCall?: (node: SwimNode) => void;
   viewer?: Viewer;
   titleRef?: Ref<HTMLHeadingElement>;
-}) {
+  /** What the legend calls a running step; 'Loopt' by default. */
+  activeLabel?: string;
+} & Pick<
+  ComponentProps<typeof PhaseSwimlane>,
+  'onSelectNode' | 'selectedNodeId' | 'zoom' | 'greyUntakenLines'
+>) {
   const tokenViewer = useViewer();
   const viewer = viewerOverride ?? tokenViewer;
   const marks = useMemo(() => nodeMarks(model, tasks, viewer), [model, tasks, viewer]);
@@ -63,15 +71,17 @@ export default function ProcessView({
   return (
     <div className="pv pbd">
       {stepper}
-      <div className="pb-phase-titlebar">
-        <h3 ref={titleRef} {...(titleRef ? { tabIndex: -1 } : {})}>
-          {title.crumbs}
-          {title.name} <span className="rcode">{title.code}</span>
-        </h3>
-        <span className="meta">
-          Processtappen &amp; rollen — procesmodel{title.live ? ' (live)' : ''}
-        </span>
-      </div>
+      {title && (
+        <div className="pb-phase-titlebar">
+          <h3 ref={titleRef} {...(titleRef ? { tabIndex: -1 } : {})}>
+            {title.crumbs}
+            {title.name} <span className="rcode">{title.code}</span>
+          </h3>
+          <span className="meta">
+            Processtappen &amp; rollen — procesmodel{title.live ? ' (live)' : ''}
+          </span>
+        </div>
+      )}
       <ul className="pv-legend" aria-label="Legenda">
         {entries.map((e) => (
           <li key={e.key} data-legend={e.key}>
@@ -84,7 +94,7 @@ export default function ProcessView({
                   : undefined
               }
             />
-            {e.label}
+            {e.key === 'active' ? (activeLabel ?? e.label) : e.label}
           </li>
         ))}
       </ul>
@@ -96,6 +106,7 @@ export default function ProcessView({
         focusNodeId={focusNodeId}
         scrollToNodeId={scrollToNodeId}
         onOpenCall={onOpenCall}
+        {...swimlane}
       />
     </div>
   );

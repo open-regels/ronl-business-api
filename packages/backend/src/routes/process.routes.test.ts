@@ -62,6 +62,11 @@ jest.mock('@services/operaton.service', () => ({
   },
 }));
 jest.mock('@middleware/audit.middleware', () => ({ auditLog: jest.fn() }));
+const mockStartProject = jest.fn();
+jest.mock('@/infra-planning/project-start', () => ({
+  PROJECT_START_KEY: 'RipR21Process',
+  startProject: (...a: unknown[]) => mockStartProject(...a),
+}));
 jest.mock('axios', () => ({
   __esModule: true,
   default: {
@@ -1280,5 +1285,81 @@ describe('the access check does not read every variable', () => {
     const res = await auth(request(app).get('/v1/process/pi/variables'));
     expect(res.status).toBe(403);
     expect(svc.getProcessVariables).not.toHaveBeenCalled();
+  });
+});
+
+const mockBestaand = jest.fn();
+const mockTeam = jest.fn();
+jest.mock('@/infra-planning/live-projecten', () => ({
+  projectMetNummer: (...a: unknown[]) => mockBestaand(...a),
+}));
+jest.mock('@/infra-planning/personen', () => ({
+  controleerTeam: (...a: unknown[]) => mockTeam(...a),
+}));
+
+describe('starting a RIP project', () => {
+  const jan = { id: 'u-2', naam: 'Jan' };
+  const start = (key: string, team: unknown) =>
+    request(app)
+      .post(`/v1/process/${key}/start`)
+      .set('x-test-auth', '1')
+      .send({ variables: { projectNumber: '24102', projectName: 'Weg' }, team });
+
+  beforeEach(() => {
+    svc.startProcess.mockResolvedValue({ id: 'pi-1', businessKey: 'k' });
+    mockBestaand.mockReset().mockResolvedValue(undefined);
+    mockTeam.mockReset().mockImplementation(async (_t, waarde) => ({ ok: true, waarde }));
+    mockStartProject.mockReset();
+    mockStartProject.mockImplementation((_req, _project, doe: () => unknown) => doe());
+  });
+
+  it('stores the project with its team when R2.1 starts', async () => {
+    const res = await start('RipR21Process', { projectleider: jan });
+    expect(res.status).toBe(201);
+    expectToMatchOperation(res, 'post', '/process/{key}/start');
+    const [, project] = mockStartProject.mock.calls[0];
+    expect(project).toEqual({
+      sleutel: svc.startProcess.mock.calls[0][1].businessKey,
+      nummer: '24102',
+      naam: 'Weg',
+      team: { projectleider: jan, projectondersteuner: null },
+    });
+  });
+
+  it.each(['Weg', ''])('refuses a number that exists already (%p)', async (projectName) => {
+    mockBestaand.mockResolvedValue({ row: { projectName } });
+    const res = await start('RipR21Process', null);
+    expect(res.status).toBe(409);
+    expectToMatchOperation(res, 'post', '/process/{key}/start');
+    expect(res.body.code).toBe('PROJECT_BESTAAT_AL');
+    expect(svc.startProcess).not.toHaveBeenCalled();
+    // Only R2.1 starts a project; later sub-phases carry its number.
+    expect((await start('RipR22Process', null)).status).toBe(201);
+  });
+
+  it('refuses a team of people the board does not know', async () => {
+    mockTeam.mockResolvedValue({ ok: false, melding: 'Kies iemand' });
+    const res = await start('RipR21Process', { projectleider: jan });
+    expect(res.status).toBe(422);
+    expectToMatchOperation(res, 'post', '/process/{key}/start');
+    expect(mockStartProject).not.toHaveBeenCalled();
+  });
+
+  it('stores one without a number, a name or a team too', async () => {
+    const res = await request(app)
+      .post('/v1/process/RipR21Process/start')
+      .set('x-test-auth', '1')
+      .send({ variables: {} });
+    expect(res.status).toBe(201);
+    expect(mockStartProject.mock.calls[0][1]).toMatchObject({ nummer: '', naam: '' });
+  });
+
+  it('refuses a team it cannot read, and ignores one for any other process', async () => {
+    const res = await start('RipR21Process', { projectleider: 'Jan' });
+    expect(res.status).toBe(400);
+    expectToMatchOperation(res, 'post', '/process/{key}/start');
+    expect(svc.startProcess).not.toHaveBeenCalled();
+    expect((await start('RipR22Process', { projectleider: 'Jan' })).status).toBe(201);
+    expect(mockStartProject).not.toHaveBeenCalled();
   });
 });

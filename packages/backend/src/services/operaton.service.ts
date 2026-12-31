@@ -10,6 +10,7 @@ import {
   Task,
   ActivityHistoryItem,
   ProcessLineage,
+  RipOpenTask,
 } from '@ronl/shared';
 import type { PhaseSwimlaneModel } from '@ronl/shared';
 import type { DocumentTemplate } from '@services/document/documentTemplate.types';
@@ -605,6 +606,7 @@ export class OperatonService {
         activityId: string;
         activityName: string | null;
         activityType: string;
+        taskId?: string | null;
         assignee: string | null;
         startTime: string;
         endTime: string | null;
@@ -620,6 +622,7 @@ export class OperatonService {
         activityId: a.activityId,
         activityName: a.activityName,
         activityType: a.activityType,
+        taskId: a.taskId ?? null,
         assignee: a.assignee,
         startTime: a.startTime,
         endTime: a.endTime,
@@ -1757,6 +1760,12 @@ export class OperatonService {
     }
   }
 
+  /** Put a task on someone's name, also when it is on somebody else's. */
+  async setTaskAssignee(taskId: string, userId: string): Promise<void> {
+    await this.client.post(`/task/${engineSegment(taskId)}/assignee`, { userId });
+    logger.info('Task assigned', { taskId, userId });
+  }
+
   /**
    * Evaluate a DMN decision
    */
@@ -1968,6 +1977,25 @@ export class OperatonService {
   }
 
   /**
+   * Every open task of the given RIP phase processes for a municipality,
+   * whichever role it is for: one engine query for all projects together.
+   */
+  async getRipOpenTasks(processDefinitionKeys: string[], tenantId: string): Promise<RipOpenTask[]> {
+    const res = await this.client.post('/task', {
+      processDefinitionKeyIn: processDefinitionKeys,
+      processVariables: [{ name: 'municipality', operator: 'eq', value: tenantId }],
+    });
+    return (res.data as Task[]).map((t) => ({
+      id: t.id,
+      name: t.name,
+      assignee: t.assignee ?? null,
+      created: t.created,
+      processInstanceId: t.processInstanceId,
+      taskDefinitionKey: t.taskDefinitionKey,
+    }));
+  }
+
+  /**
    * Active instances of one RIP phase process. Takes the process-definition
    * key, not the phase code; the caller resolves it via RIP_PHASE_KEYS.
    */
@@ -2038,6 +2066,34 @@ export class OperatonService {
     ]);
 
     return { variables, intakeReport, psuReport, pdp };
+  }
+
+  /** The sub-phase a task belongs to: when it started, on which model, for which project. */
+  async getRipInstanceHead(processInstanceId: string): Promise<{
+    processDefinitionId: string;
+    businessKey: string | null;
+    startTime: string;
+    projectNumber: string;
+    projectName: string;
+  }> {
+    const [instance, vars] = await Promise.all([
+      this.client.get(`/history/process-instance/${engineSegment(processInstanceId)}`),
+      this.client.post('/history/variable-instance', {
+        processInstanceIdIn: [processInstanceId],
+        variableNameIn: ['projectNumber', 'projectName'],
+      }),
+    ]);
+    const valueOf = (name: string) =>
+      String(
+        (vars.data as { name: string; value: unknown }[]).find((v) => v.name === name)?.value ?? ''
+      );
+    return {
+      processDefinitionId: instance.data.processDefinitionId,
+      businessKey: instance.data.businessKey ?? null,
+      startTime: instance.data.startTime,
+      projectNumber: valueOf('projectNumber'),
+      projectName: valueOf('projectName'),
+    };
   }
 
   /**
@@ -2191,6 +2247,14 @@ export class OperatonService {
     tenantId?: string
   ): Promise<PhaseSwimlaneModel> {
     const definitionId = await this.getCurrentDefinitionId(processKey, tenantId);
+    return this.getSwimlaneModelOfDefinition(definitionId, phaseCode);
+  }
+
+  /** The model of one version of a process: the one an instance runs on. */
+  async getSwimlaneModelOfDefinition(
+    definitionId: string,
+    phaseCode: string
+  ): Promise<PhaseSwimlaneModel> {
     const cacheKey = `${definitionId}::${phaseCode}`;
     const cached = this.phaseSwimlaneCache.get(cacheKey);
     if (cached) return cached;

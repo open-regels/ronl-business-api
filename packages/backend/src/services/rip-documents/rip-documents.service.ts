@@ -260,6 +260,8 @@ export async function listInstanceWorkspace(
 interface Caller {
   userId: string;
   roles: string[];
+  /** Whether they manage the tasks of the project with this key (Infra-board). */
+  beheertProject?: (sleutel: string) => Promise<boolean>;
 }
 
 /**
@@ -299,7 +301,7 @@ async function openTaskFor(
     );
   }
   // Who may link is who may complete (#498): a member of the task's candidate
-  // groups, or the person it is assigned to.
+  // groups, the person it is assigned to, or whoever manages the project's tasks.
   if (
     !mayWorkTask(
       caller,
@@ -308,7 +310,8 @@ async function openTaskFor(
         groups: spec.candidateGroups,
         users: [],
       }
-    )
+    ) &&
+    !(await caller.beheertProject?.(ctx.businessKey || instanceId))
   ) {
     throw new RipDocumentError(403, 'NOT_CANDIDATE', 'U mag deze taak niet uitvoeren.');
   }

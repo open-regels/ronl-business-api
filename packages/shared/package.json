@@ -8,7 +8,9 @@
     "build": "tsc",
     "prepare": "tsc",
     "clean": "rm -rf dist",
-    "type-check": "tsc --noEmit"
+    "test": "vitest run --coverage",
+    "test:serial": "vitest run --coverage --no-file-parallelism",
+    "type-check": "tsc -p tsconfig.test.json"
   },
   "keywords": [
     "types",
@@ -17,6 +19,8 @@
   "author": "RONL Team",
   "license": "EUPL-1.2",
   "devDependencies": {
-    "typescript": "^5.9.3"
+    "@vitest/coverage-v8": "^4.1.12",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   }
 }

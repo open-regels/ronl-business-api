@@ -96,6 +96,12 @@ jobs:
         working-directory: packages/frontend
         run: npm run lint
 
+      # @ronl/shared is compiled into this app, so its suite explains a break
+      # in the suite below. Same per-file 80% branch floor (#80).
+      - name: Unit tests (shared)
+        working-directory: packages/shared
+        run: npm test
+
       # See azure-frontend-acc.yml for why pa-cockpit's suite runs here: it is
       # a library with no deploy workflow of its own, already inside the paths
       # that select this deploy (scripts/promotion-targets.sh since #177), and

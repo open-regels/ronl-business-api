@@ -25,12 +25,12 @@ import {
  * a private fetch of its own.
  *
  * Mounted once, at the Infra-board root (InfraBoardDashboard.tsx), wrapping
- * its whole tree. That covers every real consumer: Portfolio.tsx and
- * ProjectDetail.tsx only ever render via InfraSectionRouter, which only
+ * its whole tree. That covers every real consumer: the board's tabs
+ * only ever render via InfraSectionRouter, which only
  * InfraBoardDashboard.tsx imports (`grep -rln` for their importers turns up
  * nothing else), and InfraCommandPalette.tsx is mounted directly by
  * InfraBoardDashboard.tsx too. So all four of today's callers —
- * Portfolio, InfraCommandPalette, ProjectDetail and the page root itself —
+ * Projectenoverzicht, InfraCommandPalette, MijnProjecten and the page root itself —
  * end up under this one provider and share its one request.
  *
  * Fetching once must not mean fetching once per page load. Instances start

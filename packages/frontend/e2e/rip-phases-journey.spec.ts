@@ -11,6 +11,7 @@ import {
   type RouteAnswers,
 } from './helpers/rip-journey';
 import { isProductionTarget } from './helpers/target';
+import { openBeheer, openInfraTab, openPhaseFromFaseladder } from './helpers/infra-board';
 
 /**
  * RIP phases R2.3 and R3.1 to R6.1, each from start to end through the
@@ -166,13 +167,12 @@ const JOURNEYS: Journey[] = [
 
 /** Opens the Faseladder; its live counts are read again on the way in. */
 async function openFaseladder(page: Page): Promise<void> {
-  await page.locator('.v2-tabs button', { hasText: 'Mijn dag' }).first().click();
+  await openInfraTab(page, 'Mijn taken');
   const counts = page.waitForResponse(
     (r) => r.url().includes('/rip/phases/counts') && r.request().method() === 'GET',
     { timeout: 30_000 }
   );
-  await page.locator('.v2-tabs button', { hasText: 'Beheer' }).first().click();
-  await page.locator('.v2-rail button', { hasText: 'Faseladder' }).first().click();
+  await openBeheer(page, 'Faseladder');
   await expect(page.getByRole('heading', { name: 'Faseladder' })).toBeVisible();
   await counts;
 }
@@ -180,8 +180,7 @@ async function openFaseladder(page: Page): Promise<void> {
 /** Opens a phase's own page, from anywhere on the board. */
 async function openPhase(page: Page, code: string): Promise<void> {
   await openFaseladder(page);
-  await page.locator('.v2-rail button', { hasText: code }).first().click();
-  await expect(page.locator('.pb-h1 .pb-phase-chip')).toHaveText(code);
+  await openPhaseFromFaseladder(page, code);
 }
 
 test.describe('RIP phases after R2.1', () => {

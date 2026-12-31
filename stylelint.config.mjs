@@ -28,6 +28,7 @@ const ROOTS = {
   "packages/frontend/src/pages/caseworker-v2/dashboard-v2.css": [".cwd-v2"],
   "packages/frontend/src/pages/caseworker-v2/regelsimulatie.css": [".cwd-v2"],
   "packages/frontend/src/pages/infra-board/dashboard-infra.css": [".pbd"],
+  "packages/frontend/src/pages/infra-board/werkoverzicht.css": [".ib"],
   "packages/frontend/src/pages/login-choice/login-portal.css": [".lcp"],
   "packages/frontend/src/pages/woo/dashboard-woo.css": [".wood"],
   "packages/pa-cockpit/src/pages/public-affairs-v2/dashboard-pa.css": [".pac"],

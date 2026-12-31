@@ -21,6 +21,7 @@ import {
   sjabloonVersie,
   sjabloonVersies,
 } from '@/infra-zaakmap/zaakmap.db';
+import { metRol } from '@auth/realm-role';
 import { edocsOf, requireEdocsPrincipal, ripEdocsAccess, sendEdocsError } from './edocs.access';
 
 const router = express.Router();
@@ -37,12 +38,6 @@ const BOARD_ROLES = ['infra-projectteam', ZAAKMAP_BEHEER_ROLE];
 const MAX_OPMERKING = 500;
 const KEUZES: readonly unknown[] = ['sjabloon', 'aangepast', 'bestaand'] satisfies ZaakmapKeuze[];
 
-const metRol =
-  (rollen: string[], detail: string): RequestHandler =>
-  (req, res, next) => {
-    if (req.user?.roles?.some((r) => rollen.includes(r))) return next();
-    sendProblem(res, req, { status: 403, code: 'FORBIDDEN', detail });
-  };
 const boardOnly = metRol(BOARD_ROLES, 'The case folder is for the Infra project team.');
 const beheerOnly = metRol(
   [ZAAKMAP_BEHEER_ROLE],

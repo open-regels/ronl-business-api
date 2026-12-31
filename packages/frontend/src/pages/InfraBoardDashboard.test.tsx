@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { BrowserRouter } from 'react-router';
 import InfraBoardDashboard from './InfraBoardDashboard';
-import { getMockPortfolio } from './infra-board/infra-board.data';
+import type { BoardPlek } from './infra-board/board-plek';
 
-const mockNavigate = vi.hoisted(() => vi.fn());
-vi.mock('react-router', () => ({ useNavigate: () => mockNavigate }));
-
-const mockKeycloak = vi.hoisted(() => ({
-  authenticated: false,
-  logout: vi.fn(),
-}));
+const mockKeycloak = vi.hoisted(() => ({ authenticated: false, logout: vi.fn() }));
 const mockGetUser = vi.hoisted(() => vi.fn());
 vi.mock('../services/keycloak', () => ({ default: mockKeycloak, getUser: mockGetUser }));
 
@@ -23,456 +18,222 @@ const mockTenant = vi.hoisted(() => ({
 }));
 vi.mock('../services/tenant', () => mockTenant);
 
+/** Shows the place it is given; a click on it makes unsaved changes. */
 vi.mock('../components/InfraBoardDashboard/InfraSectionRouter', () => ({
-  default: (props: {
-    mode: string;
-    section: string;
-    onUnsavedChange: (unsaved: boolean) => void;
-  }) => (
+  default: (props: { plek: BoardPlek; onUnsavedChange: (unsaved: boolean) => void }) => (
     <div data-testid="section-router" onClick={() => props.onUnsavedChange(true)}>
-      {props.mode}:{props.section}
+      {JSON.stringify(props.plek)}
     </div>
   ),
 }));
 vi.mock('../components/InfraBoardDashboard/InfraCommandPalette', () => ({
-  default: (props: {
-    open: boolean;
-    onSelectSection: (id: string) => void;
-    onSelectProject: (ref: { nr: string }) => void;
-  }) =>
-    props.open ? (
-      <div data-testid="palette">
-        palette-open
-        <button onClick={() => props.onSelectSection('zaakmap-sjabloon')}>naar zaakmap</button>
-        <button onClick={() => props.onSelectProject({ nr: '1' })}>naar project</button>
-      </div>
-    ) : null,
+  default: (props: { onGa: (plek: BoardPlek) => void }) => (
+    <div data-testid="palette">
+      <button onClick={() => props.onGa({ tab: 'beheer', onderdeel: 'zaakmap-sjabloon' })}>
+        naar zaakmap
+      </button>
+      <button onClick={() => props.onGa({ tab: 'project', project: { nr: '1' } })}>
+        naar project
+      </button>
+    </div>
+  ),
 }));
 vi.mock('../components/InfraBoardDashboard/InfraDock', () => ({
   default: () => <div data-testid="dock">dock</div>,
 }));
-vi.mock('../components/InfraBoardDashboard/InfraNoAccessPanel', () => ({
-  default: () => <div data-testid="no-access">no access</div>,
-}));
 vi.mock('../components/SessionExpiryWarning', () => ({ default: () => null }));
-vi.mock('./ChangelogPanel', () => ({ default: () => null }));
+vi.mock('./ChangelogPanel', () => ({
+  default: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div>changelog-open</div> : null),
+}));
 
-const mockUseOpenTasks = vi.hoisted(() => vi.fn());
-const mockUseRipActiveAcrossPhases = vi.hoisted(() => vi.fn());
-const mockUseRipCompletedAcrossPhases = vi.hoisted(() => vi.fn());
-const mockUseDeployedProcessKeys = vi.hoisted(() => vi.fn());
-const mockUseLivePhaseCounts = vi.hoisted(() => vi.fn());
+const mockReload = vi.hoisted(() => vi.fn());
 vi.mock('../services/infra.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/infra.api')>();
-  return {
-    ...actual,
-    useOpenTasks: mockUseOpenTasks,
-    useRipActiveAcrossPhases: mockUseRipActiveAcrossPhases,
-    useRipCompletedAcrossPhases: mockUseRipCompletedAcrossPhases,
-    useDeployedProcessKeys: mockUseDeployedProcessKeys,
-    useLivePhaseCounts: mockUseLivePhaseCounts,
-  };
+  const idle = { data: null, loading: false, error: false, reload: mockReload };
+  return { ...actual, useRipActiveAcrossPhases: () => idle };
 });
 
-describe('InfraBoardDashboard', () => {
-  beforeEach(() => {
-    mockKeycloak.authenticated = false;
-    mockGetUser.mockReturnValue(null);
-    window.sessionStorage.clear();
-    mockUseOpenTasks.mockReturnValue({ data: null, loading: false, error: false, reload: vi.fn() });
-    mockUseRipActiveAcrossPhases.mockReturnValue({
-      data: null,
-      loading: false,
-      error: false,
-      reload: vi.fn(),
-    });
-    mockUseRipCompletedAcrossPhases.mockReturnValue({
-      data: null,
-      loading: false,
-      error: false,
-      reload: vi.fn(),
-    });
-    mockUseDeployedProcessKeys.mockReturnValue({
-      data: { deployedKeys: ['RipR21Process'] },
-      loading: false,
-      error: false,
-      reload: vi.fn(),
-    });
-    mockUseLivePhaseCounts.mockReturnValue({
-      data: { counts: {} },
-      loading: false,
-      error: false,
-      reload: vi.fn(),
-    });
+const BOARD = '/dashboard/infra-board';
+const start = (search = '', roles: string[] | null = ['infra-projectteam'], extra = {}) => {
+  mockKeycloak.authenticated = roles !== null;
+  mockGetUser.mockReturnValue(roles && { sub: '1', name: 'Test User', roles, ...extra });
+  window.history.replaceState(null, '', BOARD + search);
+  render(
+    <BrowserRouter>
+      <InfraBoardDashboard />
+    </BrowserRouter>
+  );
+  return userEvent.setup();
+};
+const plek = () => JSON.parse(screen.getByTestId('section-router').textContent!) as BoardPlek;
+const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^\\d\\. ${name}$`) });
+const terug = async () => {
+  await act(async () => {
+    window.history.back();
+    // Not the popstate event: a refused step back stops it.
+    await new Promise((r) => setTimeout(r, 50));
   });
+};
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.scrollTo = vi.fn();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
 
-  it('shows the login prompt when not authenticated', () => {
-    render(<InfraBoardDashboard />);
-    expect(screen.getByText('Inloggen vereist')).toBeInTheDocument();
-  });
-
-  it('logging in stores the redirect target and navigates to /auth', async () => {
-    const user = userEvent.setup();
-    render(<InfraBoardDashboard />);
-
+describe('who gets in', () => {
+  it('asks to sign in, and comes back to the linked screen', async () => {
+    const user = start('?tab=beheer&onderdeel=faseladder', null);
+    expect(screen.queryByRole('navigation', { name: 'Onderdelen' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Inloggen als medewerker' }));
 
     expect(window.sessionStorage.getItem('selected_idp')).toBe('medewerker');
-    expect(window.sessionStorage.getItem('post_login_redirect')).toBe('/dashboard/infra-board');
-    expect(mockNavigate).toHaveBeenCalledWith('/auth');
-  });
-
-  it('shows the no-access panel for an authenticated user without the gate role', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['other-role'] });
-
-    render(<InfraBoardDashboard />);
-
-    await waitFor(() => expect(screen.getByTestId('no-access')).toBeInTheDocument());
-  });
-
-  it('renders the section router with the default mode/section for a gated user', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-
-    render(<InfraBoardDashboard />);
-
-    await waitFor(() =>
-      expect(screen.getByTestId('section-router')).toHaveTextContent('mijn-dag:overzicht')
+    expect(window.sessionStorage.getItem('post_login_redirect')).toBe(
+      `${BOARD}?tab=beheer&onderdeel=faseladder`
     );
+    expect(window.location.pathname).toBe('/auth');
   });
 
-  it("switching mode tabs resets to that mode's default section", async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await waitFor(() => expect(screen.getByTestId('section-router')).toBeInTheDocument());
-
-    await user.click(screen.getByRole('button', { name: 'Portfolio' }));
-
-    await waitFor(() =>
-      expect(screen.getByTestId('section-router')).toHaveTextContent('portfolio:portfolio')
-    );
-  });
-
-  it('refreshes the shared live instances when switching mode, but not on first render', async () => {
-    // Instances started from Beheer, or outside the board, must show up in
-    // Portfolio without a page reload. One reload per switch keeps the single
-    // shared request the provider exists for.
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-    const reload = vi.fn();
-    mockUseRipActiveAcrossPhases.mockReturnValue({
-      data: null,
-      loading: false,
-      error: false,
-      reload,
-    });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await waitFor(() => expect(screen.getByTestId('section-router')).toBeInTheDocument());
-    expect(reload).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole('button', { name: 'Portfolio' }));
-    expect(reload).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole('button', { name: 'Beheer' }));
-    expect(reload).toHaveBeenCalledTimes(2);
-  });
-
-  it('logout calls keycloak.logout with the app origin as redirect', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await waitFor(() => expect(screen.getByTitle('Uitloggen')).toBeInTheDocument());
-
-    await user.click(screen.getByTitle('Uitloggen'));
-
-    expect(mockKeycloak.logout).toHaveBeenCalledWith({ redirectUri: window.location.origin + '/' });
-  });
-
-  it('toggles the command palette open via the search button', async () => {
-    const user = userEvent.setup();
-    render(<InfraBoardDashboard />);
-
-    expect(screen.queryByTestId('palette')).not.toBeInTheDocument();
-    await user.click(screen.getByText('Spring naar weergave of project…'));
-    expect(screen.getByTestId('palette')).toBeInTheDocument();
-  });
-
-  it('persists the dock-open state to sessionStorage', async () => {
-    const user = userEvent.setup();
-    render(<InfraBoardDashboard />);
-
-    await user.click(screen.getByRole('button', { name: 'Vraag de assistent' }));
-
-    expect(screen.getByTestId('dock')).toBeInTheDocument();
-    expect(window.sessionStorage.getItem('infraBoard.dock.open')).toBe('1');
-  });
-
-  it('shows Mijn dag rail stats for a gated user', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-
-    render(<InfraBoardDashboard />);
-
-    await waitFor(() => expect(screen.getByText('Taken vandaag')).toBeInTheDocument());
-    expect(screen.getByText('Urgent / te laat')).toBeInTheDocument();
-    expect(screen.getByText('Mijn projecten')).toBeInTheDocument();
-  });
-
-  it('Portfolio rail has no "Alle projecten" nav item, and shows stage/health stats instead', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await user.click(screen.getByRole('button', { name: 'Portfolio' }));
-
-    await waitFor(() => expect(screen.getByText('Op schema')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Alle projecten' })).not.toBeInTheDocument();
-    expect(screen.getByText('Aandacht')).toBeInTheDocument();
-    expect(screen.getByText('Risico')).toBeInTheDocument();
-    expect(screen.getByText('Wacht op start')).toBeInTheDocument();
-  });
-
-  it('Portfolio rail counts a live project waiting between phases under "Wacht op start"', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-    mockUseRipCompletedAcrossPhases.mockReturnValue({
-      data: [
-        {
-          id: 'c1',
-          businessKey: 'k-wait',
-          startTime: '2026-09-01T10:00:00Z',
-          endTime: '2026-10-08T10:00:00Z',
-          projectNumber: 'MANUAL-1',
-          projectName: 'Wacht op R2.2',
-          edocsWorkspaceId: 'w1',
-          leadRole: '',
-          phaseCode: 'R2.1',
-        },
-      ],
-      loading: false,
-      error: false,
-      reload: vi.fn(),
-    });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await user.click(screen.getByRole('button', { name: 'Portfolio' }));
-
-    const mockWaiting = getMockPortfolio().filter((p) => p.ripPhaseState === 'wachtend').length;
-    await waitFor(() =>
-      expect(screen.getByText('Wacht op start').parentElement!.textContent).toContain(
-        String(mockWaiting + 1)
-      )
-    );
-  });
-
-  it('Beheer rail shows the faseladder subtitle and a deployed-phase item with no muted class', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await user.click(screen.getByRole('button', { name: 'Beheer' }));
-
-    await waitFor(() => expect(screen.getByText(/RIP-faseladder ·/)).toBeInTheDocument());
-    const r21Item = screen.getByRole('button', { name: /Projectplan planvoorbereiding/ });
-    expect(r21Item.className).not.toContain('muted');
-  });
-
-  it('Beheer rail mutes an undeployed phase item', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-    mockUseDeployedProcessKeys.mockReturnValue({
-      data: { deployedKeys: [] },
-      loading: false,
-      error: false,
-      reload: vi.fn(),
-    });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await user.click(screen.getByRole('button', { name: 'Beheer' }));
-
-    const r21Item = await screen.findByRole('button', { name: /Projectplan planvoorbereiding/ });
-    expect(r21Item.className).toContain('muted');
-  });
-
-  it('Beheer rail groups phase items under stage headers, and keeps Faseladder/Archief navigable', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await user.click(screen.getByRole('button', { name: 'Beheer' }));
-
-    await waitFor(() => expect(screen.getByText(/R2 · Planvoorbereiding/)).toBeInTheDocument());
-    expect(screen.getByText(/R6 · Decharge/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Faseladder' })).toBeInTheDocument();
-    // Two "Archief" buttons legitimately coexist — the Projecten section's
-    // own Archief item, and the unrelated IOU group's "Archief" item
-    // (id: 'iou-archief', pre-existing, untouched by this task).
-    expect(screen.getAllByRole('button', { name: 'Archief' })).toHaveLength(2);
-  });
-
-  it('hides Beheer phase items (but not Faseladder/Archief) from an authenticated user without the gate role', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['other-role'] });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await user.click(screen.getByRole('button', { name: 'Beheer' }));
-
-    expect(await screen.findByRole('button', { name: 'Faseladder' })).toBeInTheDocument();
-    // Two "Archief" buttons legitimately coexist here too — the Projecten
-    // section's own Archief item (gated on isAuth) and the unrelated IOU
-    // group's "Archief" item (id: 'iou-archief', also gated on isAuth only,
-    // not hasGateRole) — see the sibling "groups phase items..." test above.
-    expect(screen.getAllByRole('button', { name: 'Archief' })).toHaveLength(2);
-    expect(screen.queryByText(/R2 · Planvoorbereiding/)).not.toBeInTheDocument();
-  });
-
-  it('Ctrl+K and Cmd+K toggle the command palette; a plain K does not', async () => {
-    const user = userEvent.setup();
-    render(<InfraBoardDashboard />);
-
-    await user.keyboard('k');
-    expect(screen.queryByTestId('palette')).not.toBeInTheDocument();
-
+  it('shows the no-access panel, without tabs or search, without the gate role', async () => {
+    const user = start('', ['other-role']);
+    expect(screen.getByRole('heading', { name: 'Geen toegang' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Onderdelen' })).not.toBeInTheDocument();
     await user.keyboard('{Control>}k{/Control}');
-    expect(screen.getByTestId('palette')).toBeInTheDocument();
-
-    await user.keyboard('{Meta>}K{/Meta}');
     expect(screen.queryByTestId('palette')).not.toBeInTheDocument();
-  });
-
-  it("themes by the user's municipality and shows their LoA", async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({
-      sub: '1',
-      name: 'Test User',
-      roles: ['infra-projectteam'],
-      municipality: 'flevoland',
-      loa: 'substantieel',
-    });
-
-    render(<InfraBoardDashboard />);
-
-    expect(await screen.findByText('LOA substantieel')).toBeInTheDocument();
-    expect(mockTenant.initializeTenantTheme).toHaveBeenCalledWith('flevoland');
-    await waitFor(() => expect(mockTenant.getTenantConfig).toHaveBeenCalledWith('flevoland'));
-  });
-
-  it('Beheer rail navigates to a phase and to Archief, marking the chosen item active', async () => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ sub: '1', name: 'Test User', roles: ['infra-projectteam'] });
-    // No deployment or live-count data yet: the rail still renders, every
-    // phase counted from the mock data alone.
-    mockUseDeployedProcessKeys.mockReturnValue({
-      data: null,
-      loading: true,
-      error: false,
-      reload: vi.fn(),
-    });
-    mockUseLivePhaseCounts.mockReturnValue({
-      data: null,
-      loading: true,
-      error: false,
-      reload: vi.fn(),
-    });
-    const user = userEvent.setup();
-
-    render(<InfraBoardDashboard />);
-    await user.click(screen.getByRole('button', { name: 'Beheer' }));
-
-    const r21Item = await screen.findByRole('button', { name: /Projectplan planvoorbereiding/ });
-    await user.click(r21Item);
-    expect(r21Item.className).toContain('active');
-    expect(screen.getByTestId('section-router')).toHaveTextContent(/^beheer:fase-/);
-
-    // The Projecten section's own Archief item precedes the IOU group's.
-    const archief = screen.getAllByRole('button', { name: 'Archief' })[0];
-    await user.click(archief);
-    expect(archief.className).toContain('active');
-    expect(r21Item.className).not.toContain('active');
-    expect(screen.getByTestId('section-router')).toHaveTextContent('beheer:archief');
+    // They can still sign out.
+    expect(screen.getByRole('button', { name: /Test User/ })).toBeInTheDocument();
   });
 });
 
-describe('the case folder template in the rail', () => {
-  const idle = (data: unknown) => ({ data, loading: false, error: false, reload: vi.fn() });
-  const router = () => screen.getByTestId('section-router');
-  const start = async (...roles: string[]) => {
-    mockKeycloak.authenticated = true;
-    mockGetUser.mockReturnValue({ name: 'Test Infra', roles, municipality: 'flevoland' });
-    mockUseOpenTasks.mockReturnValue(idle(null));
-    mockUseRipActiveAcrossPhases.mockReturnValue(idle(null));
-    mockUseRipCompletedAcrossPhases.mockReturnValue(idle(null));
-    mockUseDeployedProcessKeys.mockReturnValue(idle({ deployedKeys: [] }));
-    mockUseLivePhaseCounts.mockReturnValue(idle({ counts: {} }));
-    render(<InfraBoardDashboard />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Beheer' }));
-  };
-  const open = () => userEvent.click(screen.getByRole('button', { name: 'Zaakmap-sjabloon' }));
+describe('the tabs and the address', () => {
+  it('has four tabs, opens on Mijn taken, and marks the open one', async () => {
+    const user = start();
+    const nav = screen.getByRole('navigation', { name: 'Onderdelen' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+    ).toEqual(['1. Mijn taken', '2. Mijn projecten', '3. Projectenoverzicht', '4. Beheer']);
+    expect(plek()).toEqual({ tab: 'taken' });
+    expect(tab('Mijn taken')).toHaveAttribute('aria-current', 'page');
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.clearAllMocks();
+    await user.click(tab('Beheer'));
+    expect(plek()).toEqual({ tab: 'beheer' });
+    expect(tab('Beheer')).toHaveAttribute('aria-current', 'page');
+    expect(tab('Mijn taken')).not.toHaveAttribute('aria-current');
   });
 
-  it('sits under Faseladder, for the project team only', async () => {
-    await start('infra-projectteam');
-    const rail = screen.getByRole('complementary', { name: 'Sectienavigatie' });
-    const labels = [...rail.querySelectorAll('button')].map((b) => b.textContent);
-    expect(labels[labels.indexOf('Faseladder') + 1]).toBe('Zaakmap-sjabloon');
-    await open();
-    expect(router()).toHaveTextContent('beheer:zaakmap-sjabloon');
+  it('opens a linked screen, and the back button returns to it', async () => {
+    const user = start('?tab=project&p=24102&instantie=pi-1&fase=R2.3');
+    const linked = plek();
+    expect(linked).toEqual({
+      tab: 'project',
+      project: { nr: '24102', instanceId: 'pi-1' },
+      fase: 'R2.3',
+    });
+    await user.click(tab('Projectenoverzicht'));
+    expect(window.location.search).toBe('?tab=overzicht');
+    await terug();
+    expect(plek()).toEqual(linked);
   });
 
-  it('is not offered without that role', async () => {
-    await start('caseworker');
-    expect(screen.queryByRole('button', { name: 'Zaakmap-sjabloon' })).toBeNull();
+  it('reads the live projects again on a change of tab, not on the first render', async () => {
+    const user = start();
+    expect(mockReload).not.toHaveBeenCalled();
+    await user.click(tab('Projectenoverzicht'));
+    expect(mockReload).toHaveBeenCalledTimes(1);
+    await user.click(tab('Projectenoverzicht'));
+    expect(mockReload).toHaveBeenCalledTimes(1);
+    await user.click(tab('Beheer'));
+    expect(mockReload).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the header', () => {
+  it('keeps the changelog and log out under the name', async () => {
+    const user = start('', ['infra-projectteam', 'rip-projectleider'], { loa: 'substantieel' });
+    const naam = screen.getByRole('button', { name: 'Test User Projectleider' });
+    expect(naam).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(naam);
+    expect(screen.getByText('LOA substantieel')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Changelog' })).not.toBeInTheDocument();
+    expect(naam).toHaveFocus();
+
+    await user.click(naam);
+    await user.click(document.body);
+    expect(screen.queryByRole('button', { name: 'Changelog' })).not.toBeInTheDocument();
+
+    await user.click(naam);
+    await user.click(screen.getByRole('button', { name: 'Changelog' }));
+    expect(screen.getByText('changelog-open')).toBeInTheDocument();
+
+    await user.click(naam);
+    await user.click(screen.getByRole('button', { name: 'Uitloggen' }));
+    expect(mockKeycloak.logout).toHaveBeenCalledWith({ redirectUri: `${window.location.origin}/` });
   });
 
-  it('opens from the palette in another mode', async () => {
-    await start('infra-projectteam');
-    await userEvent.click(screen.getByRole('button', { name: 'Portfolio' }));
-    await userEvent.click(screen.getByText(/Spring naar weergave/));
-    await userEvent.click(screen.getByText('naar zaakmap'));
-    await waitFor(() => expect(router()).toHaveTextContent('beheer:zaakmap-sjabloon'));
+  it('searches from the button and with Ctrl+K or Cmd+K, not with a plain K', async () => {
+    const user = start();
+    await user.keyboard('k');
+    expect(screen.queryByTestId('palette')).not.toBeInTheDocument();
+    await user.keyboard('{Control>}k{/Control}');
+    expect(screen.getByTestId('palette')).toBeInTheDocument();
+    await user.keyboard('{Meta>}K{/Meta}');
+    expect(screen.queryByTestId('palette')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Zoek project of taak/ }));
+    await user.click(screen.getByText('naar zaakmap'));
+    expect(plek()).toEqual({ tab: 'beheer', onderdeel: 'zaakmap-sjabloon' });
   });
 
-  it('asks before leaving unsaved changes, whichever way', async () => {
-    await start('infra-projectteam');
-    await open();
-    await userEvent.click(router());
+  it('opens and closes the assistant, and remembers it', async () => {
+    const user = start();
+    const knop = screen.getByRole('button', { name: 'Vraag de assistent' });
+    await user.click(knop);
+    expect(screen.getByTestId('dock')).toBeInTheDocument();
+    expect(knop).toHaveAttribute('aria-expanded', 'true');
+    expect(window.sessionStorage.getItem('infraBoard.dock.open')).toBe('1');
+    await user.click(knop);
+    expect(screen.queryByTestId('dock')).not.toBeInTheDocument();
+  });
+
+  it("loads the theme and settings of the user's municipality", async () => {
+    start('', ['infra-projectteam'], { municipality: 'flevoland' });
+    expect(mockTenant.initializeTenantTheme).toHaveBeenCalledWith('flevoland');
+    await waitFor(() => expect(mockTenant.getTenantConfig).toHaveBeenCalledWith('flevoland'));
+  });
+});
+
+describe('unsaved changes', () => {
+  it('asks before leaving, whichever way, the back button included', async () => {
+    const user = start('?tab=beheer');
+    await user.click(screen.getByRole('button', { name: /Zoek project/ }));
+    await user.click(screen.getByText('naar zaakmap'));
+    const hier = plek();
+    await user.click(screen.getByTestId('section-router'));
+
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await userEvent.click(screen.getByRole('button', { name: 'Faseladder' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Portfolio' }));
-    await userEvent.click(screen.getByText(/Spring naar weergave/));
-    await userEvent.click(screen.getByText('naar project'));
-    await userEvent.click(screen.getByText('INFRA-BOARD'));
-    expect(confirm).toHaveBeenCalledTimes(4);
-    expect(router()).toHaveTextContent('beheer:zaakmap-sjabloon');
-    expect(mockNavigate).not.toHaveBeenCalled();
+    await user.click(tab('Projectenoverzicht'));
+    await user.click(screen.getByText('naar project'));
+    await user.click(screen.getByRole('button', { name: /naar de startpagina/ }));
+    await user.click(screen.getByRole('button', { name: /Test User/ }));
+    await user.click(screen.getByRole('button', { name: 'Uitloggen' }));
+    await terug();
+    expect(confirm).toHaveBeenCalledTimes(5);
+    expect(plek()).toEqual(hier);
+    expect(window.location.search).toBe('?tab=beheer&onderdeel=zaakmap-sjabloon');
+    expect(mockKeycloak.logout).not.toHaveBeenCalled();
     // Staying where you are asks nothing.
-    await userEvent.click(screen.getByRole('button', { name: 'Beheer' }));
-    expect(confirm).toHaveBeenCalledTimes(4);
+    await user.click(screen.getByText('naar zaakmap'));
+    expect(confirm).toHaveBeenCalledTimes(5);
 
     confirm.mockReturnValue(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Faseladder' }));
-    expect(router()).toHaveTextContent('beheer:faseladder');
+    await terug();
+    expect(plek()).toEqual({ tab: 'beheer' });
   });
 });

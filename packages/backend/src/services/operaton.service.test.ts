@@ -624,6 +624,33 @@ describe('getRipPhaseLists', () => {
   });
 });
 
+describe('getRipOpenTasks', () => {
+  it('asks once for every phase, within the municipality, and returns only what is shown', async () => {
+    const shown = {
+      id: 't1',
+      name: 'Taak',
+      created: 'c',
+      processInstanceId: 'i1',
+      taskDefinitionKey: 'Task_A',
+    };
+    mockClient.post.mockResolvedValueOnce({
+      data: [
+        { ...shown, assignee: 'u1', description: 'x', tenantId: 'flevoland' },
+        { ...shown, id: 't2' },
+      ],
+    });
+    expect(await svc.getRipOpenTasks(['A', 'B'], 'flevoland')).toEqual([
+      { ...shown, assignee: 'u1' },
+      { ...shown, id: 't2', assignee: null },
+    ]);
+    expect(mockClient.post).toHaveBeenCalledTimes(1);
+    expect(mockClient.post).toHaveBeenCalledWith('/task', {
+      processDefinitionKeyIn: ['A', 'B'],
+      processVariables: [{ name: 'municipality', operator: 'eq', value: 'flevoland' }],
+    });
+  });
+});
+
 describe('getRipPhaseActiveList / getRipPhaseCompletedList', () => {
   const KEY = 'RipSomeOtherPhaseProcess';
   const instance = {
@@ -815,7 +842,15 @@ describe('getActivityHistory', () => {
     });
   });
 
-  it('reports the three optional fields as null, not undefined, when Operaton omits them', async () => {
+  it('carries the task of a user task', async () => {
+    mockClient.get.mockResolvedValue({
+      data: [{ id: 'a4', activityId: 'T', activityType: 'userTask', taskId: 'task-1' }],
+    });
+
+    expect((await svc.getActivityHistory('pi'))[0].taskId).toBe('task-1');
+  });
+
+  it('reports the optional fields as null, not undefined, when Operaton omits them', async () => {
     mockClient.get.mockResolvedValue({
       data: [
         {
@@ -837,6 +872,7 @@ describe('getActivityHistory', () => {
     expect(entry.processDefinitionKey).toBeNull();
     expect(entry.processDefinitionId).toBeNull();
     expect(entry.calledProcessInstanceId).toBeNull();
+    expect(entry.taskId).toBeNull();
   });
 });
 
@@ -1062,6 +1098,12 @@ describe('completeTask / claimTask', () => {
     mockClient.post.mockResolvedValue({});
     await svc.claimTask('t1', 'user-9');
     expect(mockClient.post).toHaveBeenCalledWith('/task/t1/claim', { userId: 'user-9' });
+  });
+
+  it('setTaskAssignee posts the userId to /assignee', async () => {
+    mockClient.post.mockResolvedValue({});
+    await svc.setTaskAssignee('t1', 'user-9');
+    expect(mockClient.post).toHaveBeenCalledWith('/task/t1/assignee', { userId: 'user-9' });
   });
 });
 
@@ -3063,5 +3105,40 @@ describe('getProjectVariables', () => {
     routeGet([['/history/process-instance', { data: [{ id: 'only' }] }]]);
     await expect(svc.getProjectVariables('k', ['a'], 'only')).resolves.toEqual({});
     expect(mockClient.get).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('getRipInstanceHead', () => {
+  const instance = {
+    processDefinitionId: 'RipR22Process:3:x',
+    businessKey: 'k',
+    startTime: '2026-12-14T09:00:00.000+0000',
+  };
+
+  it('gives the start, the model version and the project of an instance', async () => {
+    mockClient.get.mockResolvedValue({ data: instance });
+    mockClient.post.mockResolvedValue({
+      data: [
+        { name: 'projectNumber', value: 24102 },
+        { name: 'projectName', value: 'Weg' },
+      ],
+    });
+    expect(await svc.getRipInstanceHead('pi-1')).toEqual({
+      ...instance,
+      projectNumber: '24102',
+      projectName: 'Weg',
+    });
+    expect(mockClient.get).toHaveBeenCalledWith('/history/process-instance/pi-1');
+    expect(mockClient.post.mock.calls[0][1]).toMatchObject({ processInstanceIdIn: ['pi-1'] });
+  });
+
+  it('copes with an instance without a key or a project', async () => {
+    mockClient.get.mockResolvedValue({ data: { ...instance, businessKey: undefined } });
+    mockClient.post.mockResolvedValue({ data: [] });
+    expect(await svc.getRipInstanceHead('pi-1')).toMatchObject({
+      businessKey: null,
+      projectNumber: '',
+      projectName: '',
+    });
   });
 });

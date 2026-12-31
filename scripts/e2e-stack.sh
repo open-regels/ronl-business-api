@@ -59,9 +59,12 @@ redis() {
 # falls back to is overridden: curation's Tweede Kamer, European Parliament and
 # Officiële Bekendmakingen sources (the PA specs assert no curated signals),
 # ValidSign; GitLab is the stand-in below.
+# RATE_LIMIT_MAX_REQUESTS: the whole suite comes from one address and works a
+# task in a second, so the RIP journeys passed the default 1000 a minute.
 backend() {
   run_container rba-e2e-backend --network host \
     -e DEPLOYMENT_ENV=test \
+    -e RATE_LIMIT_MAX_REQUESTS=5000 \
     -e PORT=3002 \
     -e HOST=127.0.0.1 \
     -e DATABASE_URL=postgres://audit_user:audit_password@localhost:5433/audit_logs \

@@ -36,7 +36,9 @@ function consumePostLoginRedirect(): string | null {
   return null;
 }
 
-function canAccessRedirect(path: string, roles: string[]): boolean {
+function canAccessRedirect(target: string, roles: string[]): boolean {
+  // The Infra-board keeps its place in the query.
+  const [path] = target.split(/[?#]/);
   if (path === '/dashboard/woo') return roles.includes('woo-coordinatie');
   if (path === '/dashboard/infra-board') return roles.includes('infra-projectteam');
   if (path === '/dashboard/public-affairs') return roles.includes('public-affairs');

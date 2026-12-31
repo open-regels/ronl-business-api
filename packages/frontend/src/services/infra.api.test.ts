@@ -4,13 +4,20 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { Task } from '@ronl/shared';
 import { RipActiveAcrossPhasesProvider } from '../components/InfraBoardDashboard/RipActiveAcrossPhasesProvider';
 import {
-  groupTasksByHorizon,
   useActivityHistory,
   useDeployedProcessKeys,
   useDeployedProcessKeysResource,
+  useDocumentsOfRuns,
+  useFinishedTasks,
+  useRipOpenTasks,
   useLivePhaseCounts,
   useLivePhaseCountsResource,
+  useLogboek,
   useOpenTasks,
+  usePhaseModels,
+  useOverzettenNaar,
+  usePlanning,
+  usePlanVersies,
   usePhaseSwimlane,
   useRipActiveAcrossPhases,
   useRipCompletedAcrossPhases,
@@ -19,16 +26,20 @@ import {
 } from './infra.api';
 
 const mockBusinessApi = vi.hoisted(() => ({
-  task: { list: vi.fn() },
+  task: { list: vi.fn(), history: vi.fn(), overzettenNaar: vi.fn() },
   rip: {
     phaseActive: vi.fn(),
     phaseCompleted: vi.fn(),
     phaseModel: vi.fn(),
+    openTasks: vi.fn(),
     instanceDocuments: vi.fn(),
     // Defaults, because RipActiveAcrossPhasesProvider fetches both (#78).
     deploymentStatus: vi.fn().mockResolvedValue({ success: true, data: { deployedKeys: [] } }),
     phasesCounts: vi.fn().mockResolvedValue({ success: true, data: { counts: {} } }),
     phasesActive: vi.fn(),
+    projecten: vi.fn(),
+    logboek: vi.fn(),
+    planVersies: vi.fn(),
     phasesCompleted: vi.fn().mockResolvedValue({ success: true, data: [] }),
   },
   process: { activityHistory: vi.fn() },
@@ -50,85 +61,6 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     ...overrides,
   };
 }
-
-/** Builds a `due` string that `new Date()` re-parses as the same local wall-clock time, regardless of the runner's timezone. */
-function localDateTime(year: number, month: number, day: number, hour = 12): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${year}-${pad(month + 1)}-${pad(day)}T${pad(hour)}:00:00`;
-}
-
-describe('groupTasksByHorizon', () => {
-  // Monday 2026-01-05 10:00 local time. getDay() === 1, so weekEnd (Sunday) is
-  // 6 days out (2026-01-11) and nextWeekEnd is 2026-01-18.
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 0, 5, 10, 0, 0));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('excludes tasks whose processDefinitionKey is not owned by the infra board', () => {
-    const result = groupTasksByHorizon([makeTask({ processDefinitionKey: 'SomeOtherProcess' })]);
-
-    expect(result).toEqual({ vandaag: [], deze_week: [], volgende_week: [] });
-  });
-
-  it('buckets an overdue task into vandaag with prio "overdue"', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'overdue-1', due: localDateTime(2026, 0, 4) }),
-    ]);
-
-    expect(result.vandaag).toHaveLength(1);
-    expect(result.vandaag[0]).toMatchObject({ taskId: 'overdue-1', prio: 'overdue' });
-  });
-
-  it('buckets a task due within this week into vandaag, prio by assignee', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'assigned-1', due: localDateTime(2026, 0, 8), assignee: 'user-1' }),
-      makeTask({ id: 'unassigned-1', due: localDateTime(2026, 0, 8) }),
-    ]);
-
-    expect(result.vandaag).toHaveLength(2);
-    expect(result.vandaag.find((t) => t.taskId === 'assigned-1')?.prio).toBe('active');
-    expect(result.vandaag.find((t) => t.taskId === 'unassigned-1')?.prio).toBe('action');
-  });
-
-  it('buckets a task with no due date into deze_week, not vandaag', () => {
-    const result = groupTasksByHorizon([makeTask({ id: 'no-due-1', due: undefined })]);
-
-    expect(result.vandaag).toHaveLength(0);
-    expect(result.deze_week).toHaveLength(1);
-    expect(result.deze_week[0].taskId).toBe('no-due-1');
-  });
-
-  it('buckets a task due next week into volgende_week', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'next-week-1', due: localDateTime(2026, 0, 14) }),
-    ]);
-
-    expect(result.volgende_week).toHaveLength(1);
-    expect(result.volgende_week[0].taskId).toBe('next-week-1');
-  });
-
-  it('buckets a task due beyond two weeks out into volgende_week as well', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'far-future-1', due: localDateTime(2026, 1, 1) }),
-    ]);
-
-    expect(result.volgende_week).toHaveLength(1);
-    expect(result.volgende_week[0].taskId).toBe('far-future-1');
-  });
-
-  it('uses the friendly process display name for the title', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'titled-1', due: localDateTime(2026, 0, 8) }),
-    ]);
-
-    expect(result.vandaag[0].titel).toBe('RIP R2.1 — Projectplan planvoorbereiding');
-  });
-});
 
 describe('useOpenTasks', () => {
   afterEach(() => {
@@ -303,6 +235,91 @@ describe('useActivityHistory', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(mockBusinessApi.process.activityHistory).toHaveBeenCalledWith('proc-1');
+  });
+});
+
+describe('useActivityHistory across instances', () => {
+  it('never gives the steps of the previous instance for the next one', async () => {
+    mockBusinessApi.process.activityHistory.mockImplementation((id: string) =>
+      Promise.resolve({ success: true, data: [{ id: `stap-${id}` }] })
+    );
+    const gezien: [string, string | undefined, boolean][] = [];
+    const { result, rerender } = renderHook(
+      ({ id }) => {
+        const state = useActivityHistory(id);
+        gezien.push([id, state.data?.[0]?.id, state.loading]);
+        return state;
+      },
+      { initialProps: { id: 'a' } }
+    );
+    await waitFor(() => expect(result.current.data?.[0].id).toBe('stap-a'));
+    rerender({ id: 'b' });
+    await waitFor(() => expect(result.current.data?.[0].id).toBe('stap-b'));
+    for (const [id, stap, loading] of gezien) {
+      expect([undefined, `stap-${id}`]).toContain(stap);
+      if (!stap) expect(loading).toBe(true);
+    }
+  });
+});
+
+describe('project data of the board', () => {
+  it('reads the documents of each run, without the live eDOCS reads', async () => {
+    mockBusinessApi.rip.instanceDocuments.mockImplementation((id: string) =>
+      Promise.resolve({ success: true, data: id === 'a' ? { documents: [{ slug: 'x' }] } : {} })
+    );
+    const runs = [
+      { code: 'R2.1', instanceId: 'a' },
+      { code: 'R2.2', instanceId: 'b' },
+    ];
+    const { result } = renderHook(() => useDocumentsOfRuns(runs, 0));
+    await waitFor(() =>
+      expect(result.current.data).toEqual([
+        { code: 'R2.1', documents: [{ slug: 'x' }] },
+        { code: 'R2.2', documents: [] },
+      ])
+    );
+    expect(mockBusinessApi.rip.instanceDocuments).toHaveBeenCalledWith('a', { edocs: false });
+  });
+
+  it('reports an error when one run fails, rather than a list that misses documents', async () => {
+    mockBusinessApi.rip.instanceDocuments.mockResolvedValue({ success: false });
+    const { result } = renderHook(() => useDocumentsOfRuns([{ code: 'R2.1', instanceId: 'a' }], 0));
+    await waitFor(() => expect(result.current.error).toBe(true));
+  });
+
+  it('leaves out a process model that cannot be read, and keeps the others', async () => {
+    mockBusinessApi.rip.phaseModel.mockImplementation((code: string) =>
+      code === 'R2.1'
+        ? Promise.resolve({ success: true, data: { phaseCode: code } })
+        : Promise.reject(new Error('net'))
+    );
+    const { result } = renderHook(() => usePhaseModels(['R2.1', 'R2.2']));
+    await waitFor(() => expect([...(result.current.data ?? [])].map(([c]) => c)).toEqual(['R2.1']));
+    expect(result.current.error).toBe(false);
+  });
+
+  it('reads the open tasks of every role', async () => {
+    mockBusinessApi.rip.openTasks.mockResolvedValue({ success: true, data: [{ id: 't' }] });
+    const { result } = renderHook(() => useRipOpenTasks());
+    await waitFor(() => expect(result.current.data).toEqual([{ id: 't' }]));
+  });
+
+  it('reads the finished tasks', async () => {
+    mockBusinessApi.task.history.mockResolvedValue({ success: true, data: [{ id: 't' }] });
+    const { result } = renderHook(() => useFinishedTasks());
+    await waitFor(() => expect(result.current.data).toEqual([{ id: 't' }]));
+  });
+
+  it('reads the planning, and the log of a live project only', async () => {
+    mockBusinessApi.rip.projecten.mockResolvedValue({ success: true, data: { projecten: [] } });
+    mockBusinessApi.rip.logboek.mockResolvedValue({ success: true, data: [{ id: 'l' }] });
+    const planning = renderHook(() => usePlanning());
+    await waitFor(() => expect(planning.result.current.data).toEqual({ projecten: [] }));
+    const voorbeeld = renderHook(() => useLogboek(null));
+    await waitFor(() => expect(voorbeeld.result.current.data).toEqual([]));
+    expect(mockBusinessApi.rip.logboek).not.toHaveBeenCalled();
+    const live = renderHook(() => useLogboek('bk'));
+    await waitFor(() => expect(live.result.current.data).toEqual([{ id: 'l' }]));
   });
 });
 
@@ -824,4 +841,34 @@ describe('usePhaseSwimlane', () => {
       expect(mockBusinessApi.rip.phaseModel).toHaveBeenCalledWith('R2.2');
     });
   });
+});
+
+it('usePlanVersies reads every version of the standard plan', async () => {
+  mockBusinessApi.rip.planVersies.mockResolvedValue({ success: true, data: [{ versie: 1 }] });
+  const { result } = renderHook(() => usePlanVersies());
+  await waitFor(() => expect(result.current.data).toEqual([{ versie: 1 }]));
+});
+
+it('useOverzettenNaar never gives the names of another task', async () => {
+  const jan = { id: 'jan', naam: 'Jan' };
+  mockBusinessApi.task.overzettenNaar.mockImplementation(async (taskId: string) => ({
+    success: true,
+    data: { taskId, assignee: null, personen: taskId === 'a' ? [jan] : [] },
+  }));
+  const gezien: unknown[] = [];
+  const { result, rerender } = renderHook(
+    ({ id }: { id: string | null }) => {
+      const uit = useOverzettenNaar(id);
+      gezien.push([id, uit.data]);
+      return uit;
+    },
+    { initialProps: { id: null as string | null } }
+  );
+  expect(result.current.data).toBeNull();
+  rerender({ id: 'a' });
+  await waitFor(() => expect(result.current.data).toEqual([jan]));
+  rerender({ id: 'b' });
+  await waitFor(() => expect(result.current.data).toEqual([]));
+  expect(gezien).not.toContainEqual(['b', [jan]]);
+  expect(mockBusinessApi.task.overzettenNaar).toHaveBeenCalledTimes(2);
 });

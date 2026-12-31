@@ -16,6 +16,14 @@ import type {
   ZaakmapSjabloonHuidig,
   ZaakmapStructuur,
   CitizenServiceId,
+  LogRegel,
+  Persoon,
+  PlanContent,
+  PlanToepassing,
+  ProjectenPlanning,
+  Projectteam,
+  RipOpenTask,
+  StandaardplanningVersie,
 } from '@ronl/shared';
 import type { DocumentLink, InstanceDocumentsData, WorkspaceItem } from './rip-documents.types';
 import { getConfig } from '../config';
@@ -50,6 +58,18 @@ api.interceptors.response.use(undefined, (error: unknown) => {
   }
   return Promise.reject(error);
 });
+
+/** The answer, also when the server refuses: its reason is for the person who asked. */
+async function metWeigering<T>(
+  verzoek: Promise<{ data: ApiResponse<T> }>
+): Promise<ApiResponse<T>> {
+  try {
+    return (await verzoek).data;
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error) && error.response?.data) return error.response.data;
+    throw error;
+  }
+}
 
 export const businessApi = {
   // ── Health ────────────────────────────────────────────────────────────────
@@ -88,12 +108,14 @@ export const businessApi = {
     start: async (
       processKey: string,
       variables: Record<string, unknown>,
-      businessKey?: string
+      businessKey?: string,
+      /** Only for R2.1, which starts a project. */
+      team?: Projectteam
     ): Promise<ApiResponse<ProcessStatusResponse>> => {
       try {
         const response = await api.post<ApiResponse<ProcessStatusResponse>>(
           `/process/${processKey}/start`,
-          { variables, businessKey }
+          { variables, businessKey, team }
         );
         return response.data;
       } catch (error: unknown) {
@@ -227,6 +249,33 @@ export const businessApi = {
     claim: async (taskId: string): Promise<ApiResponse> => {
       const response = await api.post<ApiResponse>(`/task/${taskId}/claim`);
       return response.data;
+    },
+
+    /** Who has a RIP task and who it can go to; for whoever manages it. */
+    overzettenNaar: async (
+      taskId: string
+    ): Promise<ApiResponse<{ taskId: string; assignee: string | null; personen: Persoon[] }>> => {
+      const response = await api.get(`/task/${encodeURIComponent(taskId)}/assignee`);
+      return response.data;
+    },
+
+    zetOver: (taskId: string, assignee: string, reden: string): Promise<ApiResponse> =>
+      metWeigering(api.post(`/task/${encodeURIComponent(taskId)}/assignee`, { assignee, reden })),
+
+    /** Sets the action owner's own deadline ('YYYY-MM-DD'), or removes it. */
+    eigenDeadline: async (taskId: string, datum: string | null): Promise<ApiResponse> => {
+      try {
+        const url = `/task/${encodeURIComponent(taskId)}/eigen-deadline`;
+        const response = datum
+          ? await api.put<ApiResponse>(url, { datum })
+          : await api.delete<ApiResponse>(url);
+        return response.data;
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.data) {
+          return error.response.data as ApiResponse;
+        }
+        throw error;
+      }
     },
 
     complete: async (taskId: string, variables: Record<string, unknown>): Promise<ApiResponse> => {
@@ -363,6 +412,37 @@ export const businessApi = {
   },
 
   rip: {
+    /** Every project's team, plan and own deadlines. */
+    projecten: async (): Promise<ApiResponse<ProjectenPlanning>> => {
+      const response = await api.get('/rip/projecten');
+      return response.data;
+    },
+
+    /** The log, newest first: of one project or of everything, from before line `voor`. */
+    logboek: async (project?: string, voor?: number): Promise<ApiResponse<LogRegel[]>> => {
+      const response = await api.get('/rip/logboek', { params: { project, voor } });
+      return response.data;
+    },
+
+    bewaarTeam: (sleutel: string, team: Projectteam): Promise<ApiResponse> =>
+      metWeigering(api.put(`/rip/projecten/${encodeURIComponent(sleutel)}/team`, team)),
+
+    /** Every version of the standard plan, newest first: the first one counts. */
+    planVersies: async (): Promise<ApiResponse<StandaardplanningVersie[]>> => {
+      const response = await api.get('/rip/standaardplanning/versies');
+      return response.data;
+    },
+
+    /** Refused with STANDAARDPLANNING_VEROUDERD when `basisVersie` is no longer the newest. */
+    publiceerPlan: (versie: {
+      inhoud: PlanContent;
+      basisVersie: number;
+      aanleiding: string;
+      toelichting: string;
+      toepassenOp: PlanToepassing;
+    }): Promise<ApiResponse<StandaardplanningVersie & { bijgewerkteProjecten: number }>> =>
+      metWeigering(api.post('/rip/standaardplanning/versies', versie)),
+
     phaseActive: async (
       phaseCode: string
     ): Promise<
@@ -400,6 +480,12 @@ export const businessApi = {
       >
     > => {
       const response = await api.get('/rip/phases/active');
+      return response.data;
+    },
+
+    /** Every open task of every running project, whichever role it is for. */
+    openTasks: async (): Promise<ApiResponse<RipOpenTask[]>> => {
+      const response = await api.get('/rip/tasks/open');
       return response.data;
     },
 

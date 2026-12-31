@@ -2,13 +2,30 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import type { InstanceDocument, KredietCheck } from '../../services/rip-documents.types';
 
 const mockUseInstanceDocuments = vi.hoisted(() => vi.fn());
-vi.mock('../../services/infra.api', () => ({ useInstanceDocuments: mockUseInstanceDocuments }));
+const mockUseDocumentsOfRuns = vi.hoisted(() => vi.fn());
+vi.mock('../../services/infra.api', () => ({
+  useInstanceDocuments: mockUseInstanceDocuments,
+  useDocumentsOfRuns: mockUseDocumentsOfRuns,
+}));
 vi.mock('../../services/api', () => ({ businessApi: {} }));
 
-import DocumentsPanel from './DocumentsPanel';
+import Panel from './DocumentsPanel';
+
+/** The panel with what most tests do not vary. */
+const DocumentsPanel = (props: Partial<ComponentProps<typeof Panel>>) => (
+  <Panel
+    instanceId={null}
+    phaseCode="R2.1"
+    runs={[]}
+    verwacht={[]}
+    leeg="Deze deelfase levert geen documenten op."
+    {...props}
+  />
+);
 
 const doc = (over: Partial<InstanceDocument> = {}): InstanceDocument => ({
   slug: 'rip-projectraming',
@@ -58,10 +75,13 @@ const serve = (documents: InstanceDocument[], kredietChecks: KredietCheck[] = []
 
 const rowOf = (name: string) => screen.getByText(name).closest('tr')!;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockUseDocumentsOfRuns.mockReturnValue({ data: null, loading: false, error: false });
+});
 
 describe('DocumentsPanel', () => {
-  it('lists each document with werkwijze, task and role, eDOCS and status', () => {
+  it('lists each document with where it is kept, task and role, eDOCS and status', () => {
     serve([
       doc(),
       doc({
@@ -95,11 +115,12 @@ describe('DocumentsPanel', () => {
     ]);
     render(<DocumentsPanel instanceId="pi" phaseCode="R2.3" />);
 
-    expect(screen.getByText('Documenten R2.3')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Projectdocumenten' })).toBeInTheDocument();
     const missing = rowOf('Projectraming VO');
-    expect(missing).toHaveClass('is-miss');
-    expect(within(missing).getByText('B+')).toBeInTheDocument();
-    expect(within(missing).getByText('Kosten contractdeskundige')).toBeInTheDocument();
+    expect(within(missing).getByText('In eDOCS, met kerngetallen')).toBeInTheDocument();
+    expect(
+      within(missing).getByText('Taak: Opstellen VO-raming (Kosten contractdeskundige)')
+    ).toBeInTheDocument();
     expect(within(missing).getByText('Ontbreekt — taak wacht')).toBeInTheDocument();
 
     const linked = rowOf('SSK-rekenmodel Provincie Flevoland UAV');
@@ -250,27 +271,70 @@ describe('DocumentsPanel', () => {
     expect(mockUseInstanceDocuments).toHaveBeenLastCalledWith('pi', 1);
   });
 
-  it('renders nothing without an instance, while failing, or for a phase without documents', () => {
+  it('says that the documents load, could not be read, or that there are none', () => {
+    const antwoord = (over: object) =>
+      mockUseInstanceDocuments.mockReturnValue({
+        data: null,
+        loading: false,
+        error: false,
+        ...over,
+      });
     serve([]);
-    const { container, rerender } = render(<DocumentsPanel instanceId={null} phaseCode="R2.1" />);
-    expect(container).toBeEmptyDOMElement();
-    rerender(<DocumentsPanel instanceId="pi" phaseCode="R2.1" />);
-    expect(container).toBeEmptyDOMElement();
-    mockUseInstanceDocuments.mockReturnValue({
-      data: null,
-      loading: false,
-      error: true,
-      reload: vi.fn(),
-    });
-    rerender(<DocumentsPanel instanceId="pi" phaseCode="R2.1" />);
-    expect(container).toBeEmptyDOMElement();
-    mockUseInstanceDocuments.mockReturnValue({
-      data: null,
-      loading: true,
-      error: false,
-      reload: vi.fn(),
-    });
-    rerender(<DocumentsPanel instanceId="pi" phaseCode="R2.1" />);
+    const { rerender } = render(<DocumentsPanel instanceId="pi" />);
+    expect(screen.getByText('Deze deelfase levert geen documenten op.')).toBeInTheDocument();
+    antwoord({ error: true });
+    rerender(<DocumentsPanel instanceId="pi" />);
+    expect(screen.getByText(/documenten konden niet worden opgehaald/)).toBeInTheDocument();
+    antwoord({ loading: true });
+    rerender(<DocumentsPanel instanceId="pi" />);
     expect(screen.getByText('Documenten laden…')).toBeInTheDocument();
+  });
+
+  it('without a run, lists what the process will ask for', () => {
+    serve([]);
+    render(
+      <DocumentsPanel
+        verwacht={[
+          { naam: 'Memo', kind: 'A' },
+          { naam: 'Raming', kind: 'B' },
+        ]}
+      />
+    );
+    expect(rowOf('Memo')).toHaveTextContent(/In de IOU gemaakt.*Nog niet gemaakt/);
+    expect(rowOf('Raming')).toHaveTextContent(/In eDOCS, te koppelen.*Nog niet gemaakt/);
+  });
+
+  it('shows the documents of all sub-phases, without those that are not there yet', async () => {
+    const user = userEvent.setup();
+    serve([doc()], [check()]);
+    const runs = [
+      { code: 'R2.1', instanceId: 'pi-1' },
+      { code: 'R2.3', instanceId: 'pi-3' },
+    ];
+    render(<DocumentsPanel instanceId="pi-3" phaseCode="R2.3" runs={runs} />);
+    expect(mockUseDocumentsOfRuns).toHaveBeenLastCalledWith(null, 0);
+    await user.click(screen.getByRole('button', { name: 'Alle deelfasen' }));
+    expect(mockUseDocumentsOfRuns).toHaveBeenLastCalledWith(runs, 0);
+    expect(screen.getByText('Dit project heeft nog geen documenten.')).toBeInTheDocument();
+    expect(screen.queryByText('Beslispunt')).not.toBeInTheDocument();
+
+    mockUseDocumentsOfRuns.mockReturnValue({
+      data: [
+        { code: 'R2.1', documents: [doc({ label: 'Plan', kind: 'A', status: 'generated' })] },
+        { code: 'R2.3', documents: [doc(), doc({ slug: 'x', label: 'Later', status: 'later' })] },
+      ],
+      loading: false,
+      error: false,
+    });
+    await user.click(screen.getByRole('button', { name: 'Deelfase 2.3' }));
+    await user.click(screen.getByRole('button', { name: 'Alle deelfasen' }));
+    const namen = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => r.querySelector('.nm')!.textContent);
+    expect(namen()).toEqual(['Plan', 'Projectraming VO']);
+    await user.click(screen.getByRole('button', { name: /Procesfase/ }));
+    expect(namen()).toEqual(['Projectraming VO', 'Plan']);
   });
 });

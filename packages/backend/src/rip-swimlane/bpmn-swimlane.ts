@@ -236,9 +236,7 @@ function assignColumns(nodes: SwimNode[], forward: RawFlow[], seeds: string[]): 
 
 /**
  * The built-in Awb table as a phase set. The table is data in @ronl/shared;
- * this lives here, with its only caller, because shared holds no logic (it
- * has no test runner, so nothing would measure it -- see
- * check-shared-declarations).
+ * this lives here, with its only caller.
  */
 const AWB_PHASE_SET: PhaseSet = {
   scheme: 'awb',

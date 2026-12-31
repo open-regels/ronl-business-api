@@ -13,8 +13,7 @@ import type { StatusKey } from '../../components/process/status';
  * directly without a separate translation table.
  *
  * This module keeps only what a derived model cannot supply on its own: the
- * status/health vocabulary, R2.1's four Projectplan-onderdelen and the
- * history-derivation helpers that read them.
+ * status/health vocabulary and the history-derivation helpers.
  */
 
 // The status vocabulary lives with the shared process view; re-exported so
@@ -45,32 +44,10 @@ export const ROLES: RoleDef[] = [
 ];
 export const roleByKey = (k: string): RoleDef => ROLES.find((r) => r.key === k) ?? ROLES[0];
 
-/** The four Projectplan-onderdelen, in order. `produceNode` = the BPMN task
- *  id (see `RipR21Process`) whose completion finalises it — a real BPMN id
- *  now, not a synthetic local one, since `statusById` is keyed by `bpmnId`.
- *  Covered by the coupling test in `bpmn-swimlane.test.ts`, which asserts
- *  every one of these ids resolves to a node in the derived R2.1 model. */
-export const FASE1_DOCS = [
-  {
-    key: 'intakeform',
-    nr: '1',
-    label: 'Intake-formulier',
-    produceNode: 'Task_AanlevrenProjectplan',
-  },
-  { key: 'intake', nr: '2', label: 'Intake-verslag', produceNode: 'Task_AanvullenProjectplan2' },
-  { key: 'psu', nr: '3', label: 'PSU-verslag', produceNode: 'Task_UitvoerenPSU' },
-  {
-    key: 'vou',
-    nr: '4',
-    label: 'Uitgangspunten VO-fase',
-    produceNode: 'Task_AanvullenProjectplan4',
-  },
-] as const;
-
 // The hand-maintained FASE1_LANES/FASE1_NODES/FASE1_EDGES layout (and its
 // local NodeKind/SwimLane/SwimNode/SwimEdge types) is gone — every phase's
 // layout, including R2.1's, now comes from `usePhaseSwimlane` /
-// `parseSwimlane`, and consumers (e.g. ProjectDetail.tsx) import those type
+// `parseSwimlane`, and consumers (e.g. MijnProjecten.tsx) import those type
 // names from `@ronl/shared` directly.
 
 /**
@@ -241,9 +218,7 @@ export interface DocProgress {
  * Product-progress for a live instance of any phase, from the documents its
  * model declares (GET /v1/rip/instances/:id/documents): generated and linked
  * documents count as done; one that is not needed (the optional inkoopplan
- * when no inkoopplan is written) counts neither way. Before this read the
- * documents, it counted R2.1's four FASE1_DOCS tasks from the activity
- * history and so knew nothing of any other phase.
+ * when no inkoopplan is written) counts neither way.
  */
 export function getDocProgress(documents: InstanceDocument[]): DocProgress {
   const due = documents.filter((d) => d.status !== 'not-needed');

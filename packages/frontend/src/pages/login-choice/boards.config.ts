@@ -1,4 +1,4 @@
-import { INFRA_GATE_ROLE } from '../infra-board/modes.config';
+import { INFRA_GATE_ROLE } from '../infra-board/board.config';
 import { WOO_GATE_ROLE } from '../woo/modes.config';
 
 export type BoardId = 'caseworker' | 'public-affairs' | 'infra-board' | 'woo';

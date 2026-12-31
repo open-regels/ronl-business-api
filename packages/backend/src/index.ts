@@ -32,6 +32,7 @@ import { StubLlmProvider } from '@services/llm/StubLlmProvider';
 import { initDb } from '@services/audit.service';
 import { initPaDb } from './pa-monitoring/pa-monitoring.db';
 import { initDossiersDb } from './pa-monitoring/pa-dossiers.db';
+import { initPlanningDb } from './infra-planning/planning.db';
 import { initZaakmapDb } from './infra-zaakmap/zaakmap.db';
 import { runCurationCycle } from './pa-monitoring/curation.service';
 
@@ -203,6 +204,7 @@ const startServer = async () => {
   await initPaDb();
   await initDossiersDb();
   await initZaakmapDb();
+  await initPlanningDb();
   void runCurationCycle().catch((err) =>
     appLogger.error('Startup curation cycle failed', {
       error: err instanceof Error ? err.message : String(err),

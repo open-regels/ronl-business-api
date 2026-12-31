@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { recordPendingCleanup } from './operaton-cleanup';
 import { OPERATON_URL, operatonFetch } from './target';
+import { openInfraTab } from './infra-board';
 
 /**
  * Working a RIP phase through the Infra-board, shared by the R2.1 journey and
@@ -400,15 +401,16 @@ export async function finishPhase(
 }
 
 /**
- * Opens a running project from the Portfolio. Not from Mijn dag: a task there
- * shows the process and not the project, so another project in the same phase
- * looks the same. Here the row carries the test's own project number.
+ * Opens a running project from Projectenoverzicht, by the test's own project
+ * number. Not from Mijn taken: an unclaimed task is only there for the project's
+ * own team, and a test project has none.
  */
-async function openProject(page: Page, projectNumber: string): Promise<void> {
-  await page.locator('.v2-tabs button', { hasText: 'Mijn dag' }).first().click();
-  await page.locator('.v2-tabs button', { hasText: 'Portfolio' }).first().click();
+export async function openProject(page: Page, projectNumber: string): Promise<void> {
+  await openInfraTab(page, 'Mijn taken');
+  await openInfraTab(page, 'Projectenoverzicht');
   await page
-    .locator('.pb-gantt-row', { hasText: projectNumber })
+    .locator('.ib-table.projects')
+    .getByRole('button', { name: projectNumber })
     .first()
     .click({ timeout: 30_000 });
 }
@@ -420,22 +422,22 @@ interface EngineTask {
 }
 
 /**
- * Selects this very task in the project's list. Two open tasks can carry the
- * same name (R3.2 has two "Ontvangen projectraming bestek"), so the id in the
- * opened panel decides, not the name.
+ * Opens this very task in the project's list. Two open tasks can carry the
+ * same name (R3.2 has two "Ontvangen projectraming bestek"), so the row is
+ * found by the task's id, not by its name.
  */
 async function openTask(page: Page, task: EngineTask, projectNumber: string): Promise<void> {
-  const items = page.locator('.pb-taken-item').filter({ has: page.getByText(exactly(task.name)) });
+  const row = page.locator(`tr[data-task-id="${task.id}"]`);
   const openId = page.locator('.pb-task-panel .v2-taken-meta .v2-taken-mono');
 
   const select = async () => {
-    expect(await items.count(), `"${oneLine(task.name)}" is on the board`).toBeGreaterThan(0);
-    for (let i = 0; i < (await items.count()); i++) {
-      if ((await openId.count()) > 0 && (await openId.innerText()) === task.id) return;
-      await items.nth(i).click({ timeout: 5_000 });
-      if ((await openId.count()) > 0 && (await openId.innerText()) === task.id) return;
-    }
-    throw new Error(`the board shows no "${oneLine(task.name)}" with id ${task.id}`);
+    await expect(row, `"${oneLine(task.name)}" is on the board`).toContainText(oneLine(task.name), {
+      timeout: 5_000,
+    });
+    // The same button closes the task again.
+    const button = row.getByRole('button');
+    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+    await expect(openId).toHaveText(task.id, { timeout: 5_000 });
   };
 
   try {
