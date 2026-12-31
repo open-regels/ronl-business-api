@@ -30,10 +30,13 @@ import ProcessVarsDisclosure from '../process/ProcessVarsDisclosure';
 import SigningPanel from '../signing/SigningPanel';
 import { useTaskSignature } from '../signing/useTaskSignature';
 import { useFollowAutomaticSteps } from './useFollowAutomaticSteps';
-import type { ProjectRef } from '../../pages/InfraBoardDashboard';
+import type { ProjectRef } from '../../pages/infra-board/board-plek';
 
 interface Props {
   projectRef: ProjectRef;
+  /** The chosen sub-phase; none follows the one the project is in. */
+  phase?: string;
+  onPhase: (code: string | undefined) => void;
   onBack: () => void;
 }
 
@@ -198,7 +201,7 @@ function TaskWorkPanel({
   );
 }
 
-export default function ProjectDetail({ projectRef, onBack }: Props) {
+export default function ProjectDetail({ projectRef, phase, onPhase, onBack }: Props) {
   const mock = getMockPortfolio().find((p) => p.nr === projectRef.nr);
   const isLive = !!projectRef.instanceId;
 
@@ -269,10 +272,7 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
   const currentRow = runningRow ?? finishedRow;
   const livePhaseCode = currentRow?.phaseCode;
   const currentPhaseCode = isLive ? (livePhaseCode ?? 'R2.1') : (mock?.ripPhaseCode ?? 'R2.1');
-  const [selPhase, setSelPhase] = useState(currentPhaseCode);
-  useEffect(() => {
-    setSelPhase(currentPhaseCode);
-  }, [projectRef.nr, projectRef.instanceId, currentPhaseCode]);
+  const selPhase = phase ?? currentPhaseCode;
 
   const { data: phaseModel, loading: phaseModelLoading } = usePhaseSwimlane(selPhase);
 
@@ -356,7 +356,7 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
   return (
     <div className="pb-view">
       <button type="button" className="pb-back" onClick={onBack}>
-        ← Terug naar portfolio
+        ← Terug naar projectenoverzicht
       </button>
 
       <div className="pb-proj-head">
@@ -411,7 +411,7 @@ export default function ProjectDetail({ projectRef, onBack }: Props) {
         phases={RIP_PHASES}
         stepClass={stepClass}
         selected={selPhase}
-        onSelect={setSelPhase}
+        onSelect={(code) => onPhase(code === currentPhaseCode ? undefined : code)}
       />
 
       {phaseModel ? (

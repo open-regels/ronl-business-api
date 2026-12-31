@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import InfraNoAccessPanel from './InfraNoAccessPanel';
-import { INFRA_GATE_ROLE } from '../../pages/infra-board/modes.config';
+import { INFRA_GATE_ROLE } from '../../pages/infra-board/board.config';
 
 describe('InfraNoAccessPanel', () => {
   it('shows the required role, matching the gate role InfraBoardDashboard guards on', () => {

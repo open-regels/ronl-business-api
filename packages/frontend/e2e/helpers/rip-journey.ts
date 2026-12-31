@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { recordPendingCleanup } from './operaton-cleanup';
 import { OPERATON_URL, operatonFetch } from './target';
+import { openInfraTab } from './infra-board';
 
 /**
  * Working a RIP phase through the Infra-board, shared by the R2.1 journey and
@@ -400,13 +401,13 @@ export async function finishPhase(
 }
 
 /**
- * Opens a running project from the Portfolio. Not from Mijn dag: a task there
+ * Opens a running project from Projectenoverzicht. Not from Mijn taken: a task there
  * shows the process and not the project, so another project in the same phase
  * looks the same. Here the row carries the test's own project number.
  */
 async function openProject(page: Page, projectNumber: string): Promise<void> {
-  await page.locator('.v2-tabs button', { hasText: 'Mijn dag' }).first().click();
-  await page.locator('.v2-tabs button', { hasText: 'Portfolio' }).first().click();
+  await openInfraTab(page, 'Mijn taken');
+  await openInfraTab(page, 'Projectenoverzicht');
   await page
     .locator('.pb-gantt-row', { hasText: projectNumber })
     .first()

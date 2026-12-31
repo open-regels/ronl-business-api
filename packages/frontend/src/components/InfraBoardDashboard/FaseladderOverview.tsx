@@ -132,7 +132,10 @@ export default function FaseladderOverview({ onOpenPhase }: Props) {
                     style={{ cursor: 'pointer' }}
                   >
                     <td>
-                      {phase.code} · {phase.name}
+                      {/* For the keyboard; its click reaches the row. */}
+                      <button type="button" className="ib-link">
+                        {phase.code} · {phase.name}
+                      </button>
                     </td>
                     <td>
                       <span

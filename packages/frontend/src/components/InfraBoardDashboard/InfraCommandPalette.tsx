@@ -1,66 +1,72 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getMockPortfolio, liveProjectRows } from '../../pages/infra-board/infra-board.data';
-import { useRipActiveAcrossPhases, useRipCompletedAcrossPhases } from '../../services/infra.api';
-import { ZAAKMAP_SECTION_ID, type InfraModeId } from '../../pages/infra-board/modes.config';
-import type { ProjectRef } from '../../pages/InfraBoardDashboard';
+import {
+  useOpenTasks,
+  useRipActiveAcrossPhases,
+  useRipCompletedAcrossPhases,
+} from '../../services/infra.api';
+import { BEHEER_ONDERDELEN, BOARD_TABS } from '../../pages/infra-board/board.config';
+import type { BoardPlek, ProjectRef } from '../../pages/infra-board/board-plek';
 
 interface Props {
-  open: boolean;
   onClose: () => void;
-  onSelectView: (mode: InfraModeId) => void;
-  onSelectProject: (ref: ProjectRef) => void;
-  /** A section of Beheer that has its own entry. */
-  onSelectSection: (sectionId: string) => void;
+  onGa: (plek: BoardPlek) => void;
 }
 
-type Hit =
-  | { kind: 'view'; id: InfraModeId; label: string; tag: string }
-  | { kind: 'section'; id: string; label: string; tag: string }
-  | { kind: 'project'; ref: ProjectRef; label: string; tag: string };
+interface Hit {
+  plek: BoardPlek;
+  label: string;
+  tag: string;
+}
 
-export default function InfraCommandPalette({
-  open,
-  onClose,
-  onSelectView,
-  onSelectProject,
-  onSelectSection,
-}: Props) {
+/** Search across views, projects and open tasks. Rendered while it is open. */
+export default function InfraCommandPalette({ onClose, onGa }: Props) {
   const [q, setQ] = useState('');
   const [hi, setHi] = useState(0);
   const ref = useRef<HTMLInputElement>(null);
   const { data: live } = useRipActiveAcrossPhases();
+  const { data: tasks } = useOpenTasks();
   // Finished instances too, so projects waiting between phases are found (#382).
   // Both come from RipActiveAcrossPhasesProvider: no request of its own.
   const { data: completed } = useRipCompletedAcrossPhases();
 
   const items: Hit[] = useMemo(() => {
+    const project = (ref: ProjectRef): BoardPlek => ({ tab: 'project', project: ref });
     const views: Hit[] = [
-      { kind: 'view', id: 'mijn-dag', label: 'Mijn dag', tag: 'weergave' },
-      { kind: 'view', id: 'portfolio', label: 'Portfolio', tag: 'weergave' },
-      { kind: 'view', id: 'beheer', label: 'Beheer · Faseladder', tag: 'weergave' },
-      {
-        kind: 'section',
-        id: ZAAKMAP_SECTION_ID,
-        label: 'Beheer · Zaakmap-sjabloon',
+      ...BOARD_TABS.map((t) => ({ plek: { tab: t.id }, label: t.label, tag: 'weergave' })),
+      ...BEHEER_ONDERDELEN.map((o) => ({
+        plek: { tab: 'beheer' as const, onderdeel: o.id },
+        label: `Beheer · ${o.label}`,
         tag: 'weergave',
-      },
+      })),
     ];
-    // The same rows the portfolio shows, running and waiting alike, opened the
+    // The same rows the overview shows, running and waiting alike, opened the
     // same way: by number and instance.
-    const liveRows: Hit[] = liveProjectRows(live, completed).map((p) => ({
-      kind: 'project',
-      ref: { nr: p.nr, instanceId: p.instanceId },
+    const rows = liveProjectRows(live, completed);
+    const liveRows: Hit[] = rows.map((p) => ({
+      plek: project({ nr: p.nr, instanceId: p.instanceId }),
       label: `${p.nr} · ${p.naam}`,
       tag: 'live',
     }));
+    const taskRows: Hit[] = (tasks ?? []).flatMap((t) => {
+      const p = rows.find((r) => r.instanceId === t.processInstanceId);
+      return p
+        ? [
+            {
+              plek: project({ nr: p.nr, instanceId: p.instanceId }),
+              label: t.name,
+              tag: `taak · ${p.nr}`,
+            },
+          ]
+        : [];
+    });
     const mockRows: Hit[] = getMockPortfolio().map((p) => ({
-      kind: 'project',
-      ref: { nr: p.nr },
+      plek: project({ nr: p.nr }),
       label: `${p.nr} · ${p.naam}`,
-      tag: 'project',
+      tag: 'voorbeeld',
     }));
-    return [...views, ...liveRows, ...mockRows];
-  }, [live, completed]);
+    return [...views, ...liveRows, ...taskRows, ...mockRows];
+  }, [live, completed, tasks]);
 
   const hits = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -68,28 +74,18 @@ export default function InfraCommandPalette({
     return items.filter((it) => it.label.toLowerCase().includes(s) || it.tag.includes(s));
   }, [items, q]);
 
-  useEffect(() => {
-    if (open) {
-      setQ('');
-      setHi(0);
-      setTimeout(() => ref.current?.focus(), 0);
-    }
-  }, [open]);
+  useEffect(() => ref.current?.focus(), []);
   useEffect(() => {
     if (hi >= hits.length) setHi(0);
   }, [hits.length, hi]);
-  if (!open) return null;
-
   const choose = (h: Hit) => {
-    if (h.kind === 'view') onSelectView(h.id);
-    else if (h.kind === 'section') onSelectSection(h.id);
-    else onSelectProject(h.ref);
+    onGa(h.plek);
     onClose();
   };
 
   return (
     <div
-      className="cwd-v2-palette-overlay"
+      className="cwd-v2-palette-overlay ib-palette"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -97,6 +93,7 @@ export default function InfraCommandPalette({
       <div
         className="cwd-v2-palette"
         role="dialog"
+        aria-label="Zoeken"
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.preventDefault();
@@ -116,7 +113,8 @@ export default function InfraCommandPalette({
         <input
           ref={ref}
           value={q}
-          placeholder="Spring naar weergave of project (nr, naam)…"
+          aria-label="Zoek project of taak"
+          placeholder="Zoek project of taak"
           onChange={(e) => setQ(e.target.value)}
         />
         {hits.length === 0 ? (

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 const kc = vi.hoisted(() => ({
   tokenParsed: { sub: 'sub-me', realm_access: { roles: ['rip-projectleider'] } } as Record<
     string,
@@ -10,9 +11,16 @@ const kc = vi.hoisted(() => ({
 }));
 vi.mock('../../services/keycloak', () => ({ default: kc }));
 
-import ProjectDetail from './ProjectDetail';
+import Detail from './ProjectDetail';
 import { getMockPortfolio } from '../../pages/infra-board/infra-board.data';
 import { RIP_PHASES } from '../../pages/infra-board/rip-phases.catalog';
+import type { ProjectRef } from '../../pages/infra-board/board-plek';
+
+/** The chosen sub-phase is in the address; here a state stands in for it. */
+function ProjectDetail(props: { projectRef: ProjectRef; onBack: () => void }) {
+  const [phase, setPhase] = useState<string>();
+  return <Detail {...props} phase={phase} onPhase={setPhase} />;
+}
 
 const mockUseActivityHistory = vi.hoisted(() => vi.fn());
 const mockUseInstanceDocuments = vi.hoisted(() => vi.fn());
@@ -114,12 +122,12 @@ describe('ProjectDetail — mock project', () => {
     expect(screen.getByText(project.budget)).toBeInTheDocument();
   });
 
-  it('"Terug naar portfolio" calls onBack', async () => {
+  it('"Terug naar projectenoverzicht" calls onBack', async () => {
     const onBack = vi.fn();
     const user = userEvent.setup();
     render(<ProjectDetail projectRef={{ nr: getMockPortfolio()[0].nr }} onBack={onBack} />);
 
-    await user.click(screen.getByRole('button', { name: /Terug naar portfolio/ }));
+    await user.click(screen.getByRole('button', { name: /Terug naar projectenoverzicht/ }));
 
     expect(onBack).toHaveBeenCalled();
   });

@@ -1,4 +1,4 @@
-import { INFRA_GATE_ROLE } from '../../pages/infra-board/modes.config';
+import { INFRA_GATE_ROLE } from '../../pages/infra-board/board.config';
 
 /** Defence-in-depth fallback when a signed-in user lacks the infra-projectteam role. */
 export default function InfraNoAccessPanel() {

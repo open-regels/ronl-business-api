@@ -1,17 +1,22 @@
 import type { KeycloakUser } from '@ronl/shared';
-import type { InfraModeId } from '../../pages/infra-board/modes.config';
-import { phaseCodeFromSectionId, ZAAKMAP_SECTION_ID } from '../../pages/infra-board/modes.config';
-import type { ProjectRef } from '../../pages/InfraBoardDashboard';
+import {
+  phaseCodeFromSectionId,
+  phaseSectionId,
+  ZAAKMAP_SECTION_ID,
+} from '../../pages/infra-board/board.config';
+import type { BoardPlek, ProjectRef } from '../../pages/infra-board/board-plek';
 import type { TenantConfig } from '../../services/tenant';
 import MijnDag from './MijnDag';
 import Portfolio from './Portfolio';
 import ProjectDetail from './ProjectDetail';
+import ProjectKiezer from './ProjectKiezer';
+import BeheerStart from './BeheerStart';
 import PhaseDetail from './PhaseDetail';
 import ZaakmapSjabloonPagina from './ZaakmapSjabloonPagina';
 import { getMockUpdates } from '../../pages/infra-board/infra-board.data';
 import { INFRA_PROCESS_KEYS } from '../../services/infra.api';
 
-// Reused, unchanged V1 components for the Beheer surface:
+// Reused, unchanged V1 components for Beheer:
 import FaseladderOverview from './FaseladderOverview';
 import ArchiefSection from '../CaseworkerDashboard/ArchiefSection';
 import ProfielSection from '../CaseworkerDashboard/ProfielSection';
@@ -49,79 +54,106 @@ function ProjectUpdatesView() {
 }
 
 interface Props {
-  mode: InfraModeId;
-  section: string;
-  openProject: ProjectRef | null;
+  plek: BoardPlek;
+  onGa: (plek: BoardPlek) => void;
   user: KeycloakUser | null;
   tenantConfig: TenantConfig | null;
-  onOpenProject: (ref: ProjectRef) => void;
-  onBack: () => void;
-  onGotoPortfolio: () => void;
-  onOpenPhase: (phaseCode: string) => void;
-  onBackToFaseladder: () => void;
   /** The open section has changes that leaving it would lose. */
   onUnsavedChange?: (unsaved: boolean) => void;
 }
 
-export default function InfraSectionRouter(p: Props) {
-  const { user, tenantConfig, section } = p;
-  if (p.openProject) {
-    return <ProjectDetail projectRef={p.openProject} onBack={p.onBack} />;
-  }
-  if (p.mode === 'mijn-dag') {
-    if (section === 'project-updates') return <ProjectUpdatesView />;
+/** What the open tab shows. */
+export default function InfraSectionRouter({
+  plek,
+  onGa,
+  user,
+  tenantConfig,
+  onUnsavedChange,
+}: Props) {
+  const openProject = (project: ProjectRef) => onGa({ tab: 'project', project });
+  const openOnderdeel = (onderdeel?: string) => onGa({ tab: 'beheer', onderdeel });
+
+  if (plek.tab === 'taken') {
     return (
-      <MijnDag user={user} onOpenProject={p.onOpenProject} onGotoPortfolio={p.onGotoPortfolio} />
+      <div className="ib-panel ib-bestaand">
+        <MijnDag
+          user={user}
+          onOpenProject={openProject}
+          onGotoPortfolio={() => onGa({ tab: 'overzicht' })}
+        />
+      </div>
     );
   }
-  if (p.mode === 'portfolio') {
-    return <Portfolio onOpenProject={p.onOpenProject} />;
+  if (plek.tab === 'project') {
+    const { project, fase } = plek;
+    return (
+      <>
+        <ProjectKiezer project={project} onKies={openProject} />
+        {project && (
+          <div className="ib-panel ib-bestaand">
+            <ProjectDetail
+              key={project.instanceId ?? project.nr}
+              projectRef={project}
+              phase={fase}
+              onPhase={(code) => onGa({ tab: 'project', project, fase: code })}
+              onBack={() => onGa({ tab: 'overzicht' })}
+            />
+          </div>
+        )}
+      </>
+    );
   }
-  if (section === ZAAKMAP_SECTION_ID) {
-    return <ZaakmapSjabloonPagina user={user} onUnsavedChange={p.onUnsavedChange} />;
+  if (plek.tab === 'overzicht') {
+    return (
+      <div className="ib-panel ib-bestaand">
+        <Portfolio
+          view={plek.weergave ?? 'tijdlijn'}
+          onView={(weergave) => onGa({ tab: 'overzicht', weergave })}
+          onOpenProject={openProject}
+        />
+      </div>
+    );
   }
-  // Beheer — reuse the existing V1 components verbatim, wrapped in the
-  // same v2-main-pad padding that CaseworkerDashboardV2 applies.
-  let content: React.ReactNode;
-  const phaseCode = section.startsWith('fase-') ? phaseCodeFromSectionId(section) : undefined;
-  if (phaseCode) {
-    content = <PhaseDetail phaseCode={phaseCode} onBack={p.onBackToFaseladder} />;
-  } else {
-    switch (section) {
-      case 'profiel':
-        content = (
-          <ProfielSection user={user} tenantConfig={tenantConfig} showManualFetch={false} />
-        );
-        break;
-      case 'rollen':
-        content = <RollenSection user={user} />;
-        break;
+
+  const { onderdeel } = plek;
+  if (!onderdeel) return <BeheerStart onOpen={openOnderdeel} />;
+  const phaseCode = phaseCodeFromSectionId(onderdeel);
+
+  // The existing sections, unchanged.
+  const inhoud = () => {
+    if (phaseCode)
+      return <PhaseDetail phaseCode={phaseCode} onBack={() => openOnderdeel('faseladder')} />;
+    switch (onderdeel) {
+      case ZAAKMAP_SECTION_ID:
+        return <ZaakmapSjabloonPagina user={user} onUnsavedChange={onUnsavedChange} />;
       case 'faseladder':
-        content = <FaseladderOverview onOpenPhase={p.onOpenPhase} />;
-        break;
+        return <FaseladderOverview onOpenPhase={(code) => openOnderdeel(phaseSectionId(code))} />;
       case 'archief':
-        content = <ArchiefSection boardId="infra-board" allowProcessKeys={INFRA_PROCESS_KEYS} />;
-        break;
+        return <ArchiefSection boardId="infra-board" allowProcessKeys={INFRA_PROCESS_KEYS} />;
+      case 'project-updates':
+        return <ProjectUpdatesView />;
+      case 'rollen':
+        return <RollenSection user={user} />;
       case 'iou-gebruiksscenario':
-        content = <IouGebruiksscenarioSection />;
-        break;
+        return <IouGebruiksscenarioSection />;
       case 'iou-feedback':
-        content = <IouFeedbackSection />;
-        break;
+        return <IouFeedbackSection />;
       case 'iou-actieve-zaken':
-        content = <IouZakenSection state="opened" />;
-        break;
+        return <IouZakenSection state="opened" />;
       case 'iou-archief':
-        content = <IouZakenSection state="closed" />;
-        break;
+        return <IouZakenSection state="closed" />;
       case 'gereedschap-overzicht':
-        content = <GereedschapSection user={user} />;
-        break;
+        return <GereedschapSection user={user} />;
       default:
-        content = (
-          <ProfielSection user={user} tenantConfig={tenantConfig} showManualFetch={false} />
-        );
+        return <ProfielSection user={user} tenantConfig={tenantConfig} showManualFetch={false} />;
     }
-  }
-  return <div className="v2-main-pad">{content}</div>;
+  };
+  return (
+    <>
+      <button type="button" className="ib-link" onClick={() => openOnderdeel()}>
+        Terug naar Beheer
+      </button>
+      <div className="ib-panel ib-bestaand">{inhoud()}</div>
+    </>
+  );
 }

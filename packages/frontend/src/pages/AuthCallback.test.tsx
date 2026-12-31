@@ -208,6 +208,23 @@ describe('AuthCallback', () => {
     expect(sessionStorage.getItem('post_login_redirect')).toBeNull();
   });
 
+  it('checks the role for a stored screen of the Infra-board too, and opens that screen', async () => {
+    const scherm = '/dashboard/infra-board?tab=beheer&onderdeel=faseladder';
+    mockKeycloak.init.mockResolvedValue(true);
+    sessionStorage.setItem('post_login_redirect', scherm);
+    setRoles(['infra-projectteam']);
+    const { unmount } = render(<AuthCallback />);
+    await vi.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(scherm, { replace: true }));
+    unmount();
+
+    sessionStorage.setItem('post_login_redirect', scherm);
+    setRoles(['caseworker']);
+    render(<AuthCallback />);
+    await vi.waitFor(() =>
+      expect(mockNavigate).toHaveBeenLastCalledWith('/dashboard/caseworker', { replace: true })
+    );
+  });
+
   it('honours a chosen caseworker board for a user who also holds infra-projectteam', async () => {
     // The Caseworker card on the landing page stores this redirect. A user with
     // both roles who picks that card lands on it, not on their default board.

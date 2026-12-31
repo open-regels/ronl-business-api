@@ -8,7 +8,7 @@ import {
 } from '../../pages/infra-board/infra-board.data';
 import { STATUS, HEALTH, roleByKey, type StatusKey } from '../../pages/infra-board/rip-model';
 import { ripPhaseByCode } from '../../pages/infra-board/rip-phases.catalog';
-import type { ProjectRef } from '../../pages/InfraBoardDashboard';
+import type { ProjectRef } from '../../pages/infra-board/board-plek';
 
 interface Props {
   user: KeycloakUser | null;

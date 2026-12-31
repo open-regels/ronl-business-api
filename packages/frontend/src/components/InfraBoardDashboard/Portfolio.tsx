@@ -9,9 +9,11 @@ import {
 import { STATUS, roleByKey, type StatusKey } from '../../pages/infra-board/rip-model';
 import { RIP_PHASES, RIP_STAGES, ripPhaseByCode } from '../../pages/infra-board/rip-phases.catalog';
 import { useRipActiveAcrossPhases, useRipCompletedAcrossPhases } from '../../services/infra.api';
-import type { ProjectRef } from '../../pages/InfraBoardDashboard';
+import type { ProjectRef, Weergave } from '../../pages/infra-board/board-plek';
 
 interface Props {
+  view: Weergave;
+  onView: (view: Weergave) => void;
   onOpenProject: (ref: ProjectRef) => void;
 }
 
@@ -188,8 +190,7 @@ function Kanban({
   );
 }
 
-export default function Portfolio({ onOpenProject }: Props) {
-  const [view, setView] = useState<'tijdlijn' | 'kanban'>('tijdlijn');
+export default function Portfolio({ view, onView, onOpenProject }: Props) {
   const [scope, setScope] = useState<'alle' | 'mijn' | 'risico'>('alle');
   const [role, setRole] = useState('alle');
 
@@ -243,11 +244,11 @@ export default function Portfolio({ onOpenProject }: Props) {
         <div className="pb-segment">
           <button
             className={view === 'tijdlijn' ? 'active' : ''}
-            onClick={() => setView('tijdlijn')}
+            onClick={() => onView('tijdlijn')}
           >
             Tijdlijn
           </button>
-          <button className={view === 'kanban' ? 'active' : ''} onClick={() => setView('kanban')}>
+          <button className={view === 'kanban' ? 'active' : ''} onClick={() => onView('kanban')}>
             Per fase
           </button>
         </div>

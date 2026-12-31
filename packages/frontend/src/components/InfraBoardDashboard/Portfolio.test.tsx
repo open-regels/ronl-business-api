@@ -2,9 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import Portfolio from './Portfolio';
+import { useState } from 'react';
+import PortfolioView from './Portfolio';
 import { getMockPortfolio, MIJN_PROJECT_NRS } from '../../pages/infra-board/infra-board.data';
 import { RIP_PHASES, RIP_STAGES } from '../../pages/infra-board/rip-phases.catalog';
+import type { ProjectRef, Weergave } from '../../pages/infra-board/board-plek';
+
+/** The view is in the address; here a state stands in for it. */
+function Portfolio({ onOpenProject }: { onOpenProject: (ref: ProjectRef) => void }) {
+  const [view, setView] = useState<Weergave>('tijdlijn');
+  return <PortfolioView view={view} onView={setView} onOpenProject={onOpenProject} />;
+}
 
 const mockUseRipActiveAcrossPhases = vi.hoisted(() => vi.fn());
 const mockUseRipCompletedAcrossPhases = vi.hoisted(() => vi.fn());

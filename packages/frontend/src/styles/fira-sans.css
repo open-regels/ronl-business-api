@@ -1,0 +1,8 @@
+/* Fira Sans, Provincie Flevoland's typeface, served by ourselves: no request
+   to a font service. Latin only; other letters fall back to Arial. From
+   @fontsource/fira-sans 5.3.1, SIL Open Font License (OFL.txt next to the
+   files). Loaded by the Infra-board; step 2 of #405 can load it elsewhere. */
+@font-face { font-family: 'Fira Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/fira-sans/fira-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Fira Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/fira-sans/fira-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Fira Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/fira-sans/fira-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Fira Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/fira-sans/fira-sans-latin-700-normal.woff2') format('woff2'); }

@@ -14,39 +14,6 @@
   --pb-grey:   var(--rba-idle);
 }
 
-/* The project-board uses a wider rail-card label sub-line */
-.pbd .v2-rail-card { padding-bottom: 14px; }
-.pbd .pb-rail-sub {
-  display: block;
-  font-family: var(--v2-sans);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  margin-top: 4px;
-}
-
-/* Rail stat block */
-.pbd .pb-rail-stats {
-  padding: 12px 20px 4px;
-  display: grid;
-  gap: 10px;
-}
-.pbd .pb-rail-stat {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 12.5px;
-  color: var(--v2-ink-2);
-}
-.pbd .pb-rail-stat b {
-  font-family: var(--v2-mono);
-  font-size: 13px;
-  color: var(--v2-ink);
-  font-weight: 600;
-}
-.pbd .pb-rail-stat .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; vertical-align: 1px; }
-
 /* ── Generic main scroller for board views ─────────────────────────────────── */
 .pbd .pb-view { padding: 24px 30px 60px; }
 .pbd .pb-eyebrow {
@@ -479,13 +446,6 @@
 .pbd .pb-dock-input input {
   flex: 1; border: 1px solid var(--v2-rule); padding: 8px 10px; font: inherit; font-size: 13px;
 }
-
-/* density: compact */
-.pbd.density-compact .pb-todo-item { padding-top: 9px; padding-bottom: 9px; }
-.pbd.density-compact .pb-matrix td { padding-top: 6px; padding-bottom: 6px; }
-.pbd.density-compact .pb-update { padding-top: 9px; padding-bottom: 9px; }
-.pbd.density-compact .pb-gantt-row { height: 38px; }
-.pbd.density-compact .pb-kan-card { padding: 9px 11px; }
 
 /* phase code chip */
 .pbd .rcode {
@@ -973,74 +933,6 @@
   margin-top: 12px;
   font-size: 11px;
   color: var(--v2-ink-3);
-}
-
-/* Rail phase-item code chip + badges — Beheer's phase nav items, and
-   Portfolio's stage-grouped stat rows (rail-stats-panel spec). The base
-   .cwd-v2 .v2-rail-item rule (v2-chrome.css) is already display:flex;
-   justify-content:space-between — no extra layout rule needed here, just
-   the chip/badge/muted appearance. */
-.pbd .pb-rail-code {
-  font-family: var(--v2-mono);
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--v2-ink-3);
-  margin-right: 8px;
-  letter-spacing: 0.04em;
-}
-.pbd .v2-rail-item.active .pb-rail-code {
-  color: inherit;
-  opacity: 0.75;
-}
-/* Not deployed: grey text and an outlined count. No opacity, which took the
-   text below 4.5:1. */
-.pbd .v2-rail-item.muted:not(.active) {
-  color: var(--v2-ink-3);
-}
-.pbd .v2-rail-item.muted .pb-rail-badge {
-  background: var(--v2-paper);
-  color: var(--v2-ink-3);
-  box-shadow: inset 0 0 0 1px var(--v2-ink-3);
-}
-.pbd .pb-rail-badge {
-  font-family: var(--v2-mono);
-  font-size: 10px;
-  font-weight: 700;
-  background: var(--pb-blue);
-  color: var(--rba-ink-inverse);
-  padding: 1px 5px;
-  min-width: 16px;
-  text-align: center;
-}
-.pbd .pb-rail-badge.parked {
-  background: var(--rba-rule-2);
-  color: var(--v2-ink-2);
-  border: 1px solid var(--v2-rule);
-}
-
-/* Two rules missed in the original port of docs/infra-beheer-handoff-v2/
-   reference/project-board.css — added here to close the gap vs. reference. */
-
-/* Portfolio's stat-row phase code chip (inside a .pb-rail-stat) is a
-   smaller, column-aligned, grey variant distinct from the Beheer-nav
-   .pb-rail-code above (reference project-board.css line ~865). Without
-   this, it fell back to the 10px/--v2-ink-3 nav-item rule. */
-.pbd .pb-rail-stat .pb-rail-code {
-  display: inline-block;
-  min-width: 30px;
-  font-family: var(--v2-mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  color: var(--pb-grey);
-  letter-spacing: 0.04em;
-}
-
-/* Long Beheer phase names (e.g. R5.3's "(Vervroegde) ingebruikname /
-   oplevering") can butt up against the count/parked badge — the base
-   .cwd-v2 .v2-rail-item rule (v2-chrome.css) has no gap between its
-   flex children. */
-.pbd .v2-rail-item {
-  gap: 8px;
 }
 
 /* ============================================================

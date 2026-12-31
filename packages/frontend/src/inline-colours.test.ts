@@ -29,7 +29,6 @@ const DATA_COLOURS: Record<string, string[]> = {
     '#64707f',
   ],
   'packages/frontend/src/components/process/status.ts': ['#7a5af0'],
-  'packages/frontend/src/pages/infra-board/rail-stats.ts': ['#7a5af0'],
   'packages/frontend/src/components/CaseworkerDashboardV2/regelsimulatie/SimChart.tsx': [
     '#0046ad',
     '#5b93d6',

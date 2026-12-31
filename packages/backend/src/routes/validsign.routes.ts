@@ -536,11 +536,9 @@ export const CEREMONY_COMPLETE_PATH = '/v1/validsign/ceremony/complete';
 
 /**
  * The infra board's own landing route (App.tsx: `/dashboard/infra-board`),
- * which opens straight onto "Mijn dag" / "Overzicht" -- the "Vandaag" view
- * the repo owner meant when asking for a hand-over back to work. There is
- * no deep-link/hash for that specific section, and none is needed: the
- * board defaults there on load, so the bare route already lands the signer
- * exactly where they'd want to be.
+ * which opens on "Mijn taken" -- the view the repo owner meant when asking
+ * for a hand-over back to work. The bare route is enough: without a tab in
+ * the query the board opens there.
  */
 const INFRA_BOARD_PATH = '/dashboard/infra-board';
 

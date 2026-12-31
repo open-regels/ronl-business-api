@@ -1,0 +1,93 @@
+/* ============================================================
+   Infra-board, werkoverzicht: the shell. Scoped under `.ib`.
+
+   Uses only the --rba-infra-* tokens (packages/shared/styles/tokens.css),
+   which say what each colour means. The root also carries `.cwd-v2` and
+   `.pbd`: the sections that existed before use those classes, and take the
+   board's colours and type from the variables below.
+   ============================================================ */
+.cwd-v2.ib {
+  --rba-brand: var(--rba-infra-blue); --rba-brand-d: var(--rba-infra-blue-d);
+  --rba-accent: var(--rba-infra-blue); --rba-accent-fill: var(--rba-infra-blue); --rba-on-accent-fill: var(--rba-infra-paper);
+  --rba-font-sans: var(--rba-infra-font); --rba-font-serif: var(--rba-infra-font); --rba-font-mono: var(--rba-infra-font);
+  --v2-chrome: var(--rba-infra-blue); --v2-chrome-d: var(--rba-infra-blue-d);
+  --v2-accent: var(--rba-infra-blue); --v2-accent-d: var(--rba-infra-blue-d); --v2-accent-fill: var(--rba-infra-blue); --v2-accent-50: var(--rba-infra-blue-50);
+  --v2-ink: var(--rba-infra-ink); --v2-ink-2: var(--rba-infra-ink-2); --v2-ink-3: var(--rba-infra-ink-3);
+  --v2-rule: var(--rba-infra-line-2); --v2-rule-2: var(--rba-infra-line); --v2-paper: var(--rba-infra-paper); --v2-bg: var(--rba-infra-page);
+  --v2-sans: var(--rba-infra-font); --v2-serif: var(--rba-infra-font); --v2-mono: var(--rba-infra-font);
+  --pb-blue: var(--rba-infra-blue); --pb-green: var(--rba-infra-done);
+  --color-primary: var(--rba-infra-blue); --color-primary-dark: var(--rba-infra-blue-d); --color-secondary: var(--rba-infra-blue);
+  display: block; height: auto; min-height: 100vh;
+  background: var(--rba-infra-page); color: var(--rba-infra-ink);
+  font: 15px/1.45 var(--rba-infra-font);
+}
+.ib .ib-page { max-width: 1440px; margin: 0 auto; padding: 14px 24px 40px; }
+.ib .ib-page main { min-width: 0; }
+.ib button, .ib select, .ib input { font-family: inherit; }
+.ib :focus-visible { outline: 3px solid var(--rba-infra-ink); outline-offset: 2px; }
+
+/* ── Header and tabs ── */
+.ib .ib-head { display: flex; align-items: center; gap: 14px 22px; border-bottom: 4px solid var(--rba-infra-done); padding: 4px 0 14px; }
+.ib .ib-home { border: 0; background: none; padding: 0; cursor: pointer; flex-shrink: 0; }
+.ib .ib-home img { display: block; width: 172px; height: auto; }
+.ib .ib-title { flex: 1; min-width: 0; }
+.ib .ib-title h1 { font-size: 25px; line-height: 1.15; font-weight: 700; margin: 0; color: var(--rba-infra-blue); }
+.ib .ib-title p { font-size: 14px; color: var(--rba-infra-ink-3); margin: 3px 0 0; }
+.ib .ib-search { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 10px 0 12px; border: 1px solid var(--rba-infra-ctl); border-radius: 6px; background: var(--rba-infra-paper); font-size: 15px; cursor: pointer; }
+.ib .ib-search span { color: var(--rba-infra-ink-3); }
+.ib .ib-search svg { fill: none; stroke: var(--rba-infra-ink-3); stroke-width: 1.8; stroke-linecap: round; }
+.ib .ib-search kbd { font: 12px var(--rba-infra-font); color: var(--rba-infra-ink-3); border: 1px solid var(--rba-infra-line-2); border-radius: 4px; padding: 1px 6px; margin-left: 14px; }
+.ib .ib-user { position: relative; }
+.ib .ib-user > button { border: 0; background: none; padding: 4px 6px; border-radius: 6px; text-align: right; font-size: 14px; line-height: 1.3; color: var(--rba-infra-ink); cursor: pointer; }
+.ib .ib-user > button:hover { background: var(--rba-infra-blue-50); }
+.ib .ib-user strong, .ib .ib-user span { display: block; }
+.ib .ib-user strong { font-weight: 600; }
+.ib .ib-user strong::after { content: ' ▾'; color: var(--rba-infra-ink-3); }
+.ib .ib-user span { color: var(--rba-infra-ink-3); font-size: 13px; }
+.ib .ib-usermenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 190px; padding: 6px; background: var(--rba-infra-paper); border: 1px solid var(--rba-infra-line-2); border-radius: 9px; box-shadow: 0 4px 18px color-mix(in srgb, var(--rba-infra-ink) 25%, transparent); }
+.ib .ib-usermenu p { margin: 0; padding: 6px 10px; font-size: 13px; color: var(--rba-infra-ink-3); }
+.ib .ib-usermenu button { display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 5px; background: none; text-align: left; font-size: 15px; color: var(--rba-infra-ink); cursor: pointer; }
+.ib .ib-usermenu button:hover { background: var(--rba-infra-blue-50); }
+.ib .ib-tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--rba-infra-line); margin: 12px 0 18px; }
+.ib .ib-tabs button { border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; background: none; padding: 11px 15px; font-size: 15px; font-weight: 600; color: var(--rba-infra-ink-2); cursor: pointer; }
+.ib .ib-tabs button:hover { color: var(--rba-infra-blue); }
+.ib .ib-tabs button[aria-current] { background: var(--rba-infra-paper); color: var(--rba-infra-blue); border-bottom-color: var(--rba-infra-blue); }
+
+/* ── Shared parts ── */
+.ib .ib-panel { background: var(--rba-infra-paper); border: 1px solid var(--rba-infra-line); border-radius: 9px; padding: 18px; margin-top: 14px; }
+.ib .ib-tabs + main > .ib-panel:first-child { margin-top: 0; }
+.ib .ib-panel > p { margin: 0 0 14px; max-width: 60ch; }
+.ib .ib-panel > h2 { font-size: 18px; line-height: 1.25; font-weight: 700; margin: 0 0 12px; }
+.ib .ib-btn { min-height: 38px; padding: 0 15px; border: 1px solid var(--rba-infra-blue); border-radius: 6px; background: var(--rba-infra-blue); color: var(--rba-infra-paper); font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ib .ib-btn:hover { background: var(--rba-infra-blue-d); }
+.ib .ib-btn.quiet { background: var(--rba-infra-paper); color: var(--rba-infra-blue); border-color: var(--rba-infra-ctl); }
+.ib .ib-btn.quiet:hover { background: var(--rba-infra-blue-50); }
+.ib .ib-link { border: 0; background: none; padding: 0; font-size: inherit; font-weight: 600; color: var(--rba-infra-blue); text-align: left; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; cursor: pointer; }
+.ib .ib-link:hover { color: var(--rba-infra-blue-d); text-decoration-thickness: 2px; }
+.ib .ib-more { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 28px; }
+.ib .ib-more li { padding: 6px 0; }
+.ib .ib-more small { display: block; font-size: 14px; color: var(--rba-infra-ink-3); }
+.ib .ib-pick { display: block; }
+.ib .ib-pick span { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.ib .ib-pick select { min-width: min(330px, 100%); max-width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--rba-infra-ctl); border-radius: 6px; background: var(--rba-infra-paper); color: var(--rba-infra-ink); font-size: 15px; font-weight: 600; }
+
+/* A section from before the werkoverzicht: the panel gives it its space. */
+.ib .ib-bestaand .pb-view { padding: 0; }
+
+/* ── Assistant and search ── */
+.cwd-v2.ib .v2-dock { position: fixed; top: auto; right: 20px; bottom: 18px; width: 380px; max-width: calc(100vw - 40px); height: min(640px, calc(100vh - 36px)); border: 1px solid var(--rba-infra-line-2); border-radius: 9px; overflow: hidden; box-shadow: 0 4px 18px color-mix(in srgb, var(--rba-infra-ink) 25%, transparent); }
+.ib .ib-palette .cwd-v2-palette { border-color: var(--rba-infra-line-2); border-radius: 9px; overflow: hidden; font-family: var(--rba-infra-font); color: var(--rba-infra-ink); }
+
+@media (max-width: 1000px) {
+  .ib .ib-head { flex-wrap: wrap; }
+  .ib .ib-title { flex-basis: calc(100% - 200px); }
+}
+@media (max-width: 760px) {
+  .ib .ib-page { padding: 10px 14px 32px; }
+  .ib .ib-title { flex-basis: 100%; }
+  .ib .ib-search { flex: 1; }
+  .ib .ib-search kbd { display: none; }
+  .ib .ib-tabs { overflow-x: auto; }
+  .ib .ib-tabs button { white-space: nowrap; }
+  .ib .ib-more { grid-template-columns: minmax(0, 1fr); }
+}

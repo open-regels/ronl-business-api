@@ -4,6 +4,7 @@ import { watchForRateLimit } from './helpers/rate-limit';
 import { recordPendingCleanup } from './helpers/operaton-cleanup';
 import { OPERATON_URL, operatonFetch } from './helpers/target';
 import { openOwnTask } from './helpers/tasks';
+import { openInfraTab } from './helpers/infra-board';
 
 const OPERATON = OPERATON_URL;
 const COLLEAGUE = 'e2e-collega';
@@ -225,9 +226,9 @@ test.describe('ProcessView', () => {
 
     rateLimit = watchForRateLimit(page);
     await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
-    await page.locator('.v2-tabs button', { hasText: 'Mijn dag' }).first().click();
+    await openInfraTab(page, 'Mijn taken');
 
-    // Mijn dag lists curated mock todos first; a live item shows its process
+    // Mijn taken lists curated mock todos first; a live item shows its process
     // key and task name. Another R2.2 with the same open task would look the
     // same, and is as good: the assertions below are rules, not this
     // project's state.
@@ -370,7 +371,7 @@ test.describe('ProcessView — controlled marks', () => {
     rateLimit = watchForRateLimit(page);
     await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
     const openOwnProject = async () => {
-      await page.locator('.v2-tabs button', { hasText: 'Mijn dag' }).first().click();
+      await openInfraTab(page, 'Mijn taken');
       await page
         .locator('.pb-todo-item', { hasText: mineName })
         .filter({ hasText: 'RipR24Process' })
@@ -406,7 +407,7 @@ test.describe('ProcessView — controlled marks', () => {
     await page.getByRole('button', { name: 'Taak claimen' }).click();
     expect((await claimed).ok(), 'the claim succeeded').toBe(true);
 
-    // Reopen through Mijn dag, not page.reload(): the token lives in memory, so a
+    // Reopen through Mijn taken, not page.reload(): the token lives in memory, so a
     // full reload logs the test out. ProjectDetail fetches the open tasks again
     // when it mounts, so the diagram reads the fresh assignee.
     await openOwnProject();

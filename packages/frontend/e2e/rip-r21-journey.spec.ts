@@ -12,6 +12,7 @@ import {
   type Field,
 } from './helpers/rip-journey';
 import { OPERATON_URL, operatonFetch, targetLabel } from './helpers/target';
+import { openBeheer, openInfraTab, openPhaseFromFaseladder } from './helpers/infra-board';
 
 /**
  * RIP fase 1 (R2.1) end to end — start the phase, work every task, reach
@@ -221,8 +222,7 @@ async function openFaseladder(page: Page): Promise<{ gereedR21: number; klaarR22
     (r) => r.url().includes('/rip/phases/counts') && r.request().method() === 'GET',
     { timeout: 30_000 }
   );
-  await page.locator('.v2-tabs button', { hasText: 'Beheer' }).first().click();
-  await page.locator('.v2-rail button', { hasText: 'Faseladder' }).first().click();
+  await openBeheer(page, 'Faseladder');
   await expect(page.getByRole('heading', { name: 'Faseladder' })).toBeVisible();
   const body = (await (await counts).json()) as {
     data?: { counts?: Record<string, { wip: number; gereed: number }> };
@@ -279,9 +279,9 @@ async function activeR21Instances(): Promise<Array<{ id: string; businessKey: st
   return (await res.json()) as Array<{ id: string; businessKey: string | null }>;
 }
 
-/** Opens the running instance's project detail via the Mijn dag queue. */
+/** Opens the running instance's project detail via the Mijn taken queue. */
 async function openInstanceDetail(page: Page) {
-  await page.locator('.v2-tabs button', { hasText: 'Mijn dag' }).first().click();
+  await openInfraTab(page, 'Mijn taken');
   await page
     .locator('.pb-todo-item', { hasText: 'RipR21Process' })
     .first()
@@ -437,7 +437,7 @@ test.describe('RIP fase 1 (R2.1)', () => {
     const { gereedR21: gereedBefore, klaarR22: klaarR22Before } = await openFaseladder(page);
 
     // ── start the phase from its own detail page ────────────────────────
-    await page.locator('.v2-rail button', { hasText: 'R2.1' }).first().click();
+    await openPhaseFromFaseladder(page, 'R2.1');
 
     // Two buttons in this tab read "R2.1 starten" — this one, and the bulk
     // "start the selected projects" button in the other branch of the ternary
