@@ -322,7 +322,8 @@ describe('TaskCompletion — a B document', () => {
     const big = new File(['x'], 'big.xlsx');
     Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
     await user.upload(screen.getByLabelText('Bestand uploaden naar eDOCS…'), big);
-    expect(api.rip.uploadDocument).toHaveBeenCalled();
+    // The file is read first; the upload follows a moment later.
+    await waitFor(() => expect(api.rip.uploadDocument).toHaveBeenCalled());
   });
 
   it('refuses a file over a lower server limit, naming that limit', async () => {
