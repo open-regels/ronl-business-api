@@ -14,10 +14,10 @@ import {
   type RipRunRow,
 } from '@ronl/shared';
 import {
+  finishedProjectName,
   getMockPortfolio,
+  liveProjectName,
   liveProjectNumber,
-  makeLivePhaseRow,
-  makeWaitingPhaseRow,
 } from './infra-board.data';
 import type { ProjectRef } from './board-plek';
 
@@ -43,10 +43,10 @@ const GEEN_TEAM: Projectteam = { projectleider: null, projectondersteuner: null 
 function liveProject(p: LiveProject, planning: ProjectenPlanning | null): BordProject {
   const { row, pos } = p;
   const opgeslagen = planning?.projecten.find((x) => x.sleutel === p.key);
-  const maak = pos.state === 'loopt' ? makeLivePhaseRow : makeWaitingPhaseRow;
+  const naam = pos.state === 'loopt' ? liveProjectName : finishedProjectName;
   return {
     ref: { nr: liveProjectNumber(row.projectNumber, row.id), instanceId: row.id },
-    naam: maak(row, row.phaseCode).naam,
+    naam: naam(row.projectName, row.phaseCode),
     pos,
     runs: p.runs,
     sleutel: p.key,

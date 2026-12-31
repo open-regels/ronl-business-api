@@ -40,19 +40,6 @@
   margin: 8px 0 0;
   max-width: 70ch;
 }
-/* Side column cards */
-.pbd .pb-side-card {
-  border: 1px solid var(--v2-rule);
-  background: var(--v2-paper);
-  margin-bottom: 22px;
-}
-.pbd .pb-side-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 14px 16px 12px;
-  border-bottom: 1px solid var(--v2-rule-2);
-}
 /* Updates feed */
 .pbd .pb-update {
   display: grid;
@@ -79,113 +66,6 @@
 .pbd .pb-health.geel  { background: var(--pb-amber); }
 .pbd .pb-health.rood  { background: var(--pb-red); }
 .pbd .pb-proj-nr { font-family: var(--v2-mono); font-size: 12px; color: var(--v2-ink-3); }
-
-/* ============================================================
-   PROJECT DETAIL
-   ============================================================ */
-.pbd .pb-back {
-  background: none; border: none; font: inherit;
-  font-size: 12.5px; color: var(--v2-accent); font-weight: 600;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-  margin-bottom: 14px; padding: 0;
-}
-.pbd .pb-back:hover { text-decoration: underline; }
-
-/* Phase panel: two columns — step flow + deliverables/meta */
-.pbd .pb-phase-panel {
-  display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 26px;
-  align-items: start;
-}
-.pbd .pb-panel-block { border: 1px solid var(--v2-rule); background: var(--v2-paper); }
-.pbd .pb-panel-block > header {
-  padding: 13px 18px; border-bottom: 1px solid var(--v2-rule-2);
-  display: flex; align-items: baseline; justify-content: space-between;
-}
-.pbd .pb-panel-block > header h3 {
-  font-family: var(--v2-serif); font-weight: 700; font-size: 16px; margin: 0; letter-spacing: -0.01em;
-}
-.pbd .pb-panel-block > header .meta { font-family: var(--v2-mono); font-size: 11px; color: var(--v2-ink-3); }
-
-/* Sub-step flow (vertical, connected) */
-.pbd .pb-flow { padding: 8px 18px 14px; }
-.pbd .pb-flow-step {
-  position: relative;
-  display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center;
-  padding: 11px 0;
-}
-.pbd .pb-flow-step::before {
-  content: ''; position: absolute; left: 14px; top: 26px; bottom: -11px; width: 2px; background: var(--v2-rule-2);
-}
-.pbd .pb-flow-step:last-child::before { display: none; }
-.pbd .pb-flow-node {
-  width: 22px; height: 22px; border-radius: 50%;
-  display: grid; place-items: center; z-index: 1;
-  border: 2px solid var(--v2-rule); background: var(--v2-paper);
-  font-size: 11px; font-weight: 700; color: var(--rba-ink-inverse);
-}
-.pbd .pb-flow-step.done .pb-flow-node    { background: var(--pb-green); border-color: var(--pb-green); }
-.pbd .pb-flow-step.active .pb-flow-node  { background: var(--pb-blue);  border-color: var(--pb-blue); }
-.pbd .pb-flow-step.risk .pb-flow-node    { background: var(--pb-red);   border-color: var(--pb-red); }
-.pbd .pb-flow-step.todo .pb-flow-node    { background: var(--v2-paper); }
-.pbd .pb-flow-label .c { font-family: var(--v2-mono); font-size: 11px; color: var(--v2-ink-3); }
-.pbd .pb-flow-label .n { font-size: 13.5px; font-weight: 600; color: var(--v2-ink); margin-left: 6px; }
-.pbd .pb-flow-status {
-  font-family: var(--v2-mono); font-size: 10.5px; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.05em;
-}
-.pbd .pb-flow-step.done .pb-flow-status   { color: var(--pb-green); }
-.pbd .pb-flow-step.active .pb-flow-status { color: var(--pb-blue); }
-.pbd .pb-flow-step.risk .pb-flow-status   { color: var(--pb-red); }
-.pbd .pb-flow-step.todo .pb-flow-status   { color: var(--v2-ink-3); }
-
-/* Deliverable doc cards */
-.pbd .pb-docs { padding: 14px 18px 18px; display: grid; gap: 10px; }
-.pbd .pb-doc {
-  border: 1px solid var(--v2-rule-2);
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 14px; cursor: pointer;
-}
-.pbd .pb-doc:hover { border-color: var(--v2-accent); }
-.pbd .pb-doc .l { display: flex; align-items: center; gap: 12px; }
-.pbd .pb-doc .ico {
-  width: 30px; height: 36px; border: 1px solid var(--v2-rule);
-  display: grid; place-items: center; font-size: 13px; color: var(--v2-ink-3);
-  background: var(--v2-bg); flex-shrink: 0;
-}
-.pbd .pb-doc .nm { font-size: 13px; font-weight: 600; color: var(--v2-ink); }
-.pbd .pb-doc .kl { font-family: var(--v2-mono); font-size: 10.5px; color: var(--v2-ink-3); margin-top: 2px; }
-.pbd .pb-doc .st { font-family: var(--v2-mono); font-size: 11px; font-weight: 600; }
-.pbd .pb-doc .st.ok { color: var(--pb-green); }
-.pbd .pb-doc .st.na { color: var(--v2-ink-3); }
-
-.pbd .pb-panel-note {
-  font-size: 12.5px; color: var(--v2-ink-3); line-height: 1.5;
-  padding: 0 18px 16px;
-}
-
-/* ── Assistant dock body (stub) ────────────────────────────────────────────── */
-.pbd .pb-dock-msg {
-  padding: 16px; font-size: 13px; color: var(--v2-ink-2); line-height: 1.55;
-}
-.pbd .pb-dock-msg b { color: var(--v2-ink); }
-.pbd .pb-dock-suggest {
-  margin: 14px 16px; padding: 12px 14px;
-  border: 1px solid var(--v2-rule); background: var(--v2-paper);
-  font-size: 12.5px; color: var(--v2-ink-2); line-height: 1.5;
-}
-.pbd .pb-dock-suggest .eyebrow {
-  font-family: var(--v2-mono); font-size: 10px; color: var(--v2-accent);
-  letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; margin-bottom: 5px;
-}
-.pbd .pb-dock-input {
-  margin-top: auto; border-top: 1px solid var(--v2-rule); padding: 12px 14px; background: var(--v2-paper);
-  display: flex; gap: 8px;
-}
-.pbd .pb-dock-input input {
-  flex: 1; border: 1px solid var(--v2-rule); padding: 8px 10px; font: inherit; font-size: 13px;
-}
 
 /* phase code chip */
 .pbd .rcode {
@@ -354,14 +234,6 @@
   font-size: 11px;
   border-radius: 3px;
 }
-.pbd .pb-skip-note {
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border-left: 3px solid var(--v2-ink-3);
-  background: var(--v2-surface-2, var(--rba-bg));
-  font-size: 12px;
-  color: var(--v2-ink-2);
-}
 .pbd .pb-ready-list .sub {
   font-size: 12px;
   color: var(--v2-ink-3);
@@ -444,28 +316,6 @@
   color: var(--v2-ink-2);
   font-size: 13px;
   margin: 12px 0 4px;
-}
-
-.pbd .pb-parked-list {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0;
-}
-.pbd .pb-parked-list li {
-  position: relative;
-  padding: 10px 0 10px 0;
-  padding-right: 24px;
-  border-bottom: 1px solid var(--v2-rule);
-}
-.pbd .pb-parked-list .sub {
-  font-size: 12px;
-  color: var(--v2-ink-3);
-  margin-top: 4px;
-}
-.pbd .pb-parked-list .pb-health-dot {
-  position: absolute;
-  right: 4px;
-  top: 14px;
 }
 
 /* Wat er gebeurt bij starten — Tailwind's Preflight (@tailwind base) strips

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getMockPortfolio, liveProjectRows } from '../../pages/infra-board/infra-board.data';
+import { liveProjecten } from '../../pages/infra-board/bord-project';
+import { getMockPortfolio } from '../../pages/infra-board/infra-board.data';
 import {
   useOpenTasks,
   useRipActiveAcrossPhases,
@@ -42,20 +43,20 @@ export default function InfraCommandPalette({ onClose, onGa }: Props) {
     ];
     // The same rows the overview shows, running and waiting alike, opened the
     // same way: by number and instance.
-    const rows = liveProjectRows(live, completed);
+    const rows = liveProjecten(live, completed, null);
     const liveRows: Hit[] = rows.map((p) => ({
-      plek: project({ nr: p.nr, instanceId: p.instanceId }),
-      label: `${p.nr} · ${p.naam}`,
+      plek: project(p.ref),
+      label: `${p.ref.nr} · ${p.naam}`,
       tag: 'live',
     }));
     const taskRows: Hit[] = (tasks ?? []).flatMap((t) => {
-      const p = rows.find((r) => r.instanceId === t.processInstanceId);
+      const p = rows.find((r) => r.runs.some((run) => run.instanceId === t.processInstanceId));
       return p
         ? [
             {
-              plek: project({ nr: p.nr, instanceId: p.instanceId }),
+              plek: project(p.ref),
               label: t.name,
-              tag: `taak · ${p.nr}`,
+              tag: `taak · ${p.ref.nr}`,
             },
           ]
         : [];

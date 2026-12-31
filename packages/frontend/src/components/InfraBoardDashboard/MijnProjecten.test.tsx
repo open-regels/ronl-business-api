@@ -568,6 +568,40 @@ describe('Mijn projecten: the process', () => {
   });
 });
 
+it('works with the keyboard: project, phases, steps and tasks, in that order', async () => {
+  geschiedenis({ 'pi-1': [stap()] });
+  api.useOpenTasks.mockReturnValue(state([taak()]));
+  const user = userEvent.setup({ delay: null });
+  toon(LIVE);
+  // Each is an ordinary stop on the way through the page.
+  const stops: Element[] = [];
+  for (let i = 0; i < 80; i++) {
+    await user.tab();
+    if (document.activeElement === document.body) break;
+    stops.push(document.activeElement!);
+  }
+  const plaats = (e: Element) => stops.indexOf(e);
+  const volgorde = [
+    screen.getByRole('combobox', { name: 'Project' }),
+    ...balk('Hoofdfasen').getAllByRole('button'),
+    ...balk(`Deelfasen van ${MAIN_PHASES[1].name}`).getAllByRole('button'),
+  ].map(plaats);
+  expect(volgorde).not.toContain(-1);
+  expect(volgorde).toEqual([...volgorde].sort((a, b) => a - b));
+  expect(plaats(taakKnop())).toBeGreaterThan(-1);
+  expect(plaats(node('Task_AanlevrenProjectplan'))).toBeGreaterThan(-1);
+
+  (node('Task_AanlevrenProjectplan') as HTMLElement).focus();
+  await user.keyboard('{Enter}');
+  expect(screen.getByRole('region', { name: 'Gekozen stap' })).toBeInTheDocument();
+  taakKnop().focus();
+  await user.keyboard(' ');
+  expect(taakKnop()).toHaveAttribute('aria-expanded', 'true');
+  deelfase('R2.3').focus();
+  await user.keyboard('{Enter}');
+  expect(deelfase('R2.3')).toHaveAttribute('aria-pressed', 'true');
+});
+
 describe('Mijn projecten: documents', () => {
   const documenten = (over = {}) =>
     state({ variables: {}, intakeReport: null, psuReport: null, pdp: null, ...over });

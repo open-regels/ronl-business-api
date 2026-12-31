@@ -9,48 +9,19 @@
  * Swap each accessor for an async service one view at a time (same shape).
  */
 
-import { ROLES, type StatusKey, type HealthKey } from './rip-model';
+import type { HealthKey } from './rip-model';
 import { previousModelledPhase, RIP_PHASES, type RipPhase } from './rip-phases.catalog';
 import type { PhaseCounts } from './rip-phase-counts';
 
-/** Valid portfolio lead-role keys (rip-model vocabulary). */
-const ROLE_KEYS = new Set(ROLES.map((r) => r.key));
-
-/**
- * Resolve a live instance's declared `leadRole` to a portfolio role key.
- * Ownership signal (B): the process sets `leadRole` to a rip-model key. Unknown
- * or absent values fall back to 'projectleider' so legacy instances still render.
- */
-export const normalizeLeadRole = (raw?: string): string =>
-  raw && ROLE_KEYS.has(raw) ? raw : 'projectleider';
-
-// ── Timeline window: 2022 Q1 … 2027 Q4 ──────────────────────────────────────
-export const TL = { startYear: 2022, quarters: 24, todayIdx: 17 };
-const qIdx = (year: number, q: number) => (year - TL.startYear) * 4 + (q - 1);
-export interface RipGanttSegment {
-  phaseCode: string;
-  from: number; // quarter index into the TL window
-  len: number; // quarters
-  status: StatusKey;
-}
 export interface PortfolioProject {
   id: string;
   nr: string;
   naam: string;
   role: string;
   health: HealthKey;
-  milestone: string;
-  budget: string;
-  startYear: number;
-  start: number;
-  end: number;
-  segments: RipGanttSegment[];
-  /** Set when this row is backed by a live Operaton process instance. */
-  instanceId?: string;
   ripPhaseCode: string;
-  /** 'wachtend': the phase is finished and the next one not started.
-   *  'afgerond': the last phase is finished (live rows only). */
-  ripPhaseState: 'wip' | 'wachtend' | 'afgerond';
+  /** 'wachtend': the phase is finished and the next one not started. */
+  ripPhaseState: 'wip' | 'wachtend';
 }
 
 export interface UpdateItem {
@@ -59,566 +30,51 @@ export interface UpdateItem {
   tekst: string;
 }
 
-/** Quarters per phase, derived from the catalogue's own `weeks` — never
- *  drifts out of sync with RIP_PHASES the way a parallel hardcoded
- *  array could. 13 weeks/quarter, minimum 1 quarter for visual sanity. */
-const RIP_PHASE_DUR: number[] = RIP_PHASES.map((p) => Math.max(1, Math.round(p.weeks / 13)));
-
-function buildRipSegments(fromIdx: number, statuses: StatusKey[]): RipGanttSegment[] {
-  let cursor = fromIdx;
-  return RIP_PHASES.map((p, i) => {
-    const seg: RipGanttSegment = {
-      phaseCode: p.code,
-      from: cursor,
-      len: RIP_PHASE_DUR[i],
-      status: statuses[i],
-    };
-    cursor += RIP_PHASE_DUR[i];
-    return seg;
-  });
-}
-
-/**
- * Per-phase status across the whole ladder for one mock project.
- * Replaces the old flags-based override map (RAW's now-unused 6th
- * tuple field) — same "spread mock variety via a legacy indirection"
- * pattern the v2 catalogue patch already retired for ladder
- * positioning (LADDER_FROM_LEGACY). A deterministic hash instead:
- * illustrative variety at the current phase, not a business rule.
- */
-function ripPhaseStatuses(nr: string, curIdx: number, awaiting: boolean): StatusKey[] {
-  return RIP_PHASES.map((_, i) => {
-    if (i < curIdx) return 'done';
-    if (i > curIdx) return 'todo';
-    if (awaiting) return 'wachtend';
-    const r = pbHash(`${nr}|status|${i}`) % 100;
-    if (r < 8) return 'overdue';
-    if (r < 18) return 'action';
-    if (r < 30) return 'risk';
-    return 'active';
-  });
-}
-
-type Raw = [
-  string,
-  string,
-  number,
-  string,
-  HealthKey,
-  Partial<Record<number, StatusKey>>,
-  string,
-  string,
-  number,
-  number,
-];
-const RAW: Raw[] = [
-  [
-    '23102',
-    'Kuinderweg — reconstructie N712',
-    5,
-    'projectleider',
-    'groen',
-    {},
-    'Oplevering deelvak 2',
-    '€ 8,4 mln',
-    2023,
-    2,
-  ],
-  [
-    '23045',
-    'Nijkerkerbrug — renovatie val',
-    5,
-    'manager-pb',
-    'geel',
-    { 5: 'risk' },
-    'Verkeersmaatregel fase 3',
-    '€ 31 mln',
-    2023,
-    1,
-  ],
-  [
-    '24011',
-    'Larserweg — ongelijkvloerse aansluiting',
-    4,
-    'projectleider',
-    'groen',
-    {},
-    'Gunning aannemer',
-    '€ 19 mln',
-    2024,
-    1,
-  ],
-  [
-    '22087',
-    'Ramspolbrug — vervanging bewegingswerk',
-    6,
-    'manager-pb',
-    'groen',
-    {},
-    'Eindafrekening',
-    '€ 12 mln',
-    2022,
-    1,
-  ],
-  [
-    '24102',
-    'Gooiseweg — verbreding N305',
-    3,
-    'projectleider',
-    'geel',
-    { 3: 'risk' },
-    'Vaststellen VO',
-    '€ 44 mln',
-    2024,
-    2,
-  ],
-  [
-    '25008',
-    'Hanzeweg — fietsbrug Dronten',
-    1,
-    'projectleider',
-    'groen',
-    { 1: 'action' },
-    'PSU-verslag accorderen',
-    '€ 6,1 mln',
-    2025,
-    3,
-  ],
-  [
-    '23201',
-    'Vogelweg — rotonde Lelystad-Oost',
-    5,
-    'manager-pb',
-    'rood',
-    { 5: 'overdue' },
-    'Stremming oplossen',
-    '€ 4,8 mln',
-    2023,
-    3,
-  ],
-  [
-    '24056',
-    'Knardijk — dijkversterking traverse',
-    4,
-    'projectleider',
-    'groen',
-    {},
-    'Aanbestedingsleidraad',
-    '€ 27 mln',
-    2024,
-    2,
-  ],
-  [
-    '25031',
-    'Espelerweg — groot onderhoud',
-    1,
-    'projectleider',
-    'groen',
-    { 1: 'active' },
-    'Intake-verslag',
-    '€ 3,2 mln',
-    2025,
-    4,
-  ],
-  [
-    '22119',
-    'Ketelbrug — conservering staal',
-    6,
-    'manager-pb',
-    'groen',
-    {},
-    'Decharge-rapport',
-    '€ 9,7 mln',
-    2022,
-    2,
-  ],
-  [
-    '24077',
-    'Domineesweg — verkeersveiligheid',
-    3,
-    'projectleider',
-    'groen',
-    {},
-    'Ontwerpnota',
-    '€ 5,5 mln',
-    2024,
-    1,
-  ],
-  [
-    '25014',
-    'Urkerweg — aansluiting A6',
-    2,
-    'manager-pb',
-    'geel',
-    { 2: 'risk' },
-    'Variantenstudie',
-    '€ 22 mln',
-    2025,
-    1,
-  ],
-  [
-    '23166',
-    'Swifterringweg — reconstructie',
-    5,
-    'projectleider',
-    'groen',
-    {},
-    'Asfaltfase 2',
-    '€ 7,9 mln',
-    2023,
-    2,
-  ],
-  [
-    '24130',
-    'Dronterweg — ecoduct',
-    4,
-    'projectleider',
-    'geel',
-    {},
-    'Marktconsultatie',
-    '€ 14 mln',
-    2024,
-    3,
-  ],
-  [
-    '25022',
-    'Hoge Vaart — bruggen renovatie (3x)',
-    1,
-    'manager-pb',
-    'groen',
-    { 1: 'active' },
-    'Uitgangspunten VO-fase',
-    '€ 18 mln',
-    2025,
-    2,
-  ],
-  [
-    '23078',
-    'Marknesserweg — passeerstroken',
-    5,
-    'projectleider',
-    'groen',
-    {},
-    'Bermbeveiliging',
-    '€ 2,6 mln',
-    2023,
-    4,
-  ],
-  [
-    '22203',
-    'Lage Vaart — sluis Kampen',
-    6,
-    'manager-pb',
-    'geel',
-    {},
-    'Restpunten',
-    '€ 21 mln',
-    2022,
-    3,
-  ],
-  [
-    '24090',
-    'Tollebekerweg — fietspad',
-    3,
-    'projectleider',
-    'groen',
-    {},
-    'Definitief ontwerp',
-    '€ 4,1 mln',
-    2024,
-    2,
-  ],
-  [
-    '25040',
-    'Baanweg — kruispunt N709',
-    2,
-    'projectleider',
-    'groen',
-    {},
-    'Voorkeursvariant',
-    '€ 8,8 mln',
-    2025,
-    1,
-  ],
-  [
-    '23133',
-    'Ramsweg — geluidsmaatregelen',
-    4,
-    'manager-pb',
-    'rood',
-    { 4: 'overdue' },
-    'Bezwaar afhandelen',
-    '€ 6,3 mln',
-    2023,
-    2,
-  ],
-  [
-    '24044',
-    'Vlierweg — verbreding',
-    5,
-    'projectleider',
-    'groen',
-    {},
-    'Oplevering',
-    '€ 11 mln',
-    2024,
-    1,
-  ],
-  [
-    '25055',
-    'Pijlerweg — nieuwe ontsluiting',
-    1,
-    'projectleider',
-    'geel',
-    { 1: 'action' },
-    'Intake-overleg',
-    '€ 16 mln',
-    2025,
-    3,
-  ],
-  [
-    '23190',
-    'Bremerbergweg — recreatieverkeer',
-    5,
-    'manager-pb',
-    'groen',
-    {},
-    'Markeringen',
-    '€ 3,4 mln',
-    2023,
-    3,
-  ],
-  [
-    '24118',
-    'Wisentweg — duurzaam asfalt pilot',
-    3,
-    'projectleider',
-    'groen',
-    {},
-    'VO vaststellen',
-    '€ 9,2 mln',
-    2024,
-    2,
-  ],
-  [
-    '22150',
-    'Hertenweg — onderhoud kunstwerken',
-    6,
-    'manager-pb',
-    'groen',
-    {},
-    'Eindoplevering',
-    '€ 5,8 mln',
-    2022,
-    2,
-  ],
-  [
-    '25067',
-    'Ossenkampweg — verkeersplein',
-    2,
-    'projectleider',
-    'groen',
-    {},
-    'Omgevingsproces',
-    '€ 13 mln',
-    2025,
-    1,
-  ],
-  [
-    '24063',
-    'Visvijverweg — natuurvriendelijke oever',
-    4,
-    'projectleider',
-    'geel',
-    {},
-    'Aanbesteding',
-    '€ 7,1 mln',
-    2024,
-    3,
-  ],
-  [
-    '23215',
-    'Elandweg — reconstructie N306',
-    5,
-    'manager-pb',
-    'rood',
-    { 5: 'overdue' },
-    'Vertraging levering',
-    '€ 24 mln',
-    2023,
-    1,
-  ],
-  [
-    '25073',
-    'Reigerweg — fietsstraat',
-    1,
-    'projectleider',
-    'groen',
-    { 1: 'active' },
-    'Intake-verslag',
-    '€ 2,9 mln',
-    2025,
-    4,
-  ],
-  [
-    '24025',
-    'Buizerdweg — komgrens herinrichting',
-    3,
-    'projectleider',
-    'groen',
-    {},
-    'Ontwerp',
-    '€ 4,7 mln',
-    2024,
-    1,
-  ],
-  [
-    '22168',
-    'Meeuwenweg — brugbediening centraliseren',
-    6,
-    'manager-pb',
-    'groen',
-    {},
-    'Decharge',
-    '€ 17 mln',
-    2022,
-    2,
-  ],
-  [
-    '25081',
-    'Karekietweg — aansluiting bedrijventerrein',
-    2,
-    'projectleider',
-    'groen',
-    {},
-    'Variantenstudie',
-    '€ 10 mln',
-    2025,
-    2,
-  ],
-  [
-    '24142',
-    'Plevierweg — verkeerslichten',
-    4,
-    'manager-pb',
-    'groen',
-    {},
-    'Gunning',
-    '€ 3,8 mln',
-    2024,
-    2,
-  ],
-  [
-    '23240',
-    'Futenweg — groot onderhoud',
-    5,
-    'projectleider',
-    'geel',
-    {},
-    'Deklaag',
-    '€ 6,6 mln',
-    2023,
-    4,
-  ],
-  [
-    '25090',
-    'Aalscholverweg — nieuwe rotonde',
-    1,
-    'projectleider',
-    'groen',
-    { 1: 'active' },
-    'Intake-formulier',
-    '€ 5,2 mln',
-    2025,
-    3,
-  ],
-  [
-    '24158',
-    'Zwaanweg — onderdoorgang spoor',
-    3,
-    'manager-pb',
-    'geel',
-    { 3: 'risk' },
-    'VO ProRail-afstemming',
-    '€ 38 mln',
-    2024,
-    1,
-  ],
-  [
-    '23260',
-    'Roerdompweg — bermverharding',
-    5,
-    'projectleider',
-    'groen',
-    {},
-    'Afronding',
-    '€ 1,9 mln',
-    2023,
-    4,
-  ],
-  [
-    '25104',
-    'Kievitweg — schoolzone',
-    2,
-    'projectleider',
-    'groen',
-    {},
-    'Omgevingsproces',
-    '€ 2,4 mln',
-    2025,
-    1,
-  ],
-  [
-    '24170',
-    'Lepelaarweg — verbreding N701',
-    4,
-    'projectleider',
-    'groen',
-    {},
-    'Aanbestedingsdossier',
-    '€ 29 mln',
-    2024,
-    2,
-  ],
-  [
-    '22185',
-    'Sterappelweg — kunstwerk renovatie',
-    6,
-    'manager-pb',
-    'groen',
-    {},
-    'Eindafrekening',
-    '€ 8,1 mln',
-    2022,
-    3,
-  ],
-  [
-    '25118',
-    'Goudplevierweg — fietstunnel',
-    1,
-    'projectleider',
-    'geel',
-    { 1: 'action' },
-    'Intake-overleg',
-    '€ 12 mln',
-    2025,
-    2,
-  ],
-  [
-    '24188',
-    'Kwartelweg — herinrichting centrum',
-    3,
-    'manager-pb',
-    'groen',
-    {},
-    'Definitief ontwerp',
-    '€ 15 mln',
-    2024,
-    3,
-  ],
+const RAW: [nr: string, naam: string, role: string, health: HealthKey][] = [
+  ['23102', 'Kuinderweg — reconstructie N712', 'projectleider', 'groen'],
+  ['23045', 'Nijkerkerbrug — renovatie val', 'manager-pb', 'geel'],
+  ['24011', 'Larserweg — ongelijkvloerse aansluiting', 'projectleider', 'groen'],
+  ['22087', 'Ramspolbrug — vervanging bewegingswerk', 'manager-pb', 'groen'],
+  ['24102', 'Gooiseweg — verbreding N305', 'projectleider', 'geel'],
+  ['25008', 'Hanzeweg — fietsbrug Dronten', 'projectleider', 'groen'],
+  ['23201', 'Vogelweg — rotonde Lelystad-Oost', 'manager-pb', 'rood'],
+  ['24056', 'Knardijk — dijkversterking traverse', 'projectleider', 'groen'],
+  ['25031', 'Espelerweg — groot onderhoud', 'projectleider', 'groen'],
+  ['22119', 'Ketelbrug — conservering staal', 'manager-pb', 'groen'],
+  ['24077', 'Domineesweg — verkeersveiligheid', 'projectleider', 'groen'],
+  ['25014', 'Urkerweg — aansluiting A6', 'manager-pb', 'geel'],
+  ['23166', 'Swifterringweg — reconstructie', 'projectleider', 'groen'],
+  ['24130', 'Dronterweg — ecoduct', 'projectleider', 'geel'],
+  ['25022', 'Hoge Vaart — bruggen renovatie (3x)', 'manager-pb', 'groen'],
+  ['23078', 'Marknesserweg — passeerstroken', 'projectleider', 'groen'],
+  ['22203', 'Lage Vaart — sluis Kampen', 'manager-pb', 'geel'],
+  ['24090', 'Tollebekerweg — fietspad', 'projectleider', 'groen'],
+  ['25040', 'Baanweg — kruispunt N709', 'projectleider', 'groen'],
+  ['23133', 'Ramsweg — geluidsmaatregelen', 'manager-pb', 'rood'],
+  ['24044', 'Vlierweg — verbreding', 'projectleider', 'groen'],
+  ['25055', 'Pijlerweg — nieuwe ontsluiting', 'projectleider', 'geel'],
+  ['23190', 'Bremerbergweg — recreatieverkeer', 'manager-pb', 'groen'],
+  ['24118', 'Wisentweg — duurzaam asfalt pilot', 'projectleider', 'groen'],
+  ['22150', 'Hertenweg — onderhoud kunstwerken', 'manager-pb', 'groen'],
+  ['25067', 'Ossenkampweg — verkeersplein', 'projectleider', 'groen'],
+  ['24063', 'Visvijverweg — natuurvriendelijke oever', 'projectleider', 'geel'],
+  ['23215', 'Elandweg — reconstructie N306', 'manager-pb', 'rood'],
+  ['25073', 'Reigerweg — fietsstraat', 'projectleider', 'groen'],
+  ['24025', 'Buizerdweg — komgrens herinrichting', 'projectleider', 'groen'],
+  ['22168', 'Meeuwenweg — brugbediening centraliseren', 'manager-pb', 'groen'],
+  ['25081', 'Karekietweg — aansluiting bedrijventerrein', 'projectleider', 'groen'],
+  ['24142', 'Plevierweg — verkeerslichten', 'manager-pb', 'groen'],
+  ['23240', 'Futenweg — groot onderhoud', 'projectleider', 'geel'],
+  ['25090', 'Aalscholverweg — nieuwe rotonde', 'projectleider', 'groen'],
+  ['24158', 'Zwaanweg — onderdoorgang spoor', 'manager-pb', 'geel'],
+  ['23260', 'Roerdompweg — bermverharding', 'projectleider', 'groen'],
+  ['25104', 'Kievitweg — schoolzone', 'projectleider', 'groen'],
+  ['24170', 'Lepelaarweg — verbreding N701', 'projectleider', 'groen'],
+  ['22185', 'Sterappelweg — kunstwerk renovatie', 'manager-pb', 'groen'],
+  ['25118', 'Goudplevierweg — fietstunnel', 'projectleider', 'geel'],
+  ['24188', 'Kwartelweg — herinrichting centrum', 'manager-pb', 'groen'],
 ];
 
-/** Build a PortfolioProject row from a live RIP Fase 1 process instance. */
 /**
  * The backend used to send an em dash for a missing projectNumber or
  * projectName. The frontend and backend deploy separately, so that value is
@@ -642,158 +98,12 @@ export function liveProjectNumber(projectNumber: string | undefined, instanceId:
   return isMissing(projectNumber) ? instanceId.slice(0, 8) : (projectNumber as string);
 }
 
-export function makeLivePhaseRow(
-  inst: {
-    id: string;
-    startTime: string;
-    projectNumber: string;
-    projectName: string;
-    leadRole?: string;
-  },
-  phaseCode: string
-): PortfolioProject {
-  const d = new Date(inst.startTime);
-  const q = Math.floor(d.getMonth() / 3) + 1;
-  const fromIdx = qIdx(d.getFullYear(), q);
-  // Phases before this one are done, this one is running, later ones are todo.
-  const activeIdx = RIP_PHASES.findIndex((p) => p.code === phaseCode);
-  const statuses: StatusKey[] = RIP_PHASES.map((_, i) =>
-    i < activeIdx ? 'done' : i === activeIdx ? 'active' : 'todo'
-  );
-  const segments = buildRipSegments(fromIdx, statuses);
-  const last = segments[segments.length - 1];
-  return {
-    id: 'live-' + inst.id,
-    nr: liveProjectNumber(inst.projectNumber, inst.id),
-    naam: liveProjectName(inst.projectName, phaseCode),
-    role: normalizeLeadRole(inst.leadRole),
-    health: 'groen',
-    milestone: `${phaseCode} lopend`,
-    budget: '—',
-    startYear: d.getFullYear(),
-    start: fromIdx,
-    end: last.from + last.len,
-    segments,
-    instanceId: inst.id,
-    ripPhaseCode: phaseCode,
-    ripPhaseState: 'wip',
-  };
-}
-
-/** A finished instance as GET /v1/rip/phases/completed reports it. */
-export interface LiveCompletedInstance {
-  id: string;
-  businessKey: string | null;
-  startTime: string;
-  endTime: string;
-  projectNumber: string;
-  projectName: string;
-  leadRole?: string;
-  phaseCode: string;
-}
-
 /**
- * The finished instances that stand for a project waiting between phases:
- * per businessKey, the furthest finished phase (the latest run when a phase
- * finished twice), and nothing at all when the project is running anywhere
- * on the ladder -- the running instance already represents it.
- *
- * An instance without a businessKey cannot be joined to its project's other
- * instances, so it is kept, as the readiness list in Beheer keeps it
- * (useRipPhaseReadiness): offering a duplicate is recoverable, silently
- * hiding a project is not.
+ * The name of a project whose phase is finished. Not liveProjectName: its R2.1
+ * fallback says the intake is still open, which is untrue by then.
  */
-export function waitingInstances(
-  active: ReadonlyArray<{ businessKey: string | null }>,
-  completed: ReadonlyArray<LiveCompletedInstance>
-): LiveCompletedInstance[] {
-  const running = new Set(active.map((i) => i.businessKey).filter((k): k is string => !!k));
-  const phaseIdx = (code: string) => RIP_PHASES.findIndex((p) => p.code === code);
-  const furthest = new Map<string, LiveCompletedInstance>();
-  const unkeyed: LiveCompletedInstance[] = [];
-  for (const inst of completed) {
-    if (phaseIdx(inst.phaseCode) < 0) continue;
-    if (!inst.businessKey) {
-      unkeyed.push(inst);
-      continue;
-    }
-    if (running.has(inst.businessKey)) continue;
-    const seen = furthest.get(inst.businessKey);
-    const further =
-      !seen ||
-      phaseIdx(inst.phaseCode) > phaseIdx(seen.phaseCode) ||
-      (inst.phaseCode === seen.phaseCode && inst.endTime > seen.endTime);
-    if (further) furthest.set(inst.businessKey, inst);
-  }
-  return [...furthest.values(), ...unkeyed];
-}
-
-/**
- * Portfolio row for a project that finished `phaseCode` and has not started
- * the next phase: the same shape the mock 'wachtend' projects have (the
- * finished phase is current and drawn as wachtend), anchored like
- * makeLivePhaseRow on the instance's start quarter. A project that finished
- * the last phase is done throughout.
- */
-export function makeWaitingPhaseRow(
-  inst: {
-    id: string;
-    startTime: string;
-    projectNumber: string;
-    projectName: string;
-    leadRole?: string;
-  },
-  phaseCode: string
-): PortfolioProject {
-  const d = new Date(inst.startTime);
-  const fromIdx = qIdx(d.getFullYear(), Math.floor(d.getMonth() / 3) + 1);
-  const doneIdx = RIP_PHASES.findIndex((p) => p.code === phaseCode);
-  const finishedLadder = doneIdx === RIP_PHASES.length - 1;
-  const statuses: StatusKey[] = RIP_PHASES.map((_, i) =>
-    i < doneIdx || finishedLadder ? 'done' : i === doneIdx ? 'wachtend' : 'todo'
-  );
-  const segments = buildRipSegments(fromIdx, statuses);
-  const last = segments[segments.length - 1];
-  return {
-    id: 'live-' + inst.id,
-    nr: liveProjectNumber(inst.projectNumber, inst.id),
-    // Not liveProjectName: its R2.1 fallback says the intake is still open,
-    // which is untrue of an instance that has finished.
-    naam: isMissing(inst.projectName) ? `RIP ${phaseCode} afgerond` : inst.projectName,
-    role: normalizeLeadRole(inst.leadRole),
-    health: 'groen',
-    milestone: finishedLadder
-      ? 'RIP afgerond'
-      : `${phaseCode} afgerond · wacht op start van ${RIP_PHASES[doneIdx + 1].code}`,
-    budget: '—',
-    startYear: d.getFullYear(),
-    start: fromIdx,
-    end: last.from + last.len,
-    segments,
-    instanceId: inst.id,
-    ripPhaseCode: phaseCode,
-    ripPhaseState: finishedLadder ? 'afgerond' : 'wachtend',
-  };
-}
-
-/**
- * Every live project as a portfolio row: the running ones, then those waiting
- * between phases. The one place the portfolio and the board's rail stats get
- * their live rows from, so the two cannot disagree. Either list may still be
- * loading (null).
- */
-export function liveProjectRows(
-  active: ReadonlyArray<
-    Parameters<typeof makeLivePhaseRow>[0] & { businessKey: string | null; phaseCode: string }
-  > | null,
-  completed: ReadonlyArray<LiveCompletedInstance> | null
-): PortfolioProject[] {
-  const running = active ?? [];
-  return [
-    ...running.map((i) => makeLivePhaseRow(i, i.phaseCode)),
-    ...waitingInstances(running, completed ?? []).map((i) => makeWaitingPhaseRow(i, i.phaseCode)),
-  ];
-}
+export const finishedProjectName = (projectName: string | undefined, phaseCode: string): string =>
+  isMissing(projectName) ? `RIP ${phaseCode} afgerond` : (projectName as string);
 
 /** A fixed number for a text, so an example project looks the same every time. */
 export function pbHash(s: string): number {
@@ -803,16 +113,8 @@ export function pbHash(s: string): number {
 }
 
 /**
- * Deterministic per-project ladder position, spread directly across all
- * twelve real RIP phases via a stable hash of the project number. Per
- * the v2 handoff prompt ("do not carry over LADDER_FROM_LEGACY or
- * pbAwaits from the prototype — use real phase data"): this no longer
- * routes through RAW's old 6-phase legacy value at all. The v2
- * reference prototype still does — but only because it's a static
- * browser demo with no backend; this app's mock/live merge layer
- * doesn't need that indirection. RAW's legacy `phase` field (1-6) is
- * still used elsewhere in this file for Portfolio's own Gantt/kanban
- * model — untouched here.
+ * Where an example project is on the ladder: spread over all twelve phases by
+ * its number, the same every time.
  */
 function pbLadderFor(nr: string): number {
   return 1 + (pbHash(nr + '|ladder') % RIP_PHASES.length);
@@ -826,30 +128,17 @@ function pbAwaits(nr: string): boolean {
 let _projects: PortfolioProject[] | null = null;
 export function getMockPortfolio(): PortfolioProject[] {
   if (_projects) return _projects;
-  _projects = RAW.map(([nr, naam, , role, health, , milestone, budget, startYear, startQ], i) => {
-    const start = qIdx(startYear, startQ);
+  _projects = RAW.map(([nr, naam, role, health], i) => {
     const ladderPos = pbLadderFor(nr);
-    const curIdx = ladderPos - 1;
-    const ripPhaseCode = RIP_PHASES[curIdx].code;
     const awaiting = ladderPos > 1 && ladderPos < RIP_PHASES.length && pbAwaits(nr);
-    const ripPhaseState: 'wip' | 'wachtend' = awaiting ? 'wachtend' : 'wip';
-    const statuses = ripPhaseStatuses(nr, curIdx, awaiting);
-    const segments = buildRipSegments(start, statuses);
-    const last = segments[segments.length - 1];
     return {
       id: 'p' + i,
       nr,
       naam,
       role,
       health,
-      milestone,
-      budget,
-      startYear,
-      start,
-      end: last.from + last.len,
-      segments,
-      ripPhaseCode,
-      ripPhaseState,
+      ripPhaseCode: RIP_PHASES[ladderPos - 1].code,
+      ripPhaseState: awaiting ? 'wachtend' : 'wip',
     };
   });
   return _projects;
@@ -971,7 +260,7 @@ const MOCK_DONE_MONTHS = [
 function formatDeterministicDate(seed: number): string {
   const day = 1 + (seed % 28);
   const month = MOCK_DONE_MONTHS[Math.floor(seed / 28) % 12];
-  const year = TL.startYear + (Math.floor(seed / 336) % (TL.quarters / 4));
+  const year = 2022 + (Math.floor(seed / 336) % 6);
   return `${day} ${month} ${year}`;
 }
 

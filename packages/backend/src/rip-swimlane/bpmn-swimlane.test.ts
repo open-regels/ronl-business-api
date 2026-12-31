@@ -560,36 +560,12 @@ describe('parseSwimlane — back-edge removal always leaves an acyclic graph', (
   });
 });
 
-// Both tests below check a HAND-COPIED TRANSCRIPTION of rip-model.ts's
-// FASE1_DOCS/FASE1_NODE_ROLE ids against the real, deployed R2.1 BPMN — they
-// exist because the backend cannot import the frontend module to check its
-// real, live tables directly. A copy checked against a copy would rot
-// silently (edit rip-model.ts's table, both hardcoded lists here keep
-// passing since neither reads the table itself), so `rip-model.test.ts`
-// (frontend) carries the other half: it imports FASE1_DOCS/FASE1_NODE_ROLE
-// themselves and checks THEM against a checked-in expected id set derived
-// from this same BPMN. Together the two suites triangulate the coupling
-// from both ends — this file confirms the transcribed ids are real BPMN
-// nodes, the frontend file confirms the real tables match the transcription
-// — and editing either the BPMN or the tables without updating the other
-// side breaks one of them. Neither file alone can catch every drift.
-describe('parseSwimlane — FASE1_DOCS coupling (spec §9)', () => {
-  it('every FASE1_DOCS produceNode (transcribed) resolves to a node in the derived R2.1 model', () => {
-    // FASE1_DOCS drives the "Projectplan — onderdelen" strip via
-    // docOk(d.produceNode). Its ids used to be synthetic and local to
-    // FASE1_NODES; they are BPMN ids now. If a task is ever renamed in the
-    // BPMN, this fails instead of the strip silently reading "Nog niet".
-    const ids = new Set(parseSwimlane(xml('RipR21Process'), 'R2.1').nodes.map((n) => n.bpmnId));
-    for (const produceNode of [
-      'Task_AanlevrenProjectplan',
-      'Task_AanvullenProjectplan2',
-      'Task_UitvoerenPSU',
-      'Task_AanvullenProjectplan4',
-    ]) {
-      expect(ids).toContain(produceNode);
-    }
-  });
-
+// Checks a HAND-COPIED TRANSCRIPTION of the ids in rip-model.ts's
+// FASE1_NODE_ROLE (frontend) against the deployed R2.1 BPMN: the backend cannot
+// import that table. `rip-model.test.ts` carries the other half and checks the
+// table itself against the same ids. Editing the BPMN or the table without the
+// other side breaks one of the two; neither catches every drift alone.
+describe('parseSwimlane — FASE1_NODE_ROLE coupling (spec §9)', () => {
   // FASE1_NODE_ROLE (rip-model.ts, frontend) is the surviving remnant of the
   // deleted FASE1_NODES kept ONLY for getWipStepInfo's stepRole/blocked
   // fields on the WIP tab — a small hand-maintained bpmnId -> role table the

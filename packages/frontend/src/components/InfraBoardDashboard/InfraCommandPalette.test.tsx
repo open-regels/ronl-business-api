@@ -51,6 +51,7 @@ describe('InfraCommandPalette', () => {
           startTime: '2026-01-01T00:00:00Z',
           projectNumber: '99999',
           projectName: 'Live project',
+          phaseCode: 'R2.1',
           edocsWorkspaceId: 'w1',
           leadRole: 'projectleider',
         },

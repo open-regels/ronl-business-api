@@ -239,8 +239,8 @@ export const RipCompletedAcrossPhasesContext = createContext<AsyncState<
  * Finished instances portfolio-wide, across every phase: the running list's
  * counterpart, needed for a project that finished a phase and has not
  * started the next one -- it has no running instance, so
- * `useRipActiveAcrossPhases` alone leaves it out (see waitingInstances in
- * infra-board.data.ts). Shared by the same provider, refreshed with it, and
+ * `useRipActiveAcrossPhases` alone leaves it out (see buildProjects in
+ * @ronl/shared). Shared by the same provider, refreshed with it, and
  * throws outside it for the same reason.
  */
 export const useRipCompletedAcrossPhases = (): AsyncState<RipPhaseCompletedRow[]> => {

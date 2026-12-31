@@ -218,6 +218,25 @@ describe('Planning', () => {
     expect(onOpen).toHaveBeenLastCalledWith({ nr: 'L1', instanceId: 'pi-L1' }, undefined);
   });
 
+  it('has the project name as its only tab stop; a segment is for the mouse', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<Pagina begin="planning" />);
+    const rijen = [...document.querySelectorAll('.ib-plan-row')];
+    screen.getByRole('region', { name: /Planning per project/ }).focus();
+    for (const r of rijen.slice(0, 3)) {
+      await user.tab();
+      expect(r.querySelector('.nm .ib-link')).toHaveFocus();
+      // What the segments show is in the text next to it.
+      expect(r.querySelector('.tr .ib-sr')).toHaveTextContent(/gestart .+(gereed|afgerond) /);
+    }
+    await user.keyboard('{Enter}');
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    for (const seg of document.querySelectorAll('.seg')) {
+      expect(seg).toHaveAttribute('tabindex', '-1');
+      expect(seg).toHaveAttribute('aria-hidden', 'true');
+    }
+  });
+
   it('opens at today, moves, zooms and returns', async () => {
     render(<Pagina begin="planning" />);
     const vak = screen.getByRole('region', { name: /^Planning per project/ });
