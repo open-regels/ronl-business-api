@@ -42,7 +42,7 @@ export default function TaskWorkPanel({
   const claim = async () => {
     setClaiming(true);
     setMsg(null);
-    const res = await businessApi.task.claim(task.id);
+    const res = await businessApi.task.claim(task.id).catch(() => ({ success: false }));
     setClaiming(false);
     if (res.success) {
       setIsClaimed(true);

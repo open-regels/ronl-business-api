@@ -9,6 +9,7 @@ import {
   type PlanCopy,
   type Position,
   type ProjectenPlanning,
+  type ProjectTeam,
   type Projectteam,
   type RipRunRow,
 } from '@ronl/shared';
@@ -31,6 +32,11 @@ export interface BordProject {
   /** Null while it is not known. */
   plan: PlanCopy | null;
 }
+
+export const teamIds = (t: Projectteam): ProjectTeam => ({
+  projectleider: t.projectleider?.id ?? null,
+  projectondersteuner: t.projectondersteuner?.id ?? null,
+});
 
 const GEEN_TEAM: Projectteam = { projectleider: null, projectondersteuner: null };
 

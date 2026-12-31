@@ -5,6 +5,7 @@ import { recordPendingCleanup } from './helpers/operaton-cleanup';
 import { OPERATON_URL, operatonFetch } from './helpers/target';
 import { openOwnTask } from './helpers/tasks';
 import { openInfraTab } from './helpers/infra-board';
+import { openProject } from './helpers/rip-journey';
 
 const OPERATON = OPERATON_URL;
 const COLLEAGUE = 'e2e-collega';
@@ -29,13 +30,15 @@ async function startOwnInstance(
   key: string,
   label: string,
   activityIds: string[] = []
-): Promise<{ id: string; businessKey: string }> {
+): Promise<{ id: string; projectNumber: string }> {
   const defs = (await (
     await operatonFetch(`${OPERATON}/process-definition?key=${key}&latestVersion=true`)
   ).json()) as Array<{ id: string; tenantId: string | null }>;
   const def = defs.find((d) => d.tenantId === 'flevoland');
   expect(def, `${key} is deployed for flevoland`).toBeTruthy();
-  const businessKey = `e2e-process-view-${label}-${Date.now()}`;
+  const nu = Date.now();
+  const businessKey = `e2e-process-view-${label}-${nu}`;
+  const projectNumber = `E2E-PV-${nu}`;
   const res = await operatonFetch(`${OPERATON}/process-definition/${def!.id}/start`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -43,7 +46,7 @@ async function startOwnInstance(
       businessKey,
       variables: {
         municipality: { value: 'flevoland', type: 'String' },
-        projectNumber: { value: 'E2E-PV', type: 'String' },
+        projectNumber: { value: projectNumber, type: 'String' },
         projectName: { value: 'E2E ProcessView (test, safe to delete)', type: 'String' },
       },
       ...(activityIds.length > 0
@@ -58,7 +61,7 @@ async function startOwnInstance(
   });
   expect(res.ok, `starting ${key} failed: HTTP ${res.status}`).toBe(true);
   recordPendingCleanup(businessKey);
-  return { id: ((await res.json()) as { id: string }).id, businessKey };
+  return { id: ((await res.json()) as { id: string }).id, projectNumber };
 }
 
 async function deleteOwnInstance(id: string) {
@@ -217,26 +220,9 @@ test.describe('ProcessView', () => {
     // R2.1 journey refuses to run while any R2.1 instance exists.
     const own = await startOwnInstance('RipR22Process', 'infra');
     ownInstance = own.id;
-    const tasks = (await (
-      await operatonFetch(`${OPERATON}/task?processInstanceId=${own.id}`)
-    ).json()) as Array<{ name: string }>;
-    expect(tasks.length, 'the project has open tasks').toBeGreaterThan(0);
-    // BPMN names can hold line breaks; the page shows them as one line.
-    const taskName = tasks[0].name.replace(/\s+/g, ' ').trim();
-
     rateLimit = watchForRateLimit(page);
     await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
-    await openInfraTab(page, 'Mijn taken');
-
-    // Mijn taken lists curated mock todos first; a live item shows its process
-    // key and task name. Another R2.2 with the same open task would look the
-    // same, and is as good: the assertions below are rules, not this
-    // project's state.
-    await page
-      .locator('.pb-todo-item', { hasText: taskName })
-      .filter({ hasText: 'RipR22Process' })
-      .first()
-      .click({ timeout: 60_000 });
+    await openProject(page, own.projectNumber);
 
     const view = page.locator('.pv');
     await expect(view).toBeVisible({ timeout: 30_000 });
@@ -320,7 +306,9 @@ test.describe('ProcessView — controlled marks', () => {
       test.skip(true, 'RipR24Process has no parallel split with two branches.');
 
     // Start an own instance with both parallel branches open.
-    const businessKey = `e2e-process-view-${Date.now()}`;
+    const nu = Date.now();
+    const businessKey = `e2e-process-view-${nu}`;
+    const projectNumber = `E2E-PV-${nu}`;
     const started = await operatonFetch(`${OPERATON}/process-definition/${def!.id}/start`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -328,7 +316,7 @@ test.describe('ProcessView — controlled marks', () => {
         businessKey,
         variables: {
           municipality: { value: 'flevoland', type: 'String' },
-          projectNumber: { value: 'E2E-PV', type: 'String' },
+          projectNumber: { value: projectNumber, type: 'String' },
           projectName: { value: 'E2E ProcessView', type: 'String' },
         },
         startInstructions: targets.map((activityId) => ({
@@ -349,21 +337,6 @@ test.describe('ProcessView — controlled marks', () => {
     // BPMN names can hold line breaks; the page shows them as one line.
     const mineName = mineTask.name.replace(/\s+/g, ' ').trim();
 
-    // The queue shows a live project by process key and task name, not by
-    // project name: another running R2.4 with the same open task would be
-    // indistinguishable from this one, so the test cannot run then.
-    const sameName = (await (
-      await operatonFetch(
-        `${OPERATON}/task?processDefinitionKey=RipR24Process&name=${encodeURIComponent(mineTask.name)}`
-      )
-    ).json()) as Array<{ processInstanceId: string }>;
-    if (sameName.some((t) => t.processInstanceId !== instanceId)) {
-      test.skip(
-        true,
-        `Another running RipR24Process has an open "${mineTask.name}"; the queue cannot tell it from this test's own instance.`
-      );
-    }
-
     await operatonFetch(`${OPERATON}/task/${colleagueTask.id}/assignee`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -372,15 +345,7 @@ test.describe('ProcessView — controlled marks', () => {
 
     rateLimit = watchForRateLimit(page);
     await loginAsMedewerker(page, 'test-infra-flevoland', 'test123');
-    const openOwnProject = async () => {
-      await openInfraTab(page, 'Mijn taken');
-      await page
-        .locator('.pb-todo-item', { hasText: mineName })
-        .filter({ hasText: 'RipR24Process' })
-        .first()
-        .click({ timeout: 60_000 });
-    };
-    await openOwnProject();
+    await openProject(page, projectNumber);
 
     // Before any claim: the colleague's task is "geclaimd", ours has no tab.
     const view = page.locator('.pv');
@@ -411,8 +376,14 @@ test.describe('ProcessView — controlled marks', () => {
 
     // Reopen through Mijn taken, not page.reload(): the token lives in memory, so a
     // full reload logs the test out. MijnProjecten fetches the open tasks again
-    // when it mounts, so the diagram reads the fresh assignee.
-    await openOwnProject();
+    // when it mounts, so the diagram reads the fresh assignee. The claimed task is
+    // on this user's name now, so it is listed there with its project.
+    await openInfraTab(page, 'Mijn taken');
+    const mijn = page.locator(`tr[data-task-id="${mineTask.id}"]`);
+    await expect(mijn).toContainText(mineName, { timeout: 30_000 });
+    await expect(mijn).toContainText('Geclaimd door jou');
+    await expect(page.locator(`tr[data-task-id="${colleagueTask.id}"]`)).toHaveCount(0);
+    await mijn.getByRole('button', { name: `Bekijk project ${projectNumber}` }).click();
     await expect(node(mineTask.taskDefinitionKey)).toHaveAttribute('data-mark', 'mine', {
       timeout: 30_000,
     });

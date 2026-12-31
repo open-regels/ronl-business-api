@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { calendarDay, phaseIndex, type BoardUser, type KeycloakUser } from '@ronl/shared';
 import type { BoardPlek, ProjectRef } from '../../pages/infra-board/board-plek';
 import {
-  liveProjecten,
   vindProject,
   voorbeeldProjecten,
   type BordProject,
@@ -11,21 +10,13 @@ import { defaultSubPhase, MAIN_PHASES } from '../../pages/infra-board/phases';
 import { buildSchedule, projectStatus, type PlanStatus } from '../../pages/infra-board/planning';
 import { RIP_PHASES, ripPhaseByCode } from '../../pages/infra-board/rip-phases.catalog';
 import { opEenRegel, taakStatus } from '../../pages/infra-board/taken';
-import {
-  useInstanceDocuments,
-  useLogboek,
-  useOpenTasks,
-  usePlanning,
-  useRipActiveAcrossPhases,
-  useRipCompletedAcrossPhases,
-  type RipPhaseCompletedRow,
-  type RipPhaseInstanceRow,
-} from '../../services/infra.api';
+import { useInstanceDocuments, useLogboek, useOpenTasks } from '../../services/infra.api';
 import { useViewer } from '../process/useViewer';
 import { Badge } from './bord-ui';
 import Deelfase from './Deelfase';
 import PhaseBar from './PhaseBar';
 import ProjectKiezer from './ProjectKiezer';
+import { namenVan, useBordProjecten } from './useBordProjecten';
 import { useDeelfase } from './useDeelfase';
 import { useFollowAutomaticSteps } from './useFollowAutomaticSteps';
 
@@ -67,13 +58,15 @@ interface Props {
 function Project({
   project,
   planning,
+  reloadProjecten,
   fase,
   user,
   onFase,
   kiezer,
 }: {
   project: BordProject;
-  planning: ReturnType<typeof usePlanning>;
+  planning: ReturnType<typeof useBordProjecten>['planning'];
+  reloadProjecten: () => void;
   fase?: string;
   user: KeycloakUser | null;
   onFase: (fase: string | undefined) => void;
@@ -84,7 +77,6 @@ function Project({
   const vandaag = calendarDay(new Date());
   const { pos, runs, plan } = project;
   const live = project.sleutel !== null;
-  const { reload: reloadProjecten } = useRipActiveAcrossPhases();
   const { data: openTaken, reload: reloadTaken } = useOpenTasks();
   const log = useLogboek(project.sleutel);
   /** Bumped on every completion and when the automatic steps finish, so the documents are read again. */
@@ -129,17 +121,9 @@ function Project({
     !!plan && (pos.state !== 'loopt' || (!!huidig.history.data && !!huidig.model.data));
 
   const { projectleider, projectondersteuner } = project.team;
-  const team = {
-    projectleider: projectleider?.id ?? null,
-    projectondersteuner: projectondersteuner?.id ?? null,
-  };
   const namen = new Map<string, string>();
   for (const { door } of log.data ?? []) namen.set(door.id, door.naam);
-  for (const p of planning.data?.projecten ?? []) {
-    for (const lid of [p.projectleider, p.projectondersteuner])
-      if (lid) namen.set(lid.id, lid.naam);
-  }
-  if (user?.name) namen.set(ik.id, user.name);
+  for (const [id, naam] of namenVan(planning.data, user)) namen.set(id, naam);
 
   const kiesSub = (code: string | null) =>
     onFase(code === null ? VERKENNING.code : code === pos.current ? undefined : code);
@@ -218,7 +202,6 @@ function Project({
           gegevens={sub === pos.current ? huidig : ander}
           segment={schema.find((s) => s.code === sub)}
           ik={ik}
-          team={team}
           namen={namen}
           vandaag={vandaag}
           voltooid={voltooid}
@@ -252,26 +235,9 @@ function Project({
 /** Tab "Mijn projecten". */
 export default function MijnProjecten({ project: ref, fase, user, onGa }: Props) {
   const { userId } = useViewer();
-  const planning = usePlanning();
-  const active = useRipActiveAcrossPhases();
-  const completed = useRipCompletedAcrossPhases();
-  // The two lists are read again together. Between the two answers a project
-  // that just moved on is in neither, or in the wrong place, so the page keeps
-  // the last pair that belongs together.
-  const lijsten = useRef<{ active: RipPhaseInstanceRow[]; completed: RipPhaseCompletedRow[] }>();
-  if (active.data && completed.data && !active.loading && !completed.loading)
-    lijsten.current = { active: active.data, completed: completed.data };
-  const rijen = lijsten.current;
-
-  const live = liveProjecten(rijen?.active ?? null, rijen?.completed ?? null, planning.data);
+  const { planning, live, rijen, error, reload } = useBordProjecten();
   const voorbeelden = voorbeeldProjecten(live);
-  const project =
-    ref &&
-    vindProject(
-      ref,
-      [...live, ...voorbeelden],
-      [...(rijen?.active ?? []), ...(rijen?.completed ?? [])]
-    );
+  const project = ref && vindProject(ref, [...live, ...voorbeelden], rijen ?? []);
   const kiezer = (
     <ProjectKiezer
       gekozen={project?.ref ?? ref}
@@ -287,13 +253,14 @@ export default function MijnProjecten({ project: ref, fase, user, onGa }: Props)
         key={project.sleutel ?? project.ref.nr}
         project={project}
         planning={planning}
+        reloadProjecten={reload}
         fase={fase}
         user={user}
         onFase={(code) => onGa({ tab: 'project', project: ref, fase: code })}
         kiezer={kiezer}
       />
     );
-  const laden = !rijen && !active.error && !completed.error;
+  const laden = !rijen && !error;
   return (
     <>
       <div className="ib-projhead">{kiezer}</div>

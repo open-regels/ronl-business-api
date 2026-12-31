@@ -12,11 +12,11 @@ import { businessApi } from './api';
 import type {
   Task,
   ActivityHistoryItem,
+  HistoricTask,
   LogRegel,
   PhaseSwimlaneModel,
   ProjectenPlanning,
 } from '@ronl/shared';
-import type { StatusKey } from '../pages/infra-board/rip-model';
 import { RIP_PHASES } from '../pages/infra-board/rip-phases.catalog';
 import type { InstanceDocument, InstanceDocumentsData } from './rip-documents.types';
 
@@ -471,6 +471,25 @@ export const useDocumentsOfRuns = (
     [runs?.map((r) => r.instanceId).join(), refreshKey]
   );
 
+/** The tasks finished last in the tenant, by anyone (GET /v1/task/history, 200 at most). */
+export const useFinishedTasks = () =>
+  useAsync<HistoricTask[]>(() => businessApi.task.history(), []);
+
+/** The process models of several sub-phases. One that cannot be read is left out: its deadlines are not known. */
+export const usePhaseModels = (codes: readonly string[]) =>
+  useAsync<Map<string, PhaseSwimlaneModel>>(async () => {
+    const gelezen = await Promise.all(
+      codes.map(async (code) => {
+        const res = await businessApi.rip.phaseModel(code).catch(() => null);
+        return [code, res?.data] as const;
+      })
+    );
+    return {
+      success: true,
+      data: new Map(gelezen.filter((g): g is [string, PhaseSwimlaneModel] => !!g[1])),
+    };
+  }, [codes.join()]);
+
 /** Every project's team, plan and own deadlines: what deadlines and permissions follow from. */
 export const usePlanning = () => useAsync<ProjectenPlanning>(() => businessApi.rip.projecten(), []);
 
@@ -481,22 +500,6 @@ export const useLogboek = (sleutel: string | null) =>
       sleutel ? businessApi.rip.logboek(sleutel) : Promise.resolve({ success: true, data: [] }),
     [sleutel]
   );
-
-// ── Mapping live tasks → "Mijn to do" rows ──────────────────────────────────
-export interface LiveTodo {
-  taskId: string;
-  prio: StatusKey;
-  titel: string;
-  proj: string;
-  sub: string;
-  processInstanceId: string;
-}
-
-function startOfDay(d: Date) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
 
 /**
  * Human label per infra process-definition key, derived from the phase
@@ -519,39 +522,3 @@ const PROCESS_DISPLAY_NAMES: Record<string, string> = Object.fromEntries(
  * boards (infra shows only these; caseworker hides them).
  */
 export const INFRA_PROCESS_KEYS: ReadonlySet<string> = new Set(Object.keys(PROCESS_DISPLAY_NAMES));
-
-/** Bucket the user's open tasks into Vandaag / Deze week / Volgende week by `due`. */
-export function groupTasksByHorizon(tasks: Task[]): {
-  vandaag: LiveTodo[];
-  deze_week: LiveTodo[];
-  volgende_week: LiveTodo[];
-} {
-  const today = startOfDay(new Date());
-  const weekEnd = new Date(today);
-  weekEnd.setDate(weekEnd.getDate() + (7 - today.getDay()));
-  const nextWeekEnd = new Date(weekEnd);
-  nextWeekEnd.setDate(nextWeekEnd.getDate() + 7);
-  const out = {
-    vandaag: [] as LiveTodo[],
-    deze_week: [] as LiveTodo[],
-    volgende_week: [] as LiveTodo[],
-  };
-
-  for (const t of tasks.filter((t) => INFRA_PROCESS_KEYS.has(t.processDefinitionKey ?? ''))) {
-    const due = t.due ? new Date(t.due) : null;
-    const overdue = due ? due < today : false;
-    const todo: LiveTodo = {
-      taskId: t.id,
-      processInstanceId: t.processInstanceId,
-      titel: PROCESS_DISPLAY_NAMES[t.processDefinitionKey ?? ''] ?? t.name,
-      proj: t.processDefinitionKey ?? t.processInstanceId.slice(0, 8),
-      sub: t.name,
-      prio: overdue ? 'overdue' : t.assignee ? 'active' : 'action',
-    };
-    if (!due || (due >= today && due <= weekEnd) || overdue)
-      out[overdue ? 'vandaag' : due && due <= weekEnd ? 'vandaag' : 'deze_week'].push(todo);
-    else if (due <= nextWeekEnd) out.volgende_week.push(todo);
-    else out.volgende_week.push(todo);
-  }
-  return out;
-}

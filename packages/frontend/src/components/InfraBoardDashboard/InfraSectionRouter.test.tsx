@@ -8,7 +8,7 @@ import type { BoardPlek } from '../../pages/infra-board/board-plek';
 import { getMockUpdates } from '../../pages/infra-board/infra-board.data';
 import { INFRA_PROCESS_KEYS } from '../../services/infra.api';
 
-vi.mock('./MijnDag', () => ({ default: () => <div>mijn-dag</div> }));
+vi.mock('./MijnTaken', () => ({ default: () => <div>mijn-taken</div> }));
 vi.mock('./Portfolio', () => ({ default: () => <div>portfolio</div> }));
 
 const mockMijnProjecten = vi.hoisted(() => vi.fn());
@@ -67,7 +67,7 @@ const toon = (plek: BoardPlek, onGa = vi.fn()) => {
 describe('InfraSectionRouter', () => {
   it('shows one surface per tab', () => {
     toon({ tab: 'taken' });
-    expect(screen.getByText('mijn-dag')).toBeInTheDocument();
+    expect(screen.getByText('mijn-taken')).toBeInTheDocument();
     cleanup();
     toon({ tab: 'overzicht' });
     expect(screen.getByText('portfolio')).toBeInTheDocument();

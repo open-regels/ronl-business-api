@@ -1,19 +1,16 @@
 import { Fragment, useState } from 'react';
-import {
-  canManageTasks,
-  isTaskOwner,
-  type BoardUser,
-  type ProjectTeam,
-  type Task,
-} from '@ronl/shared';
+import { canManageTasks, isTaskOwner, type BoardUser, type Task } from '@ronl/shared';
+import { teamIds, type BordProject } from '../../pages/infra-board/bord-project';
 import { datum } from '../../pages/infra-board/datum';
+import { shortCode } from '../../pages/infra-board/phases';
+import { ripPhaseByCode } from '../../pages/infra-board/rip-phases.catalog';
 import { flip, type SortState } from '../../pages/infra-board/sorteer';
 import { geldend, taakStatus, type BordTaak } from '../../pages/infra-board/taken';
 import { Badge, SortTh } from './bord-ui';
 import EigenDeadline from './EigenDeadline';
 import TaskWorkPanel from './TaskWorkPanel';
 
-type K = 'status' | 'deadline';
+type K = 'project' | 'status' | 'deadline';
 
 const claimStatus = (ik: BoardUser, t: BordTaak): string =>
   t.klaarOp
@@ -34,7 +31,8 @@ export interface TaakActies {
 export default function TaskTable({
   taken,
   ik,
-  team,
+  projectVan,
+  onProject,
   namen,
   vandaag,
   openId,
@@ -44,7 +42,9 @@ export default function TaskTable({
 }: {
   taken: BordTaak[];
   ik: BoardUser;
-  team: ProjectTeam;
+  projectVan: (t: BordTaak) => BordProject;
+  /** Opens a task's project; with it the table also shows which one that is. */
+  onProject?: (t: BordTaak) => void;
   /** Names by user id, as far as the board knows them. */
   namen: ReadonlyMap<string, string>;
   vandaag: Date;
@@ -64,15 +64,21 @@ export default function TaskTable({
       (sort.asc ? 1 : -1) *
       (sort.key === 'deadline'
         ? dag(a) - dag(b)
-        : claimStatus(ik, a).localeCompare(claimStatus(ik, b), 'nl'))
+        : sort.key === 'project'
+          ? projectVan(a).ref.nr.localeCompare(projectVan(b).ref.nr, 'nl')
+          : claimStatus(ik, a).localeCompare(claimStatus(ik, b), 'nl'))
   );
-  const beheert = canManageTasks(ik, team);
 
   return (
     <div className="ib-scroll" tabIndex={0} role="region" aria-label="Taken">
       <table className="ib-table">
         <thead>
           <tr>
+            {onProject && (
+              <SortTh k="project" sort={sort} onSort={on}>
+                Project
+              </SortTh>
+            )}
             <th scope="col">Actie</th>
             <th scope="col">Actiehouder</th>
             <SortTh k="status" sort={sort} onSort={on}>
@@ -81,11 +87,18 @@ export default function TaskTable({
             <SortTh k="deadline" sort={sort} onSort={on}>
               Deadline
             </SortTh>
+            {onProject && (
+              <th scope="col">
+                <span className="ib-sr">Naar project</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
           {rijen.map((t) => {
             const open = openId === t.id;
+            const project = projectVan(t);
+            const beheert = canManageTasks(ik, teamIds(project.team));
             const eigenTaak = t.assignee === ik.id;
             const naam = t.assignee ? namen.get(t.assignee) : undefined;
             const datumNu = geldend(t);
@@ -93,6 +106,14 @@ export default function TaskTable({
             return (
               <Fragment key={t.id}>
                 <tr className={open ? 'open' : ''} data-task-id={t.id} data-task-open={!t.klaarOp}>
+                  {onProject && (
+                    <td>
+                      <span className="ib-num">{project.ref.nr}</span> {project.naam}
+                      <small>
+                        {shortCode(t.fase)} {ripPhaseByCode(t.fase)?.name}
+                      </small>
+                    </td>
+                  )}
                   <td>
                     <button
                       type="button"
@@ -125,10 +146,17 @@ export default function TaskTable({
                       </small>
                     )}
                   </td>
+                  {onProject && (
+                    <td className="ib-nowrap">
+                      <button type="button" className="ib-link" onClick={() => onProject(t)}>
+                        Bekijk project <span className="ib-sr">{project.ref.nr}</span>
+                      </button>
+                    </td>
+                  )}
                 </tr>
                 {open && (
                   <tr className="ib-detailrow">
-                    <td colSpan={4}>
+                    <td colSpan={onProject ? 6 : 4}>
                       <div className="ib-detail">
                         <div>
                           {t.task && (!t.assignee || eigenTaak || beheert) ? (

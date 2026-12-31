@@ -56,7 +56,6 @@ describe('STATUS colours', () => {
 
   it('are used only in style props, where var() works', () => {
     const consumers = [
-      'components/InfraBoardDashboard/MijnDag.tsx',
       'components/InfraBoardDashboard/Portfolio.tsx',
       'components/process/PhaseSwimlane.tsx',
       'components/process/ProcessView.tsx',

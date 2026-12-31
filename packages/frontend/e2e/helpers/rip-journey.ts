@@ -401,11 +401,11 @@ export async function finishPhase(
 }
 
 /**
- * Opens a running project from Projectenoverzicht. Not from Mijn taken: a task there
- * shows the process and not the project, so another project in the same phase
- * looks the same. Here the row carries the test's own project number.
+ * Opens a running project from Projectenoverzicht, by the test's own project
+ * number. Not from Mijn taken: an unclaimed task is only there for the project's
+ * own team, and a test project has none.
  */
-async function openProject(page: Page, projectNumber: string): Promise<void> {
+export async function openProject(page: Page, projectNumber: string): Promise<void> {
   await openInfraTab(page, 'Mijn taken');
   await openInfraTab(page, 'Projectenoverzicht');
   await page

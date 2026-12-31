@@ -54,7 +54,17 @@ export function takenVanDeelfase({
   instanceId: string;
   start: Date;
   model: PhaseSwimlaneModel | null;
-  history: readonly ActivityHistoryItem[];
+  history: readonly Pick<
+    ActivityHistoryItem,
+    | 'taskId'
+    | 'activityId'
+    | 'activityName'
+    | 'activityType'
+    | 'assignee'
+    | 'startTime'
+    | 'endTime'
+    | 'canceled'
+  >[];
   open: readonly Task[];
   plan: PlanContent | null;
   eigenDeadlines: Record<string, string>;

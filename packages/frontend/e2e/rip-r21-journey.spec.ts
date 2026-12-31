@@ -9,10 +9,11 @@ import {
   instanceFinished,
   liveCount,
   nextStep,
+  openProject,
   type Field,
 } from './helpers/rip-journey';
 import { OPERATON_URL, operatonFetch, targetLabel } from './helpers/target';
-import { openBeheer, openInfraTab, openPhaseFromFaseladder } from './helpers/infra-board';
+import { openBeheer, openPhaseFromFaseladder } from './helpers/infra-board';
 
 /**
  * RIP fase 1 (R2.1) end to end — start the phase, work every task, reach
@@ -279,14 +280,8 @@ async function activeR21Instances(): Promise<Array<{ id: string; businessKey: st
   return (await res.json()) as Array<{ id: string; businessKey: string | null }>;
 }
 
-/** Opens the running instance's project detail via the Mijn taken queue. */
-async function openInstanceDetail(page: Page) {
-  await openInfraTab(page, 'Mijn taken');
-  await page
-    .locator('.pb-todo-item', { hasText: 'RipR21Process' })
-    .first()
-    .click({ timeout: 60_000 });
-}
+/** Opens the running instance's project. */
+const openInstanceDetail = (page: Page) => openProject(page, PROJECT_NUMBER);
 
 /**
  * Work a task that requires a digital signature instead of a form.

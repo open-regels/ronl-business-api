@@ -6,7 +6,7 @@ import {
 } from '../../pages/infra-board/board.config';
 import type { BoardPlek, ProjectRef } from '../../pages/infra-board/board-plek';
 import type { TenantConfig } from '../../services/tenant';
-import MijnDag from './MijnDag';
+import MijnTaken from './MijnTaken';
 import Portfolio from './Portfolio';
 import MijnProjecten from './MijnProjecten';
 import BeheerStart from './BeheerStart';
@@ -72,17 +72,7 @@ export default function InfraSectionRouter({
   const openProject = (project: ProjectRef) => onGa({ tab: 'project', project });
   const openOnderdeel = (onderdeel?: string) => onGa({ tab: 'beheer', onderdeel });
 
-  if (plek.tab === 'taken') {
-    return (
-      <div className="ib-panel ib-bestaand">
-        <MijnDag
-          user={user}
-          onOpenProject={openProject}
-          onGotoPortfolio={() => onGa({ tab: 'overzicht' })}
-        />
-      </div>
-    );
-  }
+  if (plek.tab === 'taken') return <MijnTaken user={user} onGa={onGa} />;
   if (plek.tab === 'project') {
     return <MijnProjecten project={plek.project} fase={plek.fase} user={user} onGa={onGa} />;
   }

@@ -3,7 +3,7 @@
    Scoped under `.pbd`. Reuses the .cwd-v2 chrome + tokens from
    packages/shared/styles/v2-chrome.css and dashboard-v2.css (root
    carries both classes; both load before this file), and adds the
-   three project-board views: Mijn dag, Portfolio, Project.
+   views that existed before: Portfolio, task panel, Beheer.
    ============================================================ */
 
 .pbd {
@@ -40,112 +40,6 @@
   margin: 8px 0 0;
   max-width: 70ch;
 }
-.pbd .pb-card-h {
-  font-family: var(--v2-serif);
-  font-weight: 700;
-  font-size: 17px;
-  letter-spacing: -0.01em;
-  margin: 0;
-  color: var(--v2-ink);
-}
-
-/* ============================================================
-   MIJN DAG
-   ============================================================ */
-.pbd .pb-day {
-  display: grid;
-  grid-template-columns: 1fr 360px;
-  gap: 30px;
-  align-items: start;
-}
-.pbd .pb-day-head { margin-bottom: 22px; }
-.pbd .pb-day-head .date {
-  float: right;
-  font-family: var(--v2-mono);
-  font-size: 12px;
-  color: var(--v2-ink-3);
-  text-align: right;
-  line-height: 1.4;
-}
-
-/* To-do groups */
-.pbd .pb-todo-group { margin-bottom: 26px; }
-.pbd .pb-todo-grouphead {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  border-bottom: 2px solid var(--v2-ink);
-  padding-bottom: 7px;
-  margin-bottom: 2px;
-}
-.pbd .pb-todo-grouphead h3 {
-  font-family: var(--v2-serif);
-  font-weight: 700;
-  font-size: 19px;
-  letter-spacing: -0.01em;
-  margin: 0;
-}
-.pbd .pb-todo-grouphead .count {
-  font-family: var(--v2-mono);
-  font-size: 12px;
-  color: var(--v2-ink-3);
-}
-.pbd .pb-todo-item {
-  display: grid;
-  grid-template-columns: 14px 1fr auto;
-  gap: 14px;
-  align-items: center;
-  padding: 13px 4px 13px 6px;
-  border-bottom: 1px solid var(--v2-rule-2);
-  cursor: pointer;
-}
-.pbd .pb-todo-item:hover { background: rgba(0,0,0,0.02); }
-.pbd .pb-prio {
-  width: 12px; height: 12px; border-radius: 50%;
-  align-self: start; margin-top: 4px;
-}
-.pbd .pb-prio.rood,
-.pbd .pb-prio.overdue { background: var(--pb-red); }
-.pbd .pb-prio.action  { background: var(--v2-accent); }
-.pbd .pb-prio.geel,
-.pbd .pb-prio.risk    { background: var(--pb-amber); }
-.pbd .pb-prio.active  { background: var(--pb-blue); }
-.pbd .pb-prio.groen,
-.pbd .pb-prio.done    { background: var(--pb-green); }
-.pbd .pb-todo-main .t {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--v2-ink);
-}
-.pbd .pb-todo-main .t .proj {
-  font-family: var(--v2-mono);
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--v2-accent);
-  margin-left: 8px;
-}
-.pbd .pb-todo-main .s {
-  font-size: 12.5px;
-  color: var(--v2-ink-3);
-  margin-top: 2px;
-}
-.pbd .pb-todo-action {
-  border: 1px solid var(--v2-rule);
-  background: var(--v2-paper);
-  color: var(--v2-ink-2);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 6px 12px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-}
-.pbd .pb-todo-action:hover { border-color: var(--v2-accent); color: var(--v2-accent); }
-.pbd .pb-todo-action .arr { font-size: 13px; }
-
 /* Side column cards */
 .pbd .pb-side-card {
   border: 1px solid var(--v2-rule);
@@ -159,49 +53,6 @@
   padding: 14px 16px 12px;
   border-bottom: 1px solid var(--v2-rule-2);
 }
-.pbd .pb-side-head .link {
-  font-size: 12px;
-  color: var(--v2-accent);
-  font-weight: 600;
-  cursor: pointer;
-  background: none; border: none; font-family: inherit;
-}
-.pbd .pb-side-head .link:hover { text-decoration: underline; }
-
-/* Mijn projecten list rows */
-.pbd .pb-mp-item {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 10px;
-  align-items: center;
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--v2-rule-2);
-  cursor: pointer;
-  width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0;
-  font: inherit;
-}
-.pbd .pb-mp-item:last-child { border-bottom: none; }
-.pbd .pb-mp-item:hover { background: rgba(0,0,0,0.02); }
-.pbd .pb-mp-name { font-size: 13px; font-weight: 600; color: var(--v2-ink); }
-.pbd .pb-mp-meta {
-  font-family: var(--v2-mono);
-  font-size: 11px;
-  color: var(--v2-ink-3);
-  margin-top: 3px;
-  display: flex; align-items: center; gap: 8px;
-}
-.pbd .pb-mp-phase {
-  font-family: var(--v2-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  padding: 3px 8px;
-  background: var(--v2-bg);
-  border: 1px solid var(--v2-rule-2);
-  color: var(--v2-ink-2);
-  white-space: nowrap;
-}
-
 /* Updates feed */
 .pbd .pb-update {
   display: grid;

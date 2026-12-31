@@ -67,6 +67,8 @@ export interface HistoricTask {
   startTime: string;
   endTime: string;
   duration: number;
+  /** 'completed', or 'deleted' when the process was stopped before the task was done. */
+  deleteReason?: string | null;
   /**
    * Owning board, read from the process definition's `boardOwner` extension
    * property (tagged at deploy time by LDE). Null for untagged/legacy processes,

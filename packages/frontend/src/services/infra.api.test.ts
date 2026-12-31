@@ -4,15 +4,16 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { Task } from '@ronl/shared';
 import { RipActiveAcrossPhasesProvider } from '../components/InfraBoardDashboard/RipActiveAcrossPhasesProvider';
 import {
-  groupTasksByHorizon,
   useActivityHistory,
   useDeployedProcessKeys,
   useDeployedProcessKeysResource,
   useDocumentsOfRuns,
+  useFinishedTasks,
   useLivePhaseCounts,
   useLivePhaseCountsResource,
   useLogboek,
   useOpenTasks,
+  usePhaseModels,
   usePlanning,
   usePhaseSwimlane,
   useRipActiveAcrossPhases,
@@ -22,7 +23,7 @@ import {
 } from './infra.api';
 
 const mockBusinessApi = vi.hoisted(() => ({
-  task: { list: vi.fn() },
+  task: { list: vi.fn(), history: vi.fn() },
   rip: {
     phaseActive: vi.fn(),
     phaseCompleted: vi.fn(),
@@ -55,85 +56,6 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     ...overrides,
   };
 }
-
-/** Builds a `due` string that `new Date()` re-parses as the same local wall-clock time, regardless of the runner's timezone. */
-function localDateTime(year: number, month: number, day: number, hour = 12): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${year}-${pad(month + 1)}-${pad(day)}T${pad(hour)}:00:00`;
-}
-
-describe('groupTasksByHorizon', () => {
-  // Monday 2026-01-05 10:00 local time. getDay() === 1, so weekEnd (Sunday) is
-  // 6 days out (2026-01-11) and nextWeekEnd is 2026-01-18.
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 0, 5, 10, 0, 0));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('excludes tasks whose processDefinitionKey is not owned by the infra board', () => {
-    const result = groupTasksByHorizon([makeTask({ processDefinitionKey: 'SomeOtherProcess' })]);
-
-    expect(result).toEqual({ vandaag: [], deze_week: [], volgende_week: [] });
-  });
-
-  it('buckets an overdue task into vandaag with prio "overdue"', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'overdue-1', due: localDateTime(2026, 0, 4) }),
-    ]);
-
-    expect(result.vandaag).toHaveLength(1);
-    expect(result.vandaag[0]).toMatchObject({ taskId: 'overdue-1', prio: 'overdue' });
-  });
-
-  it('buckets a task due within this week into vandaag, prio by assignee', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'assigned-1', due: localDateTime(2026, 0, 8), assignee: 'user-1' }),
-      makeTask({ id: 'unassigned-1', due: localDateTime(2026, 0, 8) }),
-    ]);
-
-    expect(result.vandaag).toHaveLength(2);
-    expect(result.vandaag.find((t) => t.taskId === 'assigned-1')?.prio).toBe('active');
-    expect(result.vandaag.find((t) => t.taskId === 'unassigned-1')?.prio).toBe('action');
-  });
-
-  it('buckets a task with no due date into deze_week, not vandaag', () => {
-    const result = groupTasksByHorizon([makeTask({ id: 'no-due-1', due: undefined })]);
-
-    expect(result.vandaag).toHaveLength(0);
-    expect(result.deze_week).toHaveLength(1);
-    expect(result.deze_week[0].taskId).toBe('no-due-1');
-  });
-
-  it('buckets a task due next week into volgende_week', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'next-week-1', due: localDateTime(2026, 0, 14) }),
-    ]);
-
-    expect(result.volgende_week).toHaveLength(1);
-    expect(result.volgende_week[0].taskId).toBe('next-week-1');
-  });
-
-  it('buckets a task due beyond two weeks out into volgende_week as well', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'far-future-1', due: localDateTime(2026, 1, 1) }),
-    ]);
-
-    expect(result.volgende_week).toHaveLength(1);
-    expect(result.volgende_week[0].taskId).toBe('far-future-1');
-  });
-
-  it('uses the friendly process display name for the title', () => {
-    const result = groupTasksByHorizon([
-      makeTask({ id: 'titled-1', due: localDateTime(2026, 0, 8) }),
-    ]);
-
-    expect(result.vandaag[0].titel).toBe('RIP R2.1 — Projectplan planvoorbereiding');
-  });
-});
 
 describe('useOpenTasks', () => {
   afterEach(() => {
@@ -358,6 +280,23 @@ describe('project data of the board', () => {
     mockBusinessApi.rip.instanceDocuments.mockResolvedValue({ success: false });
     const { result } = renderHook(() => useDocumentsOfRuns([{ code: 'R2.1', instanceId: 'a' }], 0));
     await waitFor(() => expect(result.current.error).toBe(true));
+  });
+
+  it('leaves out a process model that cannot be read, and keeps the others', async () => {
+    mockBusinessApi.rip.phaseModel.mockImplementation((code: string) =>
+      code === 'R2.1'
+        ? Promise.resolve({ success: true, data: { phaseCode: code } })
+        : Promise.reject(new Error('net'))
+    );
+    const { result } = renderHook(() => usePhaseModels(['R2.1', 'R2.2']));
+    await waitFor(() => expect([...(result.current.data ?? [])].map(([c]) => c)).toEqual(['R2.1']));
+    expect(result.current.error).toBe(false);
+  });
+
+  it('reads the finished tasks', async () => {
+    mockBusinessApi.task.history.mockResolvedValue({ success: true, data: [{ id: 't' }] });
+    const { result } = renderHook(() => useFinishedTasks());
+    await waitFor(() => expect(result.current.data).toEqual([{ id: 't' }]));
   });
 
   it('reads the planning, and the log of a live project only', async () => {

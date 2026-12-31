@@ -4,7 +4,6 @@ import {
   getMockPhaseCounts,
   getMockPhaseInstanceDetail,
   getMockPortfolio,
-  getMockTodos,
   getMockUpdates,
   getMockWipRows,
   getOutOfSequenceProjects,
@@ -308,17 +307,6 @@ describe('getMockPortfolio', () => {
 
   it('memoizes the generated portfolio across calls', () => {
     expect(getMockPortfolio()).toBe(getMockPortfolio());
-  });
-});
-
-describe('getMockTodos', () => {
-  it('buckets todos into vandaag/deze_week/volgende_week', () => {
-    const todos = getMockTodos();
-
-    expect(todos.vandaag.length).toBeGreaterThan(0);
-    expect(todos.deze_week.length).toBeGreaterThan(0);
-    expect(todos.volgende_week.length).toBeGreaterThan(0);
-    expect(todos.vandaag.every((t) => t.prio === 'overdue')).toBe(true);
   });
 });
 

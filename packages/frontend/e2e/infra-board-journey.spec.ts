@@ -97,7 +97,7 @@ test.describe('Infra board', () => {
     ]);
 
     // Landing surface, not a blank shell behind a spinner.
-    await expect(page.getByRole('heading', { name: /Goede(morgen|middag|avond)/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mijn taken' })).toBeVisible();
   });
 
   test('each tab reaches its own surface, and the back button returns', async ({ page }) => {
@@ -112,7 +112,7 @@ test.describe('Infra board', () => {
 
     // Returning must re-render Mijn taken rather than leave Beheer's panel up.
     await openInfraTab(page, 'Mijn taken');
-    await expect(page.getByRole('heading', { name: /Goede(morgen|middag|avond)/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mijn taken' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Beheer' })).toHaveCount(0);
 
     await page.goBack();

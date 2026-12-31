@@ -53,15 +53,6 @@ export interface PortfolioProject {
   ripPhaseState: 'wip' | 'wachtend' | 'afgerond';
 }
 
-export interface TodoItem {
-  prio: StatusKey;
-  titel: string;
-  proj: string;
-  sub: string;
-  actie: string;
-  /** Set when the to-do is a live engine task (businessApi.task). */
-  taskId?: string;
-}
 export interface UpdateItem {
   datum: string;
   proj: string;
@@ -1018,56 +1009,6 @@ export function getMockPhaseInstanceDetail(
 }
 
 export const MIJN_PROJECT_NRS = ['23102', '24011', '24102', '25031', '23166', '25090'];
-
-export function getMockTodos(): {
-  vandaag: TodoItem[];
-  deze_week: TodoItem[];
-  volgende_week: TodoItem[];
-} {
-  return {
-    vandaag: [
-      {
-        prio: 'overdue',
-        titel: 'Stremming Vogelweg-rotonde oplossen',
-        proj: '23201',
-        sub: 'Aannemer meldt onveilige situatie — besluit vóór 12:00',
-        actie: 'Behandelen',
-      },
-      {
-        prio: 'overdue',
-        titel: 'Bezwaar geluidsmaatregelen Ramsweg',
-        proj: '23133',
-        sub: 'Reactietermijn verloopt vandaag',
-        actie: 'Behandelen',
-      },
-    ],
-    deze_week: [
-      {
-        prio: 'active',
-        titel: 'Gunningsadvies Larserweg aansluiting',
-        proj: '24011',
-        sub: 'Aanbesteding gesloten — advies opstellen',
-        actie: 'Openen',
-      },
-      {
-        prio: 'active',
-        titel: 'VO Gooiseweg verbreding vaststellen',
-        proj: '24102',
-        sub: 'Stuurgroep donderdag',
-        actie: 'Openen',
-      },
-    ],
-    volgende_week: [
-      {
-        prio: 'active',
-        titel: 'Aanbestedingsleidraad Knardijk',
-        proj: '24056',
-        sub: 'Review met inkoop',
-        actie: 'Openen',
-      },
-    ],
-  };
-}
 
 export function getMockUpdates(): UpdateItem[] {
   return [

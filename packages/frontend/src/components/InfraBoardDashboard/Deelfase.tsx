@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BoardUser, LogRegel, ProjectTeam, Task } from '@ronl/shared';
+import type { BoardUser, LogRegel, Task } from '@ronl/shared';
 import type { BordProject } from '../../pages/infra-board/bord-project';
 import { datum } from '../../pages/infra-board/datum';
 import type { Segment } from '../../pages/infra-board/planning';
@@ -48,7 +48,6 @@ export default function Deelfase({
   gegevens,
   segment,
   ik,
-  team,
   namen,
   vandaag,
   voltooid,
@@ -62,7 +61,6 @@ export default function Deelfase({
   gegevens: DeelfaseGegevens;
   segment?: Segment;
   ik: BoardUser;
-  team: ProjectTeam;
   namen: ReadonlyMap<string, string>;
   vandaag: Date;
   /** The task just completed here; its panel is gone by then. */
@@ -95,7 +93,7 @@ export default function Deelfase({
   };
   const tabel = {
     ik,
-    team,
+    projectVan: () => project,
     namen,
     vandaag,
     openId,

@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import type { LogRegel, ProjectTeam, Task } from '@ronl/shared';
+import type { BordProject } from '../../pages/infra-board/bord-project';
 import type { BordTaak } from '../../pages/infra-board/taken';
 
 const eigenDeadline = vi.hoisted(() => vi.fn());
@@ -28,6 +29,13 @@ const taak = (over: Partial<BordTaak> = {}): BordTaak => ({
   ...over,
 });
 const onDeadline = vi.fn();
+const teamVan = (t: ProjectTeam) => {
+  const lid = (id: string | null) => (id ? { id, naam: id } : null);
+  return {
+    projectleider: lid(t.projectleider),
+    projectondersteuner: lid(t.projectondersteuner),
+  };
+};
 function Tabel({
   taken,
   team = { projectleider: null, projectondersteuner: null },
@@ -38,11 +46,12 @@ function Tabel({
   open?: string | null;
 }) {
   const [openId, setOpenId] = useState(open);
+  const project = { ref: { nr: '1' }, team: teamVan(team) } as BordProject;
   return (
     <TaskTable
       taken={taken}
       ik={{ id: 'ik', roles: ['rip-projectleider'] }}
-      team={team}
+      projectVan={() => project}
       namen={new Map([['jan', 'Persoon A']])}
       vandaag={dag(5)}
       openId={openId}
