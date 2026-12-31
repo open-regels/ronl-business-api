@@ -4,10 +4,10 @@ import {
   phaseSectionId,
   ZAAKMAP_SECTION_ID,
 } from '../../pages/infra-board/board.config';
-import type { BoardPlek, ProjectRef } from '../../pages/infra-board/board-plek';
+import type { BoardPlek } from '../../pages/infra-board/board-plek';
 import type { TenantConfig } from '../../services/tenant';
 import MijnTaken from './MijnTaken';
-import Portfolio from './Portfolio';
+import Projectenoverzicht from './Projectenoverzicht';
 import MijnProjecten from './MijnProjecten';
 import BeheerStart from './BeheerStart';
 import PhaseDetail from './PhaseDetail';
@@ -69,7 +69,6 @@ export default function InfraSectionRouter({
   tenantConfig,
   onUnsavedChange,
 }: Props) {
-  const openProject = (project: ProjectRef) => onGa({ tab: 'project', project });
   const openOnderdeel = (onderdeel?: string) => onGa({ tab: 'beheer', onderdeel });
 
   if (plek.tab === 'taken') return <MijnTaken user={user} onGa={onGa} />;
@@ -78,13 +77,11 @@ export default function InfraSectionRouter({
   }
   if (plek.tab === 'overzicht') {
     return (
-      <div className="ib-panel ib-bestaand">
-        <Portfolio
-          view={plek.weergave ?? 'tijdlijn'}
-          onView={(weergave) => onGa({ tab: 'overzicht', weergave })}
-          onOpenProject={openProject}
-        />
-      </div>
+      <Projectenoverzicht
+        weergave={plek.weergave ?? 'tabel'}
+        onWeergave={(weergave) => onGa({ tab: 'overzicht', weergave })}
+        onOpen={(project, fase) => onGa({ tab: 'project', project, ...(fase ? { fase } : {}) })}
+      />
     );
   }
 

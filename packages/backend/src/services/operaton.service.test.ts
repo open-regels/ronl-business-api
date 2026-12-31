@@ -624,6 +624,33 @@ describe('getRipPhaseLists', () => {
   });
 });
 
+describe('getRipOpenTasks', () => {
+  it('asks once for every phase, within the municipality, and returns only what is shown', async () => {
+    const shown = {
+      id: 't1',
+      name: 'Taak',
+      created: 'c',
+      processInstanceId: 'i1',
+      taskDefinitionKey: 'Task_A',
+    };
+    mockClient.post.mockResolvedValueOnce({
+      data: [
+        { ...shown, assignee: 'u1', description: 'x', tenantId: 'flevoland' },
+        { ...shown, id: 't2' },
+      ],
+    });
+    expect(await svc.getRipOpenTasks(['A', 'B'], 'flevoland')).toEqual([
+      { ...shown, assignee: 'u1' },
+      { ...shown, id: 't2', assignee: null },
+    ]);
+    expect(mockClient.post).toHaveBeenCalledTimes(1);
+    expect(mockClient.post).toHaveBeenCalledWith('/task', {
+      processDefinitionKeyIn: ['A', 'B'],
+      processVariables: [{ name: 'municipality', operator: 'eq', value: 'flevoland' }],
+    });
+  });
+});
+
 describe('getRipPhaseActiveList / getRipPhaseCompletedList', () => {
   const KEY = 'RipSomeOtherPhaseProcess';
   const instance = {

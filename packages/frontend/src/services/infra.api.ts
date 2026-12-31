@@ -14,6 +14,7 @@ import type {
   ActivityHistoryItem,
   HistoricTask,
   LogRegel,
+  RipOpenTask,
   PhaseSwimlaneModel,
   ProjectenPlanning,
 } from '@ronl/shared';
@@ -191,7 +192,7 @@ export const RipActiveAcrossPhasesContext = createContext<AsyncState<RipPhaseIns
  * Running instances portfolio-wide, across every deployed phase.
  *
  * Reads a single shared fetch out of `RipActiveAcrossPhasesContext` rather
- * than triggering its own request: Portfolio, InfraCommandPalette,
+ * than triggering its own request: the overview, InfraCommandPalette,
  * MijnProjecten and the Infra-board page root all called this hook
  * independently, and since `useAsync` has no cache or dedup that meant four
  * separate requests for the same data on every render of the board.
@@ -202,7 +203,7 @@ export const RipActiveAcrossPhasesContext = createContext<AsyncState<RipPhaseIns
  * back to its own fetch — the same choice `usePaData` makes in
  * `PaDataProvider.tsx`. Every real consumer today is inside the provider (see
  * `RipActiveAcrossPhasesProvider`'s own comment for how that was checked:
- * Portfolio/MijnProjecten only ever render via `InfraSectionRouter`, which
+ * the tabs only ever render via `InfraSectionRouter`, which
  * only `InfraBoardDashboard` imports, and `InfraCommandPalette` is mounted
  * directly by it too), so a call outside the provider is a wiring mistake —
  * a new consumer added somewhere else in the tree — worth failing loudly on
@@ -470,6 +471,9 @@ export const useDocumentsOfRuns = (
     }),
     [runs?.map((r) => r.instanceId).join(), refreshKey]
   );
+
+/** Every open task of every running project, whichever role it is for (GET /v1/rip/tasks/open). */
+export const useRipOpenTasks = () => useAsync<RipOpenTask[]>(() => businessApi.rip.openTasks(), []);
 
 /** The tasks finished last in the tenant, by anyone (GET /v1/task/history, 200 at most). */
 export const useFinishedTasks = () =>

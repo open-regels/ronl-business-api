@@ -9,7 +9,7 @@ import { getMockUpdates } from '../../pages/infra-board/infra-board.data';
 import { INFRA_PROCESS_KEYS } from '../../services/infra.api';
 
 vi.mock('./MijnTaken', () => ({ default: () => <div>mijn-taken</div> }));
-vi.mock('./Portfolio', () => ({ default: () => <div>portfolio</div> }));
+vi.mock('./Projectenoverzicht', () => ({ default: () => <div>projectenoverzicht</div> }));
 
 const mockMijnProjecten = vi.hoisted(() => vi.fn());
 vi.mock('./MijnProjecten', () => ({
@@ -70,7 +70,7 @@ describe('InfraSectionRouter', () => {
     expect(screen.getByText('mijn-taken')).toBeInTheDocument();
     cleanup();
     toon({ tab: 'overzicht' });
-    expect(screen.getByText('portfolio')).toBeInTheDocument();
+    expect(screen.getByText('projectenoverzicht')).toBeInTheDocument();
   });
 
   it('Mijn projecten gets the chosen project and sub-phase, and can change them', () => {

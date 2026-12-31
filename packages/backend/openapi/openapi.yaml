@@ -5575,6 +5575,37 @@ paths:
   # answer TENANT_MISMATCH; the list reads are not, because they query by the
   # caller's own organisation to begin with.
 
+  /rip/tasks/open:
+    get:
+      operationId: listRipOpenTasks
+      tags: [RIP]
+      summary: Open tasks across every running RIP project
+      description: |
+        Every open task of the caller's organisation, whichever role it is
+        for, from one engine query. The project overview counts them per
+        project. `/task` lists only the tasks of the caller's own roles.
+      responses:
+        '200':
+          description: One entry per open task.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlainEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/RipOpenTask' }
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: '`RIP_OPEN_TASKS_FAILED`.'
+          $ref: '#/components/responses/Error'
+
   /rip/phases/active:
     get:
       operationId: listRipActivePhases
@@ -8801,6 +8832,18 @@ components:
         version: { type: [string, 'null'] }
         modified: { type: [string, 'null'] }
         author: { type: [string, 'null'] }
+
+    RipOpenTask:
+      type: object
+      description: An open task of a running RIP sub-phase, whichever role it is for.
+      required: [id, name, assignee, created, processInstanceId, taskDefinitionKey]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        assignee: { type: [string, 'null'] }
+        created: { type: string }
+        processInstanceId: { type: string }
+        taskDefinitionKey: { type: string }
 
     RipInstance:
       type: object

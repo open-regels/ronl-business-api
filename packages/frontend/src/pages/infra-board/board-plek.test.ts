@@ -6,7 +6,7 @@ it.each<BoardPlek>([
   { tab: 'project', project: { nr: '1', instanceId: 'pi' }, fase: 'R2.3' },
   // Verkenning has no sub-phases, so the main phase itself is what is chosen.
   { tab: 'project', project: { nr: '1' }, fase: 'R1' },
-  { tab: 'overzicht', weergave: 'kanban' },
+  { tab: 'overzicht', weergave: 'planning' },
   { tab: 'beheer', onderdeel: 'archief' },
 ])('the address keeps %o', (plek) => {
   expect(leesPlek(plekNaarSearch(plek))).toEqual(plek);

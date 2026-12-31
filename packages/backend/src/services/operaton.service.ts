@@ -10,6 +10,7 @@ import {
   Task,
   ActivityHistoryItem,
   ProcessLineage,
+  RipOpenTask,
 } from '@ronl/shared';
 import type { PhaseSwimlaneModel } from '@ronl/shared';
 import type { DocumentTemplate } from '@services/document/documentTemplate.types';
@@ -1966,6 +1967,25 @@ export class OperatonService {
       // finished phase waiting for its successor still sits on the portfolio,
       // filtered by this role too.
       leadRole: varMap[i.id]?.leadRole ?? '',
+    }));
+  }
+
+  /**
+   * Every open task of the given RIP phase processes for a municipality,
+   * whichever role it is for: one engine query for all projects together.
+   */
+  async getRipOpenTasks(processDefinitionKeys: string[], tenantId: string): Promise<RipOpenTask[]> {
+    const res = await this.client.post('/task', {
+      processDefinitionKeyIn: processDefinitionKeys,
+      processVariables: [{ name: 'municipality', operator: 'eq', value: tenantId }],
+    });
+    return (res.data as Task[]).map((t) => ({
+      id: t.id,
+      name: t.name,
+      assignee: t.assignee ?? null,
+      created: t.created,
+      processInstanceId: t.processInstanceId,
+      taskDefinitionKey: t.taskDefinitionKey,
     }));
   }
 

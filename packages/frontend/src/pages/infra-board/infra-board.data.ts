@@ -1,7 +1,7 @@
 /**
  * Infra-board — portfolio-level domain types + MOCK fixtures.
  *
- * These cover the *aggregate* views (multi-year Gantt, kanban, updates feed)
+ * These cover the *aggregate* views (example projects, updates feed)
  * that aren't backed by an endpoint yet. The live work surface (open tasks,
  * Fase-1 instances, activity-history, documents) does NOT come from here —
  * see services/infra.api.ts.
@@ -795,7 +795,8 @@ export function liveProjectRows(
   ];
 }
 
-function pbHash(s: string): number {
+/** A fixed number for a text, so an example project looks the same every time. */
+export function pbHash(s: string): number {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
   return h;
@@ -1007,8 +1008,6 @@ export function getMockPhaseInstanceDetail(
     doneDate: formatDeterministicDate(seed),
   };
 }
-
-export const MIJN_PROJECT_NRS = ['23102', '24011', '24102', '25031', '23166', '25090'];
 
 export function getMockUpdates(): UpdateItem[] {
   return [

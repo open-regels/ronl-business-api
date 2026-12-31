@@ -409,7 +409,8 @@ export async function openProject(page: Page, projectNumber: string): Promise<vo
   await openInfraTab(page, 'Mijn taken');
   await openInfraTab(page, 'Projectenoverzicht');
   await page
-    .locator('.pb-gantt-row', { hasText: projectNumber })
+    .locator('.ib-table.projects')
+    .getByRole('button', { name: projectNumber })
     .first()
     .click({ timeout: 30_000 });
 }

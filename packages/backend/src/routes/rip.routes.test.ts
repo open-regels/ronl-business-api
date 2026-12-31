@@ -35,6 +35,7 @@ jest.mock('@services/operaton.service', () => ({
     getRipPhaseActiveList: jest.fn(),
     getRipPhaseCompletedList: jest.fn(),
     getRipPhaseLists: jest.fn(),
+    getRipOpenTasks: jest.fn(),
     getRipInstanceDocuments: jest.fn(),
     getDeployedProcessKeys: jest.fn(),
     getPhaseInstanceCounts: jest.fn(),
@@ -140,6 +141,7 @@ const svc = operatonService as unknown as {
   getRipPhaseActiveList: jest.Mock;
   getRipPhaseCompletedList: jest.Mock;
   getRipPhaseLists: jest.Mock;
+  getRipOpenTasks: jest.Mock;
   getRipInstanceDocuments: jest.Mock;
   getDeployedProcessKeys: jest.Mock;
   getPhaseInstanceCounts: jest.Mock;
@@ -318,6 +320,41 @@ describe('GET /phases/active', () => {
     expect(res.status).toBe(500);
     expectToMatchOperation(res, 'get', '/rip/phases/active');
     expect(res.body.code).toBe('RIP_ACTIVE_AGGREGATE_FAILED');
+  });
+});
+
+describe('GET /tasks/open', () => {
+  const task = {
+    id: 't1',
+    name: 'Opstellen PSU verslag',
+    assignee: null,
+    created: '2026-12-01T10:00:00.000+0100',
+    processInstanceId: 'pi1',
+    taskDefinitionKey: 'Task_A',
+  };
+
+  it('401 without a token', async () => {
+    const res = await request(app).get('/v1/rip/tasks/open');
+    expect(res.status).toBe(401);
+    expectToMatchOperation(res, 'get', '/rip/tasks/open');
+  });
+
+  it("answers every phase's tasks of the caller's own organisation", async () => {
+    svc.getRipOpenTasks.mockResolvedValue([task]);
+    const res = await auth(request(app).get('/v1/rip/tasks/open'));
+    expect(res.status).toBe(200);
+    expectToMatchOperation(res, 'get', '/rip/tasks/open');
+    expect(res.body.data).toEqual([task]);
+    expect(svc.getRipOpenTasks).toHaveBeenCalledTimes(1);
+    expect(svc.getRipOpenTasks).toHaveBeenCalledWith(MODELLED_KEYS, 'flevoland');
+  });
+
+  it.each([[new Error('boom')], ['socket hang up']])('500s when Operaton fails', async (fout) => {
+    svc.getRipOpenTasks.mockRejectedValue(fout);
+    const res = await auth(request(app).get('/v1/rip/tasks/open'));
+    expect(res.status).toBe(500);
+    expectToMatchOperation(res, 'get', '/rip/tasks/open');
+    expect(res.body.code).toBe('RIP_OPEN_TASKS_FAILED');
   });
 });
 

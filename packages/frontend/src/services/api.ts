@@ -18,6 +18,7 @@ import type {
   CitizenServiceId,
   LogRegel,
   ProjectenPlanning,
+  RipOpenTask,
 } from '@ronl/shared';
 import type { DocumentLink, InstanceDocumentsData, WorkspaceItem } from './rip-documents.types';
 import { getConfig } from '../config';
@@ -430,6 +431,12 @@ export const businessApi = {
       >
     > => {
       const response = await api.get('/rip/phases/active');
+      return response.data;
+    },
+
+    /** Every open task of every running project, whichever role it is for. */
+    openTasks: async (): Promise<ApiResponse<RipOpenTask[]>> => {
+      const response = await api.get('/rip/tasks/open');
       return response.data;
     },
 

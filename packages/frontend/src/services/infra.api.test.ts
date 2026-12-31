@@ -9,6 +9,7 @@ import {
   useDeployedProcessKeysResource,
   useDocumentsOfRuns,
   useFinishedTasks,
+  useRipOpenTasks,
   useLivePhaseCounts,
   useLivePhaseCountsResource,
   useLogboek,
@@ -28,6 +29,7 @@ const mockBusinessApi = vi.hoisted(() => ({
     phaseActive: vi.fn(),
     phaseCompleted: vi.fn(),
     phaseModel: vi.fn(),
+    openTasks: vi.fn(),
     instanceDocuments: vi.fn(),
     // Defaults, because RipActiveAcrossPhasesProvider fetches both (#78).
     deploymentStatus: vi.fn().mockResolvedValue({ success: true, data: { deployedKeys: [] } }),
@@ -291,6 +293,12 @@ describe('project data of the board', () => {
     const { result } = renderHook(() => usePhaseModels(['R2.1', 'R2.2']));
     await waitFor(() => expect([...(result.current.data ?? [])].map(([c]) => c)).toEqual(['R2.1']));
     expect(result.current.error).toBe(false);
+  });
+
+  it('reads the open tasks of every role', async () => {
+    mockBusinessApi.rip.openTasks.mockResolvedValue({ success: true, data: [{ id: 't' }] });
+    const { result } = renderHook(() => useRipOpenTasks());
+    await waitFor(() => expect(result.current.data).toEqual([{ id: 't' }]));
   });
 
   it('reads the finished tasks', async () => {

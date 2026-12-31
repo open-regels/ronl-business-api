@@ -3,7 +3,7 @@
  * linked and the browser's back button works:
  *
  *   ?tab=project&p=24102&instantie=…&fase=R2.3
- *   ?tab=overzicht&weergave=kanban
+ *   ?tab=overzicht&weergave=planning
  *   ?tab=beheer&onderdeel=zaakmap-sjabloon
  *
  * What the address does not know, or no longer exists, is left out.
@@ -23,7 +23,7 @@ export interface ProjectRef {
   instanceId?: string;
 }
 
-export const WEERGAVEN = ['tijdlijn', 'kanban'] as const;
+export const WEERGAVEN = ['tabel', 'planning'] as const;
 export type Weergave = (typeof WEERGAVEN)[number];
 
 export interface BoardPlek {

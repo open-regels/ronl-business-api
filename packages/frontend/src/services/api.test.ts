@@ -596,6 +596,13 @@ describe('businessApi.rip', () => {
     expect(seen).toBe('/v1/rip/phases/completed');
   });
 
+  it('openTasks reads the open tasks of every role', async () => {
+    server.use(
+      http.get('*/rip/tasks/open', () => HttpResponse.json({ success: true, data: [{ id: 't' }] }))
+    );
+    expect(await businessApi.rip.openTasks()).toEqual({ success: true, data: [{ id: 't' }] });
+  });
+
   it('instanceDocuments fetches an instance document bundle', async () => {
     server.use(
       http.get('*/rip/instances/pi-1/documents', () =>

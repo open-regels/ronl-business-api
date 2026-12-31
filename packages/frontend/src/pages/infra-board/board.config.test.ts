@@ -42,7 +42,7 @@ describe('the place in the address', () => {
     { tab: 'project' },
     { tab: 'project', project: { nr: 'E2E 1&2' } },
     { tab: 'project', project: { nr: '24102', instanceId: 'pi-1' }, fase: 'R2.3' },
-    { tab: 'overzicht', weergave: 'kanban' },
+    { tab: 'overzicht', weergave: 'planning' },
     { tab: 'beheer', onderdeel: 'faseladder' },
     { tab: 'beheer', onderdeel: 'fase-r5-3' },
   ])('comes back as it went in: %o', (plek) => {

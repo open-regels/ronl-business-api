@@ -102,7 +102,7 @@ test.describe('Infra board', () => {
 
   test('each tab reaches its own surface, and the back button returns', async ({ page }) => {
     await openInfraTab(page, 'Projectenoverzicht');
-    await expect(page.getByRole('heading', { name: 'Projectenportfolio' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Projecten', exact: true })).toBeVisible();
 
     await openInfraTab(page, 'Mijn projecten');
     await expect(page.getByRole('combobox', { name: 'Project' })).toBeVisible();

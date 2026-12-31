@@ -96,6 +96,12 @@ export interface ProcessLineage {
  * decisions, gateways and events — i.e. everything the engine executed,
  * including the automated steps a caseworker never sees in the task inbox.
  */
+/** An open task of a running RIP sub-phase, whoever it is for. */
+export type RipOpenTask = Pick<
+  Task,
+  'id' | 'name' | 'created' | 'processInstanceId' | 'taskDefinitionKey'
+> & { assignee: string | null };
+
 export interface ActivityHistoryItem {
   id: string;
   activityId: string;
