@@ -6,7 +6,9 @@ import type { Segment } from '../../pages/infra-board/planning';
 import { ripPhaseByCode } from '../../pages/infra-board/rip-phases.catalog';
 import { stappenVanRun, stappenVanVoorbeeld } from '../../pages/infra-board/stap-status';
 import { inFilter, TAAK_FILTERS, telTaken, type TaakFilter } from '../../pages/infra-board/taken';
+import type { AsyncState } from '../../services/infra.api';
 import DocumentsPanel, { type VerwachtDocument } from '../rip-documents/DocumentsPanel';
+import type { InstanceDocumentsData } from '../../services/rip-documents.types';
 import { Chips, Stats } from './bord-ui';
 import Logboek from './Logboek';
 import ProcessPanel from './ProcessPanel';
@@ -54,6 +56,7 @@ export default function Deelfase({
   onOpen,
   acties,
   docsTick,
+  documenten,
   log,
 }: {
   project: BordProject;
@@ -69,6 +72,8 @@ export default function Deelfase({
   onOpen: () => void;
   acties: TaakActies;
   docsTick: number;
+  /** The documents of this run, when the page already read them. */
+  documenten?: AsyncState<InstanceDocumentsData>;
   log: { data: LogRegel[] | null; loading: boolean };
 }) {
   const { status, run, history, model, taken } = gegevens;
@@ -210,6 +215,7 @@ export default function Deelfase({
           if (t) openTaak(t.id);
         }}
         refreshKey={docsTick}
+        gelezen={documenten}
       />
       {!voorbeeld && (
         <section className="ib-panel">

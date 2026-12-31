@@ -8,8 +8,17 @@ import { useState } from 'react';
 import { ripPhaseByCode } from '../../pages/infra-board/rip-phases.catalog';
 import { shortCode } from '../../pages/infra-board/phases';
 import { flip, type SortState } from '../../pages/infra-board/sorteer';
-import { useDocumentsOfRuns, useInstanceDocuments } from '../../services/infra.api';
-import type { DocKind, InstanceDocument, KredietCheck } from '../../services/rip-documents.types';
+import {
+  useDocumentsOfRuns,
+  useInstanceDocuments,
+  type AsyncState,
+} from '../../services/infra.api';
+import type {
+  DocKind,
+  InstanceDocument,
+  InstanceDocumentsData,
+  KredietCheck,
+} from '../../services/rip-documents.types';
 import { Chips, SortTh } from '../InfraBoardDashboard/bord-ui';
 import {
   euro,
@@ -43,6 +52,8 @@ interface Props {
   openTaskKeys?: Set<string>;
   /** Changes when the documents should be read again (a task was completed). */
   refreshKey?: number;
+  /** The documents of this run, when the page already read them; else the panel does. */
+  gelezen?: AsyncState<InstanceDocumentsData>;
 }
 
 /** Candidate groups as the people who hold them: rip-projectleider -> Projectleider. */
@@ -234,10 +245,12 @@ export default function DocumentsPanel({
   onOpenTask,
   openTaskKeys,
   refreshKey = 0,
+  gelezen,
 }: Props) {
   const [scope, setScope] = useState<'deel' | 'alle'>('deel');
   const [sort, setSort] = useState<SortState<K>>({ key: 'fase', asc: true });
-  const deel = useInstanceDocuments(instanceId, refreshKey);
+  const eigen = useInstanceDocuments(gelezen ? null : instanceId, refreshKey);
+  const deel = gelezen ?? eigen;
   const alle = useDocumentsOfRuns(scope === 'alle' ? runs : null, refreshKey);
   const { loading, error } = scope === 'alle' ? alle : deel;
 

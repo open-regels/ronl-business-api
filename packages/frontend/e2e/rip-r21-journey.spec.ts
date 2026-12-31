@@ -70,6 +70,21 @@ interface TaskSpec {
 const TEXT = 'E2E — automated run';
 
 /**
+ * Identity for the project this spec starts.
+ *
+ * aac0357 (v2026.09.8) made Projectnummer and Projectnaam required when R2.1 is
+ * started from its own detail page, and gated the button on both. Before that a
+ * fallback-started instance carried no identity at all and the board fell back
+ * to "Nieuw R2.1-project · intake open" with the instance id prefix as its
+ * number, which is what the assertions below used to have to settle for.
+ *
+ * Deliberately unmistakable rather than realistic: anyone finding this project
+ * in the board should be able to see at a glance that a test left it behind.
+ */
+const PROJECT_NUMBER = 'E2E-26014';
+const PROJECT_NAME = 'E2E — R2.1 journey (test, safe to delete)';
+
+/**
  * One entry per user task in RipR21Process. Only required fields are filled:
  * an optional field left blank is a truer reflection of how the form is used,
  * and keeps the run shorter.
@@ -79,8 +94,8 @@ const TASK_SPECS: TaskSpec[] = [
     match: /Aanleveren Projectplan/i,
     submit: /Submit intake/i,
     fields: [
-      { id: 'Field_ProjectNumber', kind: 'text', value: 'E2E-001' },
-      { id: 'Field_ProjectName', kind: 'text', value: 'E2E testproject' },
+      { id: 'Field_ProjectNumber', kind: 'text', value: PROJECT_NUMBER },
+      { id: 'Field_ProjectName', kind: 'text', value: PROJECT_NAME },
       { id: 'Field_ProjectType', kind: 'select', option: /onderhoud/i },
       { id: 'Field_Department', kind: 'select', option: /Infrastructuur/i },
       { id: 'Field_ContributorId', kind: 'text', value: 'E2E bijdrager' },
@@ -238,21 +253,6 @@ async function openFaseladder(page: Page): Promise<{ gereedR21: number; klaarR22
     klaarR22: Math.max(0, r21.gereed - r22.wip - r22.gereed),
   };
 }
-
-/**
- * Identity for the project this spec starts.
- *
- * aac0357 (v2026.09.8) made Projectnummer and Projectnaam required when R2.1 is
- * started from its own detail page, and gated the button on both. Before that a
- * fallback-started instance carried no identity at all and the board fell back
- * to "Nieuw R2.1-project · intake open" with the instance id prefix as its
- * number, which is what the assertions below used to have to settle for.
- *
- * Deliberately unmistakable rather than realistic: anyone finding this project
- * in the board should be able to see at a glance that a test left it behind.
- */
-const PROJECT_NUMBER = 'E2E-26014';
-const PROJECT_NAME = 'E2E — R2.1 journey (test, safe to delete)';
 
 // Resolved per target (see helpers/target.ts). Pinned to localhost this spec
 // would start its instance on the target under test and then poll a different
@@ -513,12 +513,13 @@ test.describe('RIP fase 1 (R2.1)', () => {
         // iteration throws that away too. That is a livelock, and it presented
         // as the journey stopping after six tasks with the engine plainly
         // holding a seventh.
-        if (
-          !(await items
-            .first()
-            .isVisible({ timeout: 5_000 })
-            .catch(() => false))
-        ) {
+        // waitFor, not isVisible: isVisible ignores its timeout and answers at once.
+        const verschenen = await items
+          .first()
+          .waitFor({ timeout: 5_000 })
+          .then(() => true)
+          .catch(() => false);
+        if (!verschenen) {
           // Genuinely not coming on its own — remount to refetch. The task list
           // is fetched on mount and has no other reason to refetch while
           // nothing is being completed.
@@ -536,7 +537,9 @@ test.describe('RIP fase 1 (R2.1)', () => {
       await item.getByRole('button').click();
 
       const claim = page.getByRole('button', { name: /Taak claimen/ });
-      if (await claim.isVisible().catch(() => false)) await claim.click();
+      // Every task here is unclaimed. The button can follow a moment later: a task
+      // the engine made while the page was reading is claimable after a second read.
+      await claim.click({ timeout: 20_000 });
 
       const spec = TASK_SPECS.find((s) => s.match.test(name));
       expect(spec, `no form recipe for task "${name}"`).toBeTruthy();

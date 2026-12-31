@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { calendarDay, phaseIndex, type BoardUser, type KeycloakUser } from '@ronl/shared';
 import type { BoardPlek, ProjectRef } from '../../pages/infra-board/board-plek';
 import {
@@ -79,7 +79,7 @@ function Project({
   const vandaag = calendarDay(new Date());
   const { pos, runs, plan } = project;
   const live = project.sleutel !== null;
-  const { data: openTaken, reload: reloadTaken } = useOpenTasks();
+  const { data: openTaken, loading: takenLaden, reload: reloadTaken } = useOpenTasks();
   const log = useLogboek(project.sleutel);
   /** Bumped on every completion and when the automatic steps finish, so the documents are read again. */
   const [docsTick, setDocsTick] = useState(0);
@@ -97,7 +97,27 @@ function Project({
     openTaken ?? [],
     eigenDeadlines
   );
-  const { data: docs } = useInstanceDocuments(huidig.run?.instanceId ?? null, docsTick);
+  const documenten = useInstanceDocuments(huidig.run?.instanceId ?? null, docsTick);
+
+  // The task list and the history are read side by side. A task the engine
+  // creates in between is in the history only, and could not be claimed until
+  // the page was refreshed. So the list is read once more for each such task;
+  // once, because a task for another role never gets into it.
+  const zonderTaak =
+    takenLaden || huidig.history.loading
+      ? ''
+      : huidig.taken
+          .filter((t) => !t.klaarOp && !t.task)
+          .map((t) => t.id)
+          .join();
+  const nagelezen = useRef(new Set<string>());
+  useEffect(() => {
+    const nieuw = zonderTaak.split(',').filter((id) => id && !nagelezen.current.has(id));
+    if (!nieuw.length) return;
+    nieuw.forEach((id) => nagelezen.current.add(id));
+    reloadTaken();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadTaken is new on every render
+  }, [zonderTaak]);
 
   // After a completion the engine's worker runs the next automatic steps on
   // its own time; follow them so the diagram and the next task catch up.
@@ -155,7 +175,7 @@ function Project({
               </div>
               <div>
                 <dt>Zaakmap eDOCS</dt>
-                <Zaakmap docs={docs} />
+                <Zaakmap docs={documenten.data} />
               </div>
             </>
           ) : (
@@ -228,6 +248,7 @@ function Project({
             onBeheer,
           }}
           docsTick={docsTick}
+          documenten={sub === pos.current ? documenten : undefined}
           log={log}
         />
       )}

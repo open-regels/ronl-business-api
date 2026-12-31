@@ -728,3 +728,45 @@ describe('Mijn projecten: automatic steps', () => {
     );
   });
 });
+
+describe('Mijn projecten: a task the task list missed', () => {
+  it('reads the task list once more, and then offers the claim', async () => {
+    const user = userEvent.setup({ delay: null });
+    const reload = vi.fn();
+    api.useOpenTasks.mockReturnValue(state([], { reload }));
+    geschiedenis({ 'pi-1': [stap()] });
+    const { rerender } = toon(LIVE);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    // Still not in it, so it is for another role: not asked again.
+    rerender(<Pagina project={LIVE} />);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    api.useOpenTasks.mockReturnValue(state([taak()], { reload }));
+    rerender(<Pagina project={LIVE} />);
+    await user.click(taakKnop());
+    expect(screen.getByRole('button', { name: 'Taak claimen' })).toBeInTheDocument();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits until both were read, and leaves a complete list alone', () => {
+    const reload = vi.fn();
+    geschiedenis({ 'pi-1': [stap()] });
+    api.useOpenTasks.mockReturnValue(state([], { reload, loading: true }));
+    const { rerender } = toon(LIVE);
+    api.useOpenTasks.mockReturnValue(state([taak()], { reload }));
+    rerender(<Pagina project={LIVE} />);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('Mijn projecten: the documents of the current sub-phase', () => {
+  it('are read once for the header and the documents panel together', () => {
+    toon(LIVE);
+    const gevraagd = api.useInstanceDocuments.mock.calls.filter(([id]) => id === 'pi-1');
+    expect(gevraagd.length).toBeGreaterThan(0);
+    // The page asks for the run; the panel, given the answer, asks for nothing.
+    expect(api.useInstanceDocuments.mock.calls.some(([id]) => id === null)).toBe(true);
+    expect(gevraagd).toHaveLength(api.useInstanceDocuments.mock.calls.length / 2);
+  });
+});
