@@ -20,7 +20,7 @@ x-logging: &logging # As CPRMV's compose: three files of 10 MB per container.
 
 services:
   crm-acc-postgres:
-    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: crm-acc-postgres
     restart: unless-stopped
     environment:
